@@ -4,10 +4,15 @@ All notable changes to `schemd-core` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.1] - 2026-12-20
 
-- Add an isolated, import-free WebAssembly browser adapter (`integrations/web/`, ABI v1) and checksummed `browser.json` release manifest.
-- Share `SchematicBuilder` and `ComponentBuilder` boilerplate via macros while preserving per-method rustdocs.
+### Added
+- Isolated, import-free WebAssembly browser adapter (`integrations/web/`, ABI v1) with checksummed `browser.json` release manifest, published alongside CLI release binaries.
+- `browser` and `capabilities` metadata fields in `schemd-core.json`.
+
+### Changed
+- Shared `SchematicBuilder` and `ComponentBuilder` boilerplate via macros while preserving per-method rustdoc comments.
+- Rounded variant bounds (`Math.round`) in `tools/sync.mjs` and tightened compressed crate size gate to `115 KiB` in `tools/size.py`.
 
 ## [0.2.0] - 2026-12-20
 
