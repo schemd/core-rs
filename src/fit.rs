@@ -117,10 +117,14 @@ pub(super) fn apply(parts: &mut [Component<'_>], wires: &[Wire<'_>]) -> Result<(
         }
         let c = &mut parts[i];
         c.center.y = (low + high) / 2.;
-        c.half.y = c
-            .half
-            .y
-            .max((high - low) / 2. + if rails { 15. } else { pitch + 16. });
+        c.half.y = c.half.y.max(
+            (high - low) / 2.
+                + if rails {
+                    if c.kind == "cnot" { 15. } else { 14. }
+                } else {
+                    pitch + 16.
+                },
+        );
         let mut indices = [0; 3];
         for pin in c.pins.to_mut() {
             let side = match pin.3 {

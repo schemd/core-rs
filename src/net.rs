@@ -42,12 +42,28 @@ pub(super) fn connect<'a>(
     ) in links.into_iter().enumerate()
     {
         let resolve = |(id, name): (&'a str, &'a str)| -> Result<Terminal<'a>> {
-            let &component = ids
-                .get(id)
-                .ok_or_else(|| err(Reference, line, "unknown component"))?;
-            let p = parts[component]
-                .port(name)
-                .ok_or_else(|| err(Reference, line, format!("unknown port {id}.{name}")))?;
+            let &component = ids.get(id).ok_or_else(|| {
+                let mut e = err(Reference, line, format!("unknown component '{id}'"))
+                    .with_subcode(Subcode::UnknownComponent);
+                if let Some(m) = diagnostics::closest_match(id, ids.keys().copied()) {
+                    e = e.with_hint(format!("did you mean '{m}'?"));
+                }
+                e
+            })?;
+            let p = parts[component].port(name).ok_or_else(|| {
+                let valid: Vec<_> = parts[component].ports().map(|p| p.name).collect();
+                let suggestion = diagnostics::closest_match(name, valid.iter().copied());
+                let list = valid.join(", ");
+                err(Reference, line, format!("unknown port {id}.{name}"))
+                    .with_subcode(Subcode::InvalidPort)
+                    .with_hint(match suggestion {
+                        Some(m) => format!(
+                            "did you mean '{m}'? valid ports for {} {id}: {list}",
+                            parts[component].kind
+                        ),
+                        None => format!("valid ports for {} {id}: {list}", parts[component].kind),
+                    })
+            })?;
             Ok(Terminal {
                 component,
                 port: p.name,
@@ -56,7 +72,8 @@ pub(super) fn connect<'a>(
         let from = resolve(from)?;
         let to = resolve(to)?;
         if from == to {
-            return Err(err(Reference, line, "wire connects a terminal to itself"));
+            return Err(err(Reference, line, "wire connects a terminal to itself")
+                .with_subcode(Subcode::SelfConnection));
         }
         let width = get(&attrs, "width")
             .and_then(|s| s.parse().ok())
@@ -81,8 +98,23 @@ pub(super) fn connect<'a>(
             None
         };
         for term in [from, to] {
-            if parts[term.component].width(term.port) != width {
-                return Err(err(Topology, line, "incompatible bus width"));
+            let expected = parts[term.component].width(term.port);
+            if expected != width {
+                let sub = if expected > 1 && width == 1 {
+                    Subcode::BusWidthRequired
+                } else {
+                    Subcode::BusWidthMismatch
+                };
+                return Err(err(
+                    Topology,
+                    line,
+                    format!(
+                        "incompatible bus width on {}.{}: expected width={expected}, got {width}",
+                        parts[term.component].id, term.port
+                    ),
+                )
+                .with_subcode(sub)
+                .with_hint(format!("set [width={expected}] on this connection")));
             }
             if signal {
                 if let Some(j) = pins.insert(term, i) {
@@ -104,6 +136,7 @@ pub(super) fn connect<'a>(
             _ => Curve::Line,
         };
         wires.push(Wire {
+            ordinal: i,
             from,
             to,
             line,
@@ -112,6 +145,7 @@ pub(super) fn connect<'a>(
             net: None,
             points: Vec::new(),
             bridges: Vec::new(),
+            joins: Vec::new(),
             trunk,
             attrs,
         });

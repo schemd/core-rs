@@ -1,15 +1,22 @@
 # schemd-core
 
-A native Rust compiler for [schemd](https://github.com/schemd/core) diagrams. The compiler returns a validated document with components, canonical terminals, nets, source lines, routed wires and a sheet. SVG output is optional. The library and CLI have no runtime or build dependencies beyond Rust's standard library. Tests use `serde_json`.
+A native Rust compiler for [schemd](https://github.com/schemd/core) diagrams with **zero dependencies** (runtime, build, and tests all use only Rust's standard library).
 
-This is the initial Rust implementation, version 0.1.0. It targets the **1.9.0 semantic contract**. The Rust and TypeScript packages have independent version numbers.
+It targets full compatibility with **`@schemd/core` 1.9.0**, providing both the schemd DSL and a strongly typed Rust AST & fluent builder API, `resvg` / `usvg`-compatible SVG output alongside byte-for-byte `@schemd/core` rendering modes, and rich source-annotated diagnostics.
 
-## Use the library
+## Features
 
-Add the crate directly from GitHub with `cargo add schemd-core --git https://github.com/schemd/core-rs.git`. For a local checkout, use `cargo add --path ../core-rs` and adjust the path to your clone. To exclude the SVG writer and symbol artwork, add `--no-default-features`.
+- **Zero dependencies** — no runtime, build, or dev-dependency crates; builds and tests completely offline.
+- **Full `@schemd/core` 1.9.0 parity** — 115 component kinds, IEC 60617 resistors/gates/fixed inductors (`values_by_type`), four-terminal `transformer`, parameterized `subcircuit` expansion, relative & draft placement, `fit=wires`, orthogonal routing with bridges and junctions, netlist audit, prose description, geometry snapshots, canonical formatting, source patching, and full-mode SVG decompilation (`parse_schematic_svg`).
+- **Typed AST & Fluent Builder API** — strongly typed `ComponentKind` (all 115 kinds), `Orientation`, `SemanticColor`, `Color`, `Standard`, `Labels`, `LabelPosition`, `Curve`, `Marker`, `SignalKind`, `UmlRelation`, family variant enums, `SchematicAst`, and `SchematicBuilder` with lossless round-tripping to/from the DSL.
+- **`resvg` / `usvg` compatibility** — `to_svg()`, `render_into()`, and `to_resvg_svg(Palette::Light | Palette::Dark | Palette::Custom(...))` emit bare standalone SVG with explicit concrete colors, no CSS `var(...)`, no `<style>`, no `currentColor`, inline colored wire markers, and numeric user-unit `<tspan>` geometry.
+- **Rich error reporting** — 9 canonical error codes, 36 fine-grained `Subcode`s, 1-based line/column spans, typo suggestions (bounded Levenshtein distance), valid port/option hints, multi-error `diagnose()`, pure-geometry `check_label_overlaps()`, and rustc-style `Error::render_report(source)`.
+- **Fast & compact** — `#![forbid(unsafe_code)]`, Rust 2024 edition (MSRV 1.85). Exclude SVG rendering and symbol artwork with `--no-default-features`.
+
+## DSL Usage
 
 ```rust
-use schemd_core::{Compiler, parse_fence};
+use schemd_core::{Compiler, Palette, parse_fence};
 
 let source = r#"source:V1 "5 V" at (120,150) #blue [type=battery]
 resistor:R1 "10 k\Omega" right-of V1 by 100 #amber
@@ -23,52 +30,63 @@ assert_eq!(doc.wires()[0].from.port, "positive");
 assert_eq!(doc.components()[1].option("standard"), Some("iec"));
 assert!(doc.audit().is_empty());
 #[cfg(feature = "svg")]
-let svg = doc.to_svg()?;
+let svg = doc.to_resvg_svg(Palette::Light)?;
 # Ok::<(), schemd_core::Error>(())
 ```
 
-Use `Compiler` for arbitrary documents. Its scratch buffer holds expanded subcircuits, so drop the document before reusing that compiler. The free `compile` and `compile_with` functions skip expansion and return `Code::Unsupported` when they encounter a subcircuit definition. Flat documents borrow IDs, labels and option values from the source. Independent compilers can run concurrently.
+## Typed AST & Fluent Builder API
 
-Each `Terminal` stores the component's index in `doc.components()` and the canonical pin name. Net order follows first use. A named net can join disconnected wire segments. Each UML relationship has a separate unnamed net. A port that has no wire is available through `component.ports()`. Call `doc.audit()` to check for shorted supplies, multiple drivers, duplicate edges, isolated parts and disconnected groups.
+```rust
+use schemd_core::{
+    Orientation, Palette, SchematicBuilder, SemanticColor, SourceType, Standard,
+    TransformerCore, TransformerDots,
+};
 
-`render_into(&mut String)` reuses an allocation and clears it on overflow. Set `Options::limits` for the host's input, part, wire, terminal, placement, geometry and output budgets. Source length is in UTF-16 code units for compatibility with JavaScript. Output size is in UTF-8 bytes. Nested blocks are capped at 32 levels. Treat the limits as resource controls and enforce an external deadline when handling untrusted jobs.
+let builder = SchematicBuilder::new()
+    .title("Isolated IEC stage")
+    .standard(Standard::Iec)
+    .source("V1", |c| c.label("12 V").at(80.0, 180.0).color(SemanticColor::Blue).source_type(SourceType::VoltageAc))
+    .inductor("L1", |c| c.label(r"10 \mu H").at(260.0, 120.0).color(SemanticColor::Purple))
+    .transformer("T1", |c| c.label("1:2").at(480.0, 180.0).color(SemanticColor::Cyan).core(TransformerCore::Iron).dots(TransformerDots::Same))
+    .resistor("RL", |c| c.label(r"1 k\Omega").at(700.0, 180.0).color(SemanticColor::Emerald).orientation(Orientation::Down))
+    .ground("G1", |c| c.at(260.0, 310.0).color(SemanticColor::Slate))
+    .ground("G2", |c| c.at(700.0, 310.0).color(SemanticColor::Slate))
+    .wire(("V1", "positive"), ("L1", "in"), |w| w.ortho().color(SemanticColor::Blue))
+    .wire(("L1", "out"), ("T1", "primary-in"), |w| w.ortho().color(SemanticColor::Purple))
+    .wire(("T1", "primary-out"), ("G1", "in"), |w| w.ortho().color(SemanticColor::Slate))
+    .wire(("V1", "negative"), ("G1", "in"), |w| w.ortho().color(SemanticColor::Slate))
+    .wire(("T1", "secondary-in"), ("RL", "in"), |w| w.ortho().color(SemanticColor::Cyan))
+    .wire(("RL", "out"), ("G2", "in"), |w| w.ortho().color(SemanticColor::Emerald))
+    .wire(("T1", "secondary-out"), ("G2", "in"), |w| w.ortho().color(SemanticColor::Slate));
 
-## Use the CLI
+#[cfg(feature = "svg")]
+let svg = builder.to_resvg_svg(Palette::Light)?;
+# Ok::<(), schemd_core::Error>(())
+```
+
+## CLI
 
 ```sh
 cargo build --locked --profile small --features cli
 printf '%s\n' 'resistor:R1 "10 k" at (120,100) #amber' |
-  target/small/schemd --fence 'schemd title="R1"' > resistor.svg
+  target/small/schemd --fence 'schemd title="R1"' --palette light > resistor.svg
 target/small/schemd --check < circuit.schemd
 ```
 
-Pass raw declarations on standard input. The CLI writes a standalone SVG or, with `--check`, validates without rendering. Diagnostics go to standard error. Line numbers start at one.
+Use `--mode resvg|static|embedded-css|full`, `--palette light|dark`, and `--standalone` to choose between `resvg`-compatible standalone SVG and `@schemd/core`-identical figure modes. Errors print caret-annotated source diagnostics and hints to stderr.
 
-## Compatibility
-
-The crate checks the 19 semantic vectors and 285 terminal examples in the pinned [format 1 contract](https://github.com/schemd/core/blob/v1.9.0/docs/contract.md). The registry includes 115 component kinds, with static geometry and artwork generated for 205 option combinations. Custom pin lists, wire fitting, variable arity and relative placements are resolved in Rust.
-
-These tests cover the sampled options, canonical connectivity and specified error categories. They do not certify exact rendering. The Rust router tries bounded orthogonal detours and does not implement the reference router's full congestion or rip-up and retry logic. It bridges clear orthogonal crossings. Mixed-curve crossings and crowded channels can differ. Draft placement, text measurement, dynamic symbols and some geometry diagnostics can differ. The standalone SVG differs from TypeScript's HTML figure. Editor features such as formatting, decompilation and multi-error recovery are outside this crate's current API. Do not publish a matching website geometry or SVG digest based on semantic results.
-
-## Verify a checkout
+## Verification
 
 ```sh
 cargo test --locked --no-default-features
 SCHEMD_REPORT=target/semantic-report.json cargo test --locked --all-features
 cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo fmt --check
 cargo bench --locked --bench compile
 cargo build --locked --profile small --features cli
 python3 tools/check.py target/small/schemd
-cargo package --locked
+cargo package --locked --offline
 python3 tools/size.py
 ```
 
-The benchmark reports median time per document across seven batches for chains of 4, 100 and 1,000 resistors with orthogonal wires. It measures compile and buffered rendering separately. The 300 KiB unpacked budget includes the pinned contract, tests and benchmark. A statically linked CLI includes the Rust runtime and is measured separately.
-
-## Update the reference
-
-The checked-in files build without Node, network access or a sibling checkout. To change the reference, build the trusted TypeScript core and produce its contract in `../core/artifacts`. Check the contract against the release checksum before changing the pinned digest in `tools/sync.mjs`. Run `node tools/sync.mjs`, review the generated tables and fixture diff, and rerun the checks. The generator probes the reference compiler for component geometry and symbol paths. Cargo never executes it.
-
-With sibling core and web checkouts, `node tools/compare.mjs` exercises the separate workspace test. It compares component IDs, kinds, ordered pins, wire endpoints and net membership against the TypeScript compiler. Pass a documentation directory as the first argument to test another locale. For an XML smoke test, pass that directory as the second argument to `tools/check.py`.
-
-MIT licensed. Generated symbol geometry and schema come from schemd core under the same license.
+MIT licensed.

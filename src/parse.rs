@@ -98,13 +98,23 @@ fn attrs(mut s: &str, line: usize, wire: bool) -> Result<Attrs<'_>> {
             }
         }
         if k.is_empty() || out.len() >= 32 || get(&out, k).is_some() {
-            return Err(err(Code::Option, line, "duplicate or invalid option"));
+            let sub = if get(&out, k).is_some() {
+                Subcode::DuplicateOption
+            } else {
+                Subcode::MalformedOption
+            };
+            return Err(err(
+                Code::Option,
+                line,
+                format!("duplicate or invalid option '{k}'"),
+            )
+            .with_subcode(sub));
         }
         out.push((k, v))
     }
     Ok(out)
 }
-fn valid_color(s: &str) -> bool {
+pub(super) fn valid_color(s: &str) -> bool {
     let token = s.strip_prefix('#').unwrap_or(s);
     if s.starts_with('#') && token.bytes().all(|b| b.is_ascii_hexdigit()) {
         return matches!(token.len(), 3 | 4 | 6 | 8);
@@ -126,21 +136,36 @@ fn valid_color(s: &str) -> bool {
     let (main, alpha) = body
         .split_once('/')
         .map_or((body, None), |(a, b)| (a, Some(b.trim())));
-    let mut values: Vec<_> = if comma {
-        main.split(',').map(str::trim).collect()
+    let mut buf = [""; 4];
+    let mut len = 0usize;
+    if comma {
+        for part in main.split(',') {
+            if len == 4 {
+                return false;
+            }
+            buf[len] = part.trim();
+            len += 1;
+        }
     } else {
-        main.split_whitespace().collect()
-    };
+        for part in main.split_whitespace() {
+            if len == 4 {
+                return false;
+            }
+            buf[len] = part;
+            len += 1;
+        }
+    }
     if let Some(a) = alpha {
-        if values.len() != 3 {
+        if len != 3 {
             return false;
         }
-        values.push(a)
+        buf[3] = a;
+        len = 4;
     }
-    if !(3..=4).contains(&values.len()) || (!comma && values.len() == 4 && alpha.is_none()) {
+    if !(3..=4).contains(&len) || (!comma && len == 4 && alpha.is_none()) {
         return false;
     }
-    values.iter().enumerate().all(|(i, &v)| {
+    buf[..len].iter().enumerate().all(|(i, &v)| {
         if hsl && i == 0 {
             return ["deg", "turn", "grad", "rad", ""]
                 .iter()
@@ -158,7 +183,7 @@ fn valid_color(s: &str) -> bool {
         n.parse::<f64>().is_ok_and(|n| (0.0..=max).contains(&n))
     })
 }
-fn tail(raw: &str, line: usize, wire: bool, ic: bool) -> Result<(&str, Attrs<'_>)> {
+pub(super) fn tail(raw: &str, line: usize, wire: bool, ic: bool) -> Result<(&str, Attrs<'_>)> {
     let (color, options) = if let Some((color, rest)) = raw.split_once('[') {
         let body = rest
             .strip_suffix(']')
@@ -173,7 +198,16 @@ fn tail(raw: &str, line: usize, wire: bool, ic: bool) -> Result<(&str, Attrs<'_>
         color
     };
     if !valid_color(color) {
-        return Err(err(Code::Option, line, "invalid or missing color"));
+        let sub = if color.is_empty() {
+            Subcode::MissingColor
+        } else {
+            Subcode::InvalidColor
+        };
+        return Err(
+            err(Code::Option, line, if color.is_empty() { "missing color" } else { "invalid color" })
+                .with_subcode(sub)
+                .with_hint("use a semantic token (#amber, #blue, #cyan, #purple, #slate, #emerald) or CSS hex/rgb/hsl color"),
+        );
     }
     Ok((color, options))
 }
@@ -196,7 +230,10 @@ pub(super) fn placement<'a>(s: &mut &'a str, line: usize) -> Result<Place<'a>> {
         let x = decimal(x.trim()).ok_or_else(bad)?;
         let y = decimal(y.trim()).ok_or_else(bad)?;
         *s = rest.trim_start();
-        return Ok(Place::At(Point { x, y }));
+        return Ok(Place::At(Point {
+            x: milli(x),
+            y: milli(y),
+        }));
     }
     let mut rels = Vec::new();
     loop {
@@ -225,7 +262,8 @@ pub(super) fn placement<'a>(s: &mut &'a str, line: usize) -> Result<Place<'a>> {
                 let value = decimal(word(&mut more)).ok_or_else(bad)?;
                 rest = more;
                 if value < 0. {
-                    return Err(err(Placement, line, "negative gap"));
+                    return Err(err(Code::Placement, line, "negative gap")
+                        .with_subcode(Subcode::PlacementNegativeGap));
                 }
                 (Some(value), None)
             }
@@ -294,13 +332,13 @@ pub fn parse_fence(info: &str) -> Result<Options<'_>> {
     validate(o)?;
     Ok(o)
 }
-pub(super) fn document<'a>(
-    source: &'a str,
-    options: Options<'a>,
-    lines: &[usize],
-) -> Result<Document<'a>> {
-    validate(options)?;
-    let limits = options.limits;
+enum ParsedLine<'a> {
+    Empty,
+    Link(Link<'a>),
+    Component(Component<'a>, Place<'a>),
+}
+
+fn check_source_limit(source: &str, limits: crate::Limits) -> Result<()> {
     if source.len() > limits.source_characters
         && source
             .encode_utf16()
@@ -310,6 +348,109 @@ pub(super) fn document<'a>(
     {
         return Err(err(Limit, 1, "source character limit"));
     }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn parse_line<'a>(
+    raw: &'a str,
+    line: usize,
+    options: Options<'a>,
+    ids: &HashMap<&'a str, usize>,
+    components_len: usize,
+    links_len: usize,
+    terminals: usize,
+) -> Result<ParsedLine<'a>> {
+    let limits = options.limits;
+    let mut s = raw.trim();
+    if s.is_empty() || s.starts_with("//") {
+        return Ok(ParsedLine::Empty);
+    }
+    if s.starts_with("subcircuit ") {
+        return Err(
+            err(Unsupported, line, "use Compiler::compile for subcircuits")
+                .with_subcode(Subcode::SubcircuitError),
+        );
+    }
+    let head = s.split_whitespace().next().unwrap_or("");
+    if head.contains('.') && !head.contains(':') {
+        if links_len >= limits.connections {
+            return Err(err(Limit, line, "connection limit"));
+        }
+        let (from, to) = s.split_once("->").ok_or_else(|| {
+            let (c0, c1) = diagnostics::slice_span(raw, head);
+            err(Syntax, line, "expected ->")
+                .with_subcode(Subcode::InvalidSource)
+                .with_span(c0, c1)
+        })?;
+        s = to.trim_start();
+        let from = endpoint(from.trim(), line)?;
+        let to = endpoint(word(&mut s), line)?;
+        let (color, attrs) = tail(s, line, true, false)?;
+        return Ok(ParsedLine::Link(Link {
+            from,
+            to,
+            line,
+            color,
+            attrs,
+        }));
+    }
+    let (kind, id) = word(&mut s)
+        .split_once(':')
+        .filter(|(k, id)| ident(k, false) && ident(id, false))
+        .ok_or_else(|| {
+            let (c0, c1) = diagnostics::slice_span(raw, head);
+            err(Syntax, line, "expected kind:id or wire")
+                .with_subcode(Subcode::InvalidSource)
+                .with_span(c0, c1)
+        })?;
+    if components_len >= limits.components {
+        return Err(err(Limit, line, "component limit"));
+    }
+    let def = lookup_schema(kind).ok_or_else(|| {
+        let (c0, c1) = diagnostics::slice_span(raw, kind);
+        let mut e = err(Reference, line, format!("unknown component kind '{kind}'"))
+            .with_subcode(Subcode::UnknownKind)
+            .with_span(c0, c1);
+        if let Some(m) = diagnostics::closest_match(kind, KINDS.iter().copied()) {
+            e = e.with_hint(format!("did you mean '{m}'?"));
+        }
+        e
+    })?;
+    if ids.contains_key(id) {
+        let (c0, c1) = diagnostics::slice_span(raw, id);
+        return Err(
+            err(Reference, line, format!("duplicate component id '{id}'"))
+                .with_subcode(Subcode::DuplicateId)
+                .with_span(c0, c1),
+        );
+    }
+    let label = if s.starts_with('"') {
+        let l = quoted(&mut s, line)?;
+        if l.is_empty() {
+            return Err(err(Syntax, line, "empty label").with_subcode(Subcode::InvalidSource));
+        }
+        l
+    } else {
+        ""
+    };
+    let place = placement(&mut s, line)?;
+    let (color, attrs) = tail(s, line, false, def.kind == "ic")?;
+    let c = Component::new(def, id, label, line, color, attrs, options)?;
+    if terminals + c.pins.len() > limits.terminals {
+        return Err(err(Limit, line, "terminal limit"));
+    }
+    Ok(ParsedLine::Component(c, place))
+}
+
+pub(super) fn document<'a>(
+    source: &'a str,
+    options: Options<'a>,
+    lines: &[usize],
+) -> Result<Document<'a>> {
+    validate(options)?;
+    let limits = options.limits;
+    check_source_limit(source, limits)?;
     // A bounded estimate avoids repeated table growth without allocating
     // proportional to a potentially huge single comment or invalid line.
     let estimate = (source.len() / 72).min(4096);
@@ -321,82 +462,170 @@ pub(super) fn document<'a>(
     let mut terminals = 0;
     for (i, raw) in source.lines().enumerate() {
         let line = lines.get(i).copied().unwrap_or(i + 1);
-        let mut s = raw.trim();
-        if s.is_empty() || s.starts_with("//") {
-            continue;
-        }
-        if s.starts_with("subcircuit ") {
-            return Err(err(
-                Unsupported,
-                line,
-                "use Compiler::compile for subcircuits",
-            ));
-        }
-        let head = s.split_whitespace().next().unwrap_or("");
-        if head.contains('.') && !head.contains(':') {
-            if links.len() >= limits.connections {
-                return Err(err(Limit, line, "connection limit"));
+        match parse_line(
+            raw,
+            line,
+            options,
+            &ids,
+            components.len(),
+            links.len(),
+            terminals,
+        )? {
+            ParsedLine::Empty => {}
+            ParsedLine::Link(link) => links.push(link),
+            ParsedLine::Component(c, place) => {
+                terminals += c.pins.len();
+                ids.insert(c.id, components.len());
+                components.push(c);
+                places.push(place);
             }
-            let (from, to) = s
-                .split_once("->")
-                .ok_or_else(|| err(Syntax, line, "expected ->"))?;
-            s = to.trim_start();
-            let from = endpoint(from.trim(), line)?;
-            let to = endpoint(word(&mut s), line)?;
-            let (color, attrs) = tail(s, line, true, false)?;
-            links.push(Link {
-                from,
-                to,
-                line,
-                color,
-                attrs,
-            });
-            continue;
         }
-        let (kind, id) = word(&mut s)
-            .split_once(':')
-            .filter(|(k, id)| ident(k, false) && ident(id, false))
-            .ok_or_else(|| err(Syntax, line, "expected kind:id or wire"))?;
-        if components.len() >= limits.components {
-            return Err(err(Limit, line, "component limit"));
-        }
-        let def = schema(kind)
-            .or_else(|| schema(&kind.to_ascii_lowercase()))
-            .ok_or_else(|| err(Reference, line, "unknown component kind"))?;
-        if ids.insert(id, components.len()).is_some() {
-            return Err(err(Reference, line, "duplicate component id"));
-        }
-        let label = if s.starts_with('"') {
-            let l = quoted(&mut s, line)?;
-            if l.is_empty() {
-                return Err(err(Syntax, line, "empty label"));
-            }
-            l
-        } else {
-            ""
-        };
-        let place = placement(&mut s, line)?;
-        let (color, attrs) = tail(s, line, false, def.kind == "ic")?;
-        let c = Component::new(def, id, label, line, color, attrs, options)?;
-        terminals += c.pins.len();
-        if terminals > limits.terminals {
-            return Err(err(Limit, line, "terminal limit"));
-        }
-        components.push(c);
-        places.push(place);
     }
     if components.is_empty() {
-        return Err(err(Syntax, 1, "missing component"));
+        return Err(err(Syntax, 1, "missing component").with_subcode(Subcode::EmptyDocument));
+    }
+    let (mut wires, nets) = net::connect(&components, links, &ids)?;
+    if places.iter().any(|p| matches!(p, Place::Draft)) {
+        draft::apply(&mut components, &places, &wires, limits.work)?
     }
     layout::place(&mut components, &places, &ids, limits.placement_depth)?;
-    let (mut wires, nets) = net::connect(&components, links, &ids)?;
     fit::apply(&mut components, &wires)?;
     let sheet = layout::route(&components, &mut wires, options)?;
+    let placements = places
+        .into_iter()
+        .enumerate()
+        .filter(|(_, p)| !matches!(p, Place::At(_)))
+        .collect();
     Ok(Document {
+        placements,
         components,
         wires,
         nets,
         sheet,
         options,
     })
+}
+
+/// Zero-allocation case-insensitive schema lookup.
+fn lookup_schema(kind: &str) -> Option<Schema> {
+    if let Some(s) = schema(kind) {
+        return Some(s);
+    }
+    if kind.len() > 32 || !kind.is_ascii() {
+        return None;
+    }
+    let mut lower = [0u8; 32];
+    for (dst, &src) in lower.iter_mut().zip(kind.as_bytes()) {
+        *dst = src.to_ascii_lowercase();
+    }
+    std::str::from_utf8(&lower[..kind.len()])
+        .ok()
+        .and_then(schema)
+}
+
+/// Multi-error diagnostic pass collecting all recoverable per-line syntax,
+/// option, reference, placement, topology, geometry, and routing errors.
+pub(super) fn diagnose_document<'a>(
+    source: &'a str,
+    options: Options<'a>,
+    lines: &[usize],
+) -> Vec<Error> {
+    let mut errors = Vec::new();
+    if let Err(e) = validate(options) {
+        errors.push(e.with_subcode(Subcode::InvalidOptions));
+        return errors;
+    }
+    let limits = options.limits;
+    if let Err(e) = check_source_limit(source, limits) {
+        errors.push(e);
+        return errors;
+    }
+    let mut components = Vec::new();
+    let mut places = Vec::new();
+    let mut links = Vec::new();
+    let mut ids = HashMap::new();
+    let mut terminals = 0usize;
+
+    for (i, raw) in source.lines().enumerate() {
+        let line = lines.get(i).copied().unwrap_or(i + 1);
+        match parse_line(
+            raw,
+            line,
+            options,
+            &ids,
+            components.len(),
+            links.len(),
+            terminals,
+        ) {
+            Ok(ParsedLine::Empty) => {}
+            Ok(ParsedLine::Link(link)) => links.push(link),
+            Ok(ParsedLine::Component(c, place)) => {
+                terminals += c.pins.len();
+                ids.insert(c.id, components.len());
+                components.push(c);
+                places.push(place);
+            }
+            Err(e) => errors.push(e),
+        }
+    }
+    if components.is_empty() {
+        if errors.is_empty() {
+            errors.push(err(Syntax, 1, "missing component").with_subcode(Subcode::EmptyDocument));
+        }
+        return errors;
+    }
+    // Check per-link endpoint references even when earlier lines failed.
+    if !errors.is_empty() {
+        for link in &links {
+            for (cid, pname) in [link.from, link.to] {
+                if let Some(&idx) = ids.get(cid) {
+                    if components[idx].port(pname).is_none() {
+                        let valid: Vec<_> = components[idx].ports().map(|p| p.name).collect();
+                        errors.push(
+                            err(Reference, link.line, format!("unknown port {cid}.{pname}"))
+                                .with_subcode(Subcode::InvalidPort)
+                                .with_hint(format!(
+                                    "valid ports for {} {cid}: {}",
+                                    components[idx].kind,
+                                    valid.join(", ")
+                                )),
+                        );
+                    }
+                } else {
+                    let mut e = err(Reference, link.line, format!("unknown component '{cid}'"))
+                        .with_subcode(Subcode::UnknownComponent);
+                    if let Some(m) = diagnostics::closest_match(cid, ids.keys().copied()) {
+                        e = e.with_hint(format!("did you mean '{m}'?"));
+                    }
+                    errors.push(e);
+                }
+            }
+        }
+        return errors;
+    }
+    let (mut wires, _nets) = match net::connect(&components, links, &ids) {
+        Ok(v) => v,
+        Err(e) => {
+            errors.push(e);
+            return errors;
+        }
+    };
+    if places.iter().any(|p| matches!(p, Place::Draft)) {
+        if let Err(e) = draft::apply(&mut components, &places, &wires, limits.work) {
+            errors.push(e);
+            return errors;
+        }
+    }
+    if let Err(e) = layout::place(&mut components, &places, &ids, limits.placement_depth) {
+        errors.push(e);
+        return errors;
+    }
+    if let Err(e) = fit::apply(&mut components, &wires) {
+        errors.push(e);
+        return errors;
+    }
+    if let Err(e) = layout::route(&components, &mut wires, options) {
+        errors.push(e);
+    }
+    errors
 }

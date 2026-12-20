@@ -2,11 +2,36 @@
 use super::*;
 pub const CORE_VERSION:&str="1.9.0";
 pub const CONTRACT_SHA256:&str="2c20018d01192b694062212484c373e71bc63ae4ba680ff66a39339dc63d0b9b";
+pub fn advance(c:char)->u64{match c{
+'°'|'τ'|'∘'|'∥'=>40,
+'²'|'³'|'·'|'ŕ'|'ŗ'|'ř'|'ȑ'|'ȓ'|'ṙ'|'ṛ'|'ṝ'|'ṟ'|'`'=>33,
+'À'|'Á'|'Â'|'Ã'|'Ä'|'Å'|'È'|'É'|'Ê'|'Ë'|'Ý'|'Ā'|'Ă'|'Ą'|'Ē'|'Ĕ'|'Ė'|'Ę'|'Ě'|'Ķ'|'Ś'|'Ŝ'|'Ş'|'Š'|'Ŷ'|'Ÿ'|'Ǎ'|'Ǟ'|'Ǡ'|'Ǩ'|'Ǻ'|'Ȁ'|'Ȃ'|'Ȅ'|'Ȇ'|'Ș'|'Ȧ'|'Ȩ'|'Ȳ'|'Δ'|'Λ'|'Ḁ'|'Ḃ'|'Ḅ'|'Ḇ'|'Ḕ'|'Ḗ'|'Ḙ'|'Ḛ'|'Ḝ'|'Ḱ'|'Ḳ'|'Ḵ'|'Ṕ'|'Ṗ'|'Ṡ'|'Ṣ'|'Ṥ'|'Ṧ'|'Ṩ'|'Ṽ'|'Ṿ'|'Ẋ'|'Ẍ'|'Ẏ'|'Ạ'|'Ả'|'Ấ'|'Ầ'|'Ẩ'|'Ẫ'|'Ậ'|'Ắ'|'Ằ'|'Ẳ'|'Ẵ'|'Ặ'|'Ẹ'|'Ẻ'|'Ẽ'|'Ế'|'Ề'|'Ể'|'Ễ'|'Ệ'|'Ỳ'|'Ỵ'|'Ỷ'|'Ỹ'|'K'|'Å'=>67,
+'Ç'|'Ñ'|'Ù'|'Ú'|'Û'|'Ü'|'Ć'|'Ĉ'|'Ċ'|'Č'|'Ď'|'Ĥ'|'Ń'|'Ņ'|'Ň'|'Ŕ'|'Ŗ'|'Ř'|'Ũ'|'Ū'|'Ŭ'|'Ů'|'Ű'|'Ų'|'ŵ'|'Ư'|'Ǔ'|'Ǖ'|'Ǘ'|'Ǚ'|'Ǜ'|'Ǹ'|'Ȑ'|'Ȓ'|'Ȕ'|'Ȗ'|'Ȟ'|'Π'|'Ḉ'|'Ḋ'|'Ḍ'|'Ḏ'|'Ḑ'|'Ḓ'|'Ḣ'|'Ḥ'|'Ḧ'|'Ḩ'|'Ḫ'|'Ṅ'|'Ṇ'|'Ṉ'|'Ṋ'|'Ṙ'|'Ṛ'|'Ṝ'|'Ṟ'|'Ṳ'|'Ṵ'|'Ṷ'|'Ṹ'|'Ṻ'|'ẁ'|'ẃ'|'ẅ'|'ẇ'|'ẉ'|'ẘ'|'Ụ'|'Ủ'|'Ứ'|'Ừ'|'Ử'|'Ữ'|'Ự'|'⊕'|'⊗'=>72,
+'Ì'|'Í'|'Î'|'Ï'|'Ĩ'|'Ī'|'Ĭ'|'Į'|'İ'|'ţ'|'ť'|'Ǐ'|'Ȉ'|'Ȋ'|'ț'|';'|'ḟ'|'Ḭ'|'Ḯ'|'ṫ'|'ṭ'|'ṯ'|'ṱ'|'ẗ'|'Ỉ'|'Ị'|'∫'=>28,
+'Ò'|'Ó'|'Ô'|'Õ'|'Ö'|'Ĝ'|'Ğ'|'Ġ'|'Ģ'|'Ō'|'Ŏ'|'Ő'|'Ơ'|'Ǒ'|'Ǧ'|'Ǫ'|'Ǭ'|'Ǵ'|'Ȍ'|'Ȏ'|'Ȫ'|'Ȭ'|'Ȯ'|'Ȱ'|'Θ'|'ω'|'Ḡ'|'Ṍ'|'Ṏ'|'Ṑ'|'Ṓ'|'Ọ'|'Ỏ'|'Ố'|'Ồ'|'Ổ'|'Ỗ'|'Ộ'|'Ớ'|'Ờ'|'Ở'|'Ỡ'|'Ợ'=>78,
+'ç'|'ý'|'ÿ'|'ć'|'ĉ'|'ċ'|'č'|'Ĵ'|'ķ'|'ś'|'ŝ'|'ş'|'š'|'ŷ'|'ź'|'ż'|'ž'|'ǩ'|'ș'|'ȳ'|'λ'|'ḉ'|'ḱ'|'ḳ'|'ḵ'|'ṡ'|'ṣ'|'ṥ'|'ṧ'|'ṩ'|'ṽ'|'ṿ'|'ẋ'|'ẍ'|'ẏ'|'ẑ'|'ẓ'|'ẕ'|'ẙ'|'ỳ'|'ỵ'|'ỷ'|'ỹ'=>50,
+'ì'|'í'|'î'|'ï'|'ĩ'|'ī'|'ĭ'|'į'|'ĵ'|'ĺ'|'ļ'|'ľ'|'ǐ'|'ǰ'|'ȉ'|'ȋ'|'ḭ'|'ḯ'|'ḷ'|'ḹ'|'ḻ'|'ḽ'|'ỉ'|'ị'=>22,
+'Ţ'|'Ť'|'Ź'|'Ż'|'Ž'|'Ț'|'Ḟ'|'Ṫ'|'Ṭ'|'Ṯ'|'Ṱ'|'Ẑ'|'Ẓ'|'Ẕ'=>61,
+'Ŵ'|'Ẁ'|'Ẃ'|'Ẅ'|'Ẇ'|'Ẉ'=>94,
+'Σ'|'σ'=>62,
+'Φ'|'Ψ'=>79,
+'Ω'=>75,
+'π'=>69,
+'φ'=>65,
+'Ḿ'|'ḿ'|'Ṁ'|'ṁ'|'Ṃ'|'ṃ'=>83,
+'—'|'…'|'←'|'→'|'↔'|'⇒'=>100,
+'∇'|'∏'|'∑'|'∝'|'∞'=>71,
+'∠'=>76,
+'≠'|'≮'|'≯'=>58,
+'⊥'=>68,
+'⟨'|'⟩'=>37,
+_=>56}}
+pub const COLORS:&[&str]=&["amber","blue","cyan","purple","slate","emerald"];
 pub const RELATIONS:&[&str]=&["association","dependency","generalization","realization","aggregation","composition","message","synchronous","asynchronous","return","control-flow","object-flow","assembly","delegation","transition","include","extend"];
 pub const MARKERS:&[&str]=&["none","arrow","open-arrow","dot","triangle","diamond","diamond-filled"];
 pub const SIGNALS:&[&str]=&["electrical","digital","quantum","classical"];
 pub const KINDS:&[&str]=&["resistor","capacitor","inductor","diode","transistor","port","ground","source","junction","testpoint","connector","power","switch","protection","amplifier","resonator","meter","load","nand","nor","xor","xnor","and","or","not","buffer","logic","clock","flipflop","mux","encoder","decoder","register","counter","adder","comparator","bus","hadamard","cnot","qgate","xgate","ygate","zgate","sgate","sdg","tgate","tdg","sx","phase","rx","ry","rz","ugate","measure","reset","prepare","swap","control","cz","cphase","toffoli","controlled","barrier","delay","classical-bit","classical-register","class","interface","provided-interface","required-interface","enumeration","datatype","object","component","component-port","artifact","node","device","execution","system","actor","usecase","state","lifeline","action","decision","merge","fork","join","activity-final","flow-final","object-node","send-signal","receive-signal","partition","activation","destruction","fragment","interaction","gate","found","lost","choice","state-junction","history","entry","exit","terminate","region","note","package","initial","final","ic","transformer"];
-#[cfg(feature="svg")] pub fn symbol(s:&str)->Option<&'static str>{Some(match s{
+pub fn symbol(s:&str)->Option<&'static str>{Some(match s{
 "alpha"=>"α",
 "Alpha"=>"Α",
 "beta"=>"β",
@@ -108,638 +133,522 @@ pub const IN_PINS:&[&str]=&["in1","in2","in3","in4","in5","in6","in7","in8","in9
 pub const OUT_PINS:&[&str]=&["out1","out2","out3","out4","out5","out6","out7","out8","out9","out10","out11","out12","out13","out14","out15","out16","out17","out18","out19","out20","out21","out22","out23","out24","out25","out26","out27","out28","out29","out30","out31","out32","out33","out34","out35","out36","out37","out38","out39","out40","out41","out42","out43","out44","out45","out46","out47","out48","out49","out50","out51","out52","out53","out54","out55","out56","out57","out58","out59","out60","out61","out62","out63","out64"];
 pub const CONTROL_PINS:&[&str]=&["control1","control2","control3","control4","control5","control6","control7","control8","control9","control10","control11","control12","control13","control14","control15","control16","control17","control18","control19","control20","control21","control22","control23","control24","control25","control26","control27","control28","control29","control30","control31","control32"];
 pub const TARGET_PINS:&[&str]=&["target1","target2","target3","target4","target5","target6","target7","target8","target9","target10","target11","target12","target13","target14","target15","target16","target17","target18","target19","target20","target21","target22","target23","target24","target25","target26","target27","target28","target29","target30","target31","target32"];
-const P0:&[Pin<'static>]=&[Pin("in",-42000,0,-1,0),Pin("out",42000,0,1,0)];
-const A1:&[(&str,&str)]=&[("left","in"),("right","out"),("l","in"),("r","out")];
-const O2:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["fixed","variable","rheostat","potentiometer","thermistor","ldr"]),"fixed"),("standard",Rule::Enum(&["ieee","iec"]),"ieee"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const O3:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["fixed","variable","polarized"]),"fixed"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const O4:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["fixed","coupled","transformer"]),"fixed"),("standard",Rule::Enum(&["ieee","iec"]),"ieee"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P5:&[Pin<'static>]=&[Pin("anode",-42000,0,-1,0),Pin("cathode",42000,0,1,0)];
-const A6:&[(&str,&str)]=&[("a","anode"),("k","cathode"),("c","cathode")];
-const O7:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["standard","schottky","zener","led","photodiode","varactor","scr","triac"]),"standard"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P8:&[Pin<'static>]=&[Pin("base",-42000,0,-1,0),Pin("collector",42000,-22000,1,0),Pin("emitter",42000,22000,1,0)];
-const A9:&[(&str,&str)]=&[("c","collector"),("b","base"),("d","collector"),("e","emitter"),("g","base"),("s","emitter"),("gate","base"),("drain","collector"),("source","emitter")];
-const P10:&[Pin<'static>]=&[Pin("gate",-42000,0,-1,0),Pin("drain",42000,-22000,1,0),Pin("source",42000,22000,1,0)];
-const A11:&[(&str,&str)]=&[("c","drain"),("b","gate"),("d","drain"),("e","source"),("g","gate"),("s","source"),("base","gate"),("collector","drain"),("emitter","source")];
-const O12:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["npn","pnp","nmos","pmos","njfet","pjfet","nigbt","pigbt"]),"npn"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const O13:&[(&str,Rule,&str)]=&[("width",Rule::Range(1,256,true),"1"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P14:&[Pin<'static>]=&[Pin("in",0,-42000,0,-1)];
-const O15:&[(&str,Rule,&str)]=&[("style",Rule::Enum(&["chassis","earth","signal"]),"signal"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P16:&[Pin<'static>]=&[Pin("negative",-42000,0,-1,0),Pin("positive",42000,0,1,0)];
-const A17:&[(&str,&str)]=&[("in","negative"),("out","positive")];
-const P18:&[Pin<'static>]=&[Pin("negative",-42000,0,-1,0),Pin("positive",42000,0,1,0),Pin("control-positive",0,-34000,0,-1),Pin("control-negative",0,34000,0,1)];
-const O19:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["voltage-dc","voltage-ac","voltage-pulse","current-dc","current-ac","battery","vcvs","vccs","ccvs","cccs"]),"voltage-dc"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P20:&[Pin<'static>]=&[Pin("node",0,0,-1,0)];
-const A21:&[(&str,&str)]=&[("in","node"),("out","node")];
-const O22:&[(&str,Rule,&str)]=&[("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P23:&[Pin<'static>]=&[Pin("in",-32000,0,-1,0),Pin("out",32000,0,1,0)];
-const O24:&[(&str,Rule,&str)]=&[("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P25:&[Pin<'static>]=&[Pin("in",-32000,0,-1,0)];
-const O26:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["vcc","vdd","vss","positive","negative"]),"vcc"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P27:&[Pin<'static>]=&[Pin("common",-42000,0,-1,0),Pin("normally-open",42000,-12000,1,0),Pin("normally-closed",42000,12000,1,0)];
-const A28:&[(&str,&str)]=&[("in","common")];
-const P29:&[Pin<'static>]=&[Pin("in",-42000,0,-1,0),Pin("out",42000,0,1,0),Pin("coil1",-12000,34000,0,1),Pin("coil2",12000,34000,0,1)];
-const O30:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["spst","spst-closed","spdt","pushbutton","pushbutton-nc","relay"]),"spst"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const O31:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["fuse","breaker"]),"fuse"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P32:&[Pin<'static>]=&[Pin("positive",-48000,-13000,-1,0),Pin("negative",-48000,13000,-1,0),Pin("out",48000,0,1,0),Pin("v+",0,-36000,0,-1),Pin("v-",0,36000,0,1)];
-const A33:&[(&str,&str)]=&[("in","positive")];
-const O34:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["opamp","comparator","instrumentation"]),"opamp"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const O35:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["crystal","ceramic"]),"crystal"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const O36:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["voltmeter","ammeter"]),"voltmeter"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const O37:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["lamp","motor","speaker","buzzer"]),"lamp"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P38:&[Pin<'static>]=&[Pin("in1",-48000,-8000,-1,0),Pin("in2",-48000,8000,-1,0),Pin("out1",48000,0,1,0)];
-const A39:&[(&str,&str)]=&[("in","in1"),("out","out1")];
-const O40:&[(&str,Rule,&str)]=&[("inputs",Rule::Range(1,32,true),"2"),("outputs",Rule::Range(1,32,true),"1"),("standard",Rule::Enum(&["ieee","iec"]),"ieee"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P41:&[Pin<'static>]=&[Pin("in1",-48000,0,-1,0),Pin("out1",48000,0,1,0)];
-const O42:&[(&str,Rule,&str)]=&[("inputs",Rule::Range(1,32,true),"1"),("outputs",Rule::Range(1,32,true),"1"),("standard",Rule::Enum(&["ieee","iec"]),"ieee"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P43:&[Pin<'static>]=&[Pin("in1",-44000,0,-1,0),Pin("out1",44000,0,1,0)];
-const P44:&[Pin<'static>]=&[Pin("in1",-44000,0,-1,0),Pin("out1",44000,0,1,0),Pin("enable",0,42000,0,1)];
-const O45:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["plain","tristate","tristate-inverter","schmitt","schmitt-inverter"]),"plain"),("inputs",Rule::Range(1,1,true),"1"),("outputs",Rule::Range(1,1,true),"1"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P46:&[Pin<'static>]=&[Pin("out",44000,0,1,0)];
-const A47:&[(&str,&str)]=&[("out1","out")];
-const O48:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["high","low","unknown","high-z"]),"low"),("outputs",Rule::Range(1,1,true),"1"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const O49:&[(&str,Rule,&str)]=&[("outputs",Rule::Range(1,1,true),"1"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P50:&[Pin<'static>]=&[Pin("s",-58000,-11333,-1,0),Pin("r",-58000,11333,-1,0),Pin("q",58000,-11333,1,0),Pin("nq",58000,11333,1,0),Pin("enable",0,50000,0,1),Pin("preset",0,-50000,0,-1)];
-const A51:&[(&str,&str)]=&[("in","s"),("out","q"),("in1","s"),("in2","r"),("out1","q"),("out2","nq")];
-const P52:&[Pin<'static>]=&[Pin("d",-58000,0,-1,0),Pin("q",58000,-11333,1,0),Pin("nq",58000,11333,1,0),Pin("clock",0,50000,0,1),Pin("preset",0,-50000,0,-1)];
-const A53:&[(&str,&str)]=&[("in","d"),("out","q"),("in1","d"),("out1","q"),("out2","nq")];
-const P54:&[Pin<'static>]=&[Pin("d",-58000,0,-1,0),Pin("q",58000,-11333,1,0),Pin("nq",58000,11333,1,0),Pin("clock",0,50000,0,1),Pin("preset",-14000,-50000,0,-1),Pin("clear",14000,-50000,0,-1)];
-const P55:&[Pin<'static>]=&[Pin("j",-58000,-11333,-1,0),Pin("k",-58000,11333,-1,0),Pin("q",58000,-11333,1,0),Pin("nq",58000,11333,1,0),Pin("clock",0,50000,0,1),Pin("preset",0,-50000,0,-1)];
-const A56:&[(&str,&str)]=&[("in","j"),("out","q"),("in1","j"),("in2","k"),("out1","q"),("out2","nq")];
-const P57:&[Pin<'static>]=&[Pin("t",-58000,0,-1,0),Pin("q",58000,-11333,1,0),Pin("nq",58000,11333,1,0),Pin("clock",0,50000,0,1),Pin("preset",-14000,-50000,0,-1),Pin("clear",14000,-50000,0,-1)];
-const A58:&[(&str,&str)]=&[("in","t"),("out","q"),("in1","t"),("out1","q"),("out2","nq")];
-const O59:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["sr-latch","d-latch","d","jk","t"]),"d"),("inputs",Rule::Range(1,32,true),"3"),("outputs",Rule::Range(1,32,true),"2"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P60:&[Pin<'static>]=&[Pin("in1",-58000,-8667,-1,0),Pin("in2",-58000,8667,-1,0),Pin("out1",58000,0,1,0),Pin("select",-14000,42000,0,1),Pin("enable",14000,42000,0,1)];
-const P61:&[Pin<'static>]=&[Pin("in1",-58000,0,-1,0),Pin("out1",58000,-8667,1,0),Pin("out2",58000,8667,1,0),Pin("select",-14000,42000,0,1),Pin("enable",14000,42000,0,1)];
-const O62:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["mux","demux"]),"mux"),("inputs",Rule::Range(1,32,true),"2"),("outputs",Rule::Range(1,32,true),"1"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P63:&[Pin<'static>]=&[Pin("in1",-58000,-25200,-1,0),Pin("in2",-58000,-8400,-1,0),Pin("in3",-58000,8400,-1,0),Pin("in4",-58000,25200,-1,0),Pin("out1",58000,-14000,1,0),Pin("out2",58000,14000,1,0)];
-const O64:&[(&str,Rule,&str)]=&[("inputs",Rule::Range(1,32,true),"4"),("outputs",Rule::Range(1,32,true),"2"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P65:&[Pin<'static>]=&[Pin("in1",-58000,-14000,-1,0),Pin("in2",-58000,14000,-1,0),Pin("out1",58000,-25200,1,0),Pin("out2",58000,-8400,1,0),Pin("out3",58000,8400,1,0),Pin("out4",58000,25200,1,0)];
-const O66:&[(&str,Rule,&str)]=&[("inputs",Rule::Range(1,32,true),"2"),("outputs",Rule::Range(1,32,true),"4"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P67:&[Pin<'static>]=&[Pin("in",-58000,-17000,-1,0),Pin("in2",-58000,0,-1,0),Pin("in3",-58000,17000,-1,0),Pin("out",58000,-11333,1,0),Pin("out2",58000,11333,1,0),Pin("clock",-14000,50000,0,1),Pin("enable",14000,50000,0,1),Pin("clear",0,-50000,0,-1)];
-const A68:&[(&str,&str)]=&[("in1","in"),("out1","out")];
-const O69:&[(&str,Rule,&str)]=&[("inputs",Rule::Range(1,32,true),"3"),("outputs",Rule::Range(1,32,true),"2"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("width",Rule::Range(1,256,true),"8"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P70:&[Pin<'static>]=&[Pin("in1",-58000,-17000,-1,0),Pin("in2",-58000,0,-1,0),Pin("in3",-58000,17000,-1,0),Pin("out1",58000,-11333,1,0),Pin("out2",58000,11333,1,0),Pin("clock",-14000,50000,0,1),Pin("enable",14000,50000,0,1),Pin("clear",0,-50000,0,-1)];
-const O71:&[(&str,Rule,&str)]=&[("inputs",Rule::Range(1,32,true),"3"),("outputs",Rule::Range(1,32,true),"2"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P72:&[Pin<'static>]=&[Pin("in1",-58000,-8667,-1,0),Pin("in2",-58000,8667,-1,0),Pin("out1",58000,-8667,1,0),Pin("out2",58000,8667,1,0)];
-const P73:&[Pin<'static>]=&[Pin("in1",-58000,-17000,-1,0),Pin("in2",-58000,0,-1,0),Pin("in3",-58000,17000,-1,0),Pin("out1",58000,-11333,1,0),Pin("out2",58000,11333,1,0)];
-const O74:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["half","full"]),"half"),("inputs",Rule::Range(1,32,true),"2"),("outputs",Rule::Range(1,32,true),"2"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P75:&[Pin<'static>]=&[Pin("in1",-58000,-11333,-1,0),Pin("in2",-58000,11333,-1,0),Pin("gt",58000,-17000,1,0),Pin("eq",58000,0,1,0),Pin("lt",58000,17000,1,0)];
-const A76:&[(&str,&str)]=&[("in","in1"),("out","gt"),("out1","gt"),("out2","eq"),("out3","lt")];
-const O77:&[(&str,Rule,&str)]=&[("inputs",Rule::Range(1,32,true),"2"),("outputs",Rule::Range(1,32,true),"3"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P78:&[Pin<'static>]=&[Pin("bus",-58000,0,-1,0),Pin("tap",58000,0,1,0)];
-const A79:&[(&str,&str)]=&[("in","bus"),("out","tap"),("in1","bus"),("out1","tap")];
-const P80:&[Pin<'static>]=&[Pin("bus",-58000,0,-1,0),Pin("out1",58000,-8667,1,0),Pin("out2",58000,8667,1,0)];
-const A81:&[(&str,&str)]=&[("in","bus"),("out","out1"),("tap","out1"),("in1","bus")];
-const P82:&[Pin<'static>]=&[Pin("in1",-58000,0,-1,0),Pin("bus",58000,0,1,0)];
-const A83:&[(&str,&str)]=&[("in","in1"),("out","bus"),("tap","bus"),("out1","bus")];
-const O84:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["tap","splitter","joiner"]),"splitter"),("inputs",Rule::Range(1,32,true),"1"),("outputs",Rule::Range(1,32,true),"2"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("width",Rule::Range(2,256,true),"8"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P85:&[Pin<'static>]=&[Pin("in",-48000,0,-1,0),Pin("out",48000,0,1,0)];
-const P86:&[Pin<'static>]=&[Pin("in1",-42000,-9000,-1,0),Pin("in2",-42000,9000,-1,0),Pin("out1",42000,-9000,1,0),Pin("out2",42000,9000,1,0),Pin("control",0,-9000,0,-1),Pin("target",0,9000,0,1)];
-const O87:&[(&str,Rule,&str)]=&[("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const O88:&[(&str,Rule,&str)]=&[("parameter",Rule::Text(0,usize::MAX),""),("phase",Rule::Text(0,usize::MAX),""),("matrix",Rule::Text(0,usize::MAX),""),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P89:&[Pin<'static>]=&[Pin("in",-40000,0,-1,0),Pin("out",40000,0,1,0),Pin("classical",0,34000,0,1)];
-const P90:&[Pin<'static>]=&[Pin("in",-40000,0,-1,0),Pin("out",40000,0,1,0)];
-const P91:&[Pin<'static>]=&[Pin("out",40000,0,1,0)];
-const P92:&[Pin<'static>]=&[Pin("in1",-42000,-9000,-1,0),Pin("in2",-42000,9000,-1,0),Pin("out1",42000,-9000,1,0),Pin("out2",42000,9000,1,0),Pin("target1",0,-9000,0,-1),Pin("target2",0,9000,0,1)];
-const O93:&[(&str,Rule,&str)]=&[("controls",Rule::Range(1,32,true),"0"),("targets",Rule::Range(1,32,true),"2"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P94:&[Pin<'static>]=&[Pin("in",-42000,0,-1,0),Pin("out",42000,0,1,0),Pin("control",0,0,0,-1)];
-const O95:&[(&str,Rule,&str)]=&[("control",Rule::Enum(&["positive","negative","classical"]),"positive"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P96:&[Pin<'static>]=&[Pin("in1",-42000,-9000,-1,0),Pin("in2",-42000,9000,-1,0),Pin("out1",42000,-9000,1,0),Pin("out2",42000,9000,1,0),Pin("control1",0,-9000,0,-1),Pin("target1",0,9000,0,1)];
-const O97:&[(&str,Rule,&str)]=&[("controls",Rule::Range(1,32,true),"1"),("targets",Rule::Range(1,32,true),"1"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P98:&[Pin<'static>]=&[Pin("in1",-42000,-18000,-1,0),Pin("in2",-42000,0,-1,0),Pin("in3",-42000,18000,-1,0),Pin("out1",42000,-18000,1,0),Pin("out2",42000,0,1,0),Pin("out3",42000,18000,1,0),Pin("control1",0,-18000,0,-1),Pin("control2",0,0,0,-1),Pin("target1",0,18000,0,1)];
-const O99:&[(&str,Rule,&str)]=&[("controls",Rule::Range(1,32,true),"2"),("targets",Rule::Range(1,32,true),"1"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const O100:&[(&str,Rule,&str)]=&[("control",Rule::Enum(&["positive","negative","classical"]),"positive"),("operator",Rule::Text(0,usize::MAX),""),("controls",Rule::Range(1,32,true),"1"),("targets",Rule::Range(1,32,true),"1"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P101:&[Pin<'static>]=&[Pin("in1",-42000,-9000,-1,0),Pin("in2",-42000,9000,-1,0),Pin("out1",42000,-9000,1,0),Pin("out2",42000,9000,1,0)];
-const O102:&[(&str,Rule,&str)]=&[("wires",Rule::Range(1,32,true),"2"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const O103:&[(&str,Rule,&str)]=&[("width",Rule::Range(2,256,true),"8"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P104:&[Pin<'static>]=&[Pin("left",-60000,0,-1,0),Pin("right",60000,0,1,0),Pin("top",0,-42000,0,-1),Pin("bottom",0,42000,0,1)];
-const A105:&[(&str,&str)]=&[("in","left"),("out","right")];
-const O106:&[(&str,Rule,&str)]=&[("attributes",Rule::Rows(64,256),""),("operations",Rule::Rows(64,256),""),("stereotype",Rule::Text(1,128),""),("width",Rule::Range(24,2048,false),"")];
-const P107:&[Pin<'static>]=&[Pin("left",-60000,0,-1,0),Pin("right",60000,0,1,0),Pin("top",0,-49000,0,-1),Pin("bottom",0,49000,0,1)];
-const P108:&[Pin<'static>]=&[Pin("left",-12000,0,-1,0),Pin("right",12000,0,1,0),Pin("top",0,-12000,0,-1),Pin("bottom",0,12000,0,1)];
-const P109:&[Pin<'static>]=&[Pin("left",-48000,0,-1,0),Pin("right",48000,0,1,0),Pin("top",0,-32000,0,-1),Pin("bottom",0,32000,0,1)];
-const O110:&[(&str,Rule,&str)]=&[("width",Rule::Range(24,2048,false),""),("height",Rule::Range(24,2048,false),"")];
-const P111:&[Pin<'static>]=&[Pin("left",-24000,0,-1,0),Pin("right",24000,0,1,0),Pin("top",0,-50000,0,-1),Pin("bottom",0,50000,0,1)];
-const P112:&[Pin<'static>]=&[Pin("left",-56000,0,-1,0),Pin("right",56000,0,1,0),Pin("top",0,-28000,0,-1),Pin("bottom",0,28000,0,1)];
-const P113:&[Pin<'static>]=&[Pin("left",-56000,0,-1,0),Pin("right",56000,0,1,0),Pin("top",0,-20000,0,-1),Pin("bottom",0,20000,0,1)];
-const O114:&[(&str,Rule,&str)]=&[("details",Rule::Rows(64,256),""),("width",Rule::Range(24,2048,false),"")];
-const P115:&[Pin<'static>]=&[Pin("left",-48000,0,-1,0),Pin("right",48000,0,1,0),Pin("top",0,-90000,0,-1),Pin("bottom",0,90000,0,1)];
-const P116:&[Pin<'static>]=&[Pin("left",-18000,0,-1,0),Pin("right",18000,0,1,0),Pin("top",0,-18000,0,-1),Pin("bottom",0,18000,0,1)];
-const P117:&[Pin<'static>]=&[Pin("left",-38000,0,-1,0),Pin("right",38000,0,1,0),Pin("top",0,-5000,0,-1),Pin("bottom",0,5000,0,1)];
-const P118:&[Pin<'static>]=&[Pin("left",-22000,0,-1,0),Pin("right",22000,0,1,0),Pin("top",0,-15000,0,-1),Pin("bottom",0,15000,0,1)];
-const P119:&[Pin<'static>]=&[Pin("left",-48000,0,-1,0),Pin("right",48000,0,1,0),Pin("top",0,-48000,0,-1),Pin("bottom",0,48000,0,1)];
-const O120:&[(&str,Rule,&str)]=&[("type",Rule::Enum(&["shallow","deep"]),"shallow")];
-const P121:&[Pin<'static>]=&[Pin("A",-60000,0,-1,0)];
-const A122:&[(&str,&str)]=&[("in","A")];
-const O123:&[(&str,Rule,&str)]=&[("left",Rule::Pins(64),""),("right",Rule::Pins(64),""),("top",Rule::Pins(64),""),("bottom",Rule::Pins(64),""),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("fit",Rule::Enum(&["wires"]),""),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-const P124:&[Pin<'static>]=&[Pin("primary-in",-42000,-18000,-1,0),Pin("primary-out",-42000,18000,-1,0),Pin("secondary-in",42000,-18000,1,0),Pin("secondary-out",42000,18000,1,0)];
-const O125:&[(&str,Rule,&str)]=&[("core",Rule::Enum(&["iron","air"]),"iron"),("dots",Rule::Enum(&["none","same","opposite"]),"none"),("orientation",Rule::Enum(&["right","down","left","up"]),"right"),("labels",Rule::Enum(&["both","value","id","none"]),"both"),("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto")];
-pub fn schema(kind:&str)->Option<Schema>{Some(match kind{
-"resistor"=>Schema{kind:"resistor",family:Family::Electrical,options:O2,start:0,end:12},
-"capacitor"=>Schema{kind:"capacitor",family:Family::Electrical,options:O3,start:12,end:15},
-"inductor"=>Schema{kind:"inductor",family:Family::Electrical,options:O4,start:15,end:19},
-"diode"=>Schema{kind:"diode",family:Family::Electrical,options:O7,start:19,end:27},
-"transistor"=>Schema{kind:"transistor",family:Family::Electrical,options:O12,start:27,end:35},
-"port"=>Schema{kind:"port",family:Family::Electrical,options:O13,start:35,end:36},
-"ground"=>Schema{kind:"ground",family:Family::Electrical,options:O15,start:36,end:39},
-"source"=>Schema{kind:"source",family:Family::Electrical,options:O19,start:39,end:49},
-"junction"=>Schema{kind:"junction",family:Family::Electrical,options:O22,start:49,end:50},
-"testpoint"=>Schema{kind:"testpoint",family:Family::Electrical,options:O22,start:50,end:51},
-"connector"=>Schema{kind:"connector",family:Family::Electrical,options:O24,start:51,end:52},
-"power"=>Schema{kind:"power",family:Family::Electrical,options:O26,start:52,end:57},
-"switch"=>Schema{kind:"switch",family:Family::Electrical,options:O30,start:57,end:63},
-"protection"=>Schema{kind:"protection",family:Family::Electrical,options:O31,start:63,end:65},
-"amplifier"=>Schema{kind:"amplifier",family:Family::Electrical,options:O34,start:65,end:68},
-"resonator"=>Schema{kind:"resonator",family:Family::Electrical,options:O35,start:68,end:70},
-"meter"=>Schema{kind:"meter",family:Family::Electrical,options:O36,start:70,end:72},
-"load"=>Schema{kind:"load",family:Family::Electrical,options:O37,start:72,end:76},
-"nand"=>Schema{kind:"nand",family:Family::Digital,options:O40,start:76,end:78},
-"nor"=>Schema{kind:"nor",family:Family::Digital,options:O40,start:78,end:80},
-"xor"=>Schema{kind:"xor",family:Family::Digital,options:O40,start:80,end:82},
-"xnor"=>Schema{kind:"xnor",family:Family::Digital,options:O40,start:82,end:84},
-"and"=>Schema{kind:"and",family:Family::Digital,options:O40,start:84,end:86},
-"or"=>Schema{kind:"or",family:Family::Digital,options:O40,start:86,end:88},
-"not"=>Schema{kind:"not",family:Family::Digital,options:O42,start:88,end:90},
-"buffer"=>Schema{kind:"buffer",family:Family::Digital,options:O45,start:90,end:95},
-"logic"=>Schema{kind:"logic",family:Family::Digital,options:O48,start:95,end:99},
-"clock"=>Schema{kind:"clock",family:Family::Digital,options:O49,start:99,end:100},
-"flipflop"=>Schema{kind:"flipflop",family:Family::Digital,options:O59,start:100,end:105},
-"mux"=>Schema{kind:"mux",family:Family::Digital,options:O62,start:105,end:107},
-"encoder"=>Schema{kind:"encoder",family:Family::Digital,options:O64,start:107,end:108},
-"decoder"=>Schema{kind:"decoder",family:Family::Digital,options:O66,start:108,end:109},
-"register"=>Schema{kind:"register",family:Family::Digital,options:O69,start:109,end:110},
-"counter"=>Schema{kind:"counter",family:Family::Digital,options:O71,start:110,end:111},
-"adder"=>Schema{kind:"adder",family:Family::Digital,options:O74,start:111,end:113},
-"comparator"=>Schema{kind:"comparator",family:Family::Digital,options:O77,start:113,end:114},
-"bus"=>Schema{kind:"bus",family:Family::Digital,options:O84,start:114,end:117},
-"hadamard"=>Schema{kind:"hadamard",family:Family::Quantum,options:O24,start:117,end:118},
-"cnot"=>Schema{kind:"cnot",family:Family::Quantum,options:O87,start:118,end:119},
-"qgate"=>Schema{kind:"qgate",family:Family::Quantum,options:O88,start:119,end:120},
-"xgate"=>Schema{kind:"xgate",family:Family::Quantum,options:O88,start:120,end:121},
-"ygate"=>Schema{kind:"ygate",family:Family::Quantum,options:O88,start:121,end:122},
-"zgate"=>Schema{kind:"zgate",family:Family::Quantum,options:O88,start:122,end:123},
-"sgate"=>Schema{kind:"sgate",family:Family::Quantum,options:O88,start:123,end:124},
-"sdg"=>Schema{kind:"sdg",family:Family::Quantum,options:O88,start:124,end:125},
-"tgate"=>Schema{kind:"tgate",family:Family::Quantum,options:O88,start:125,end:126},
-"tdg"=>Schema{kind:"tdg",family:Family::Quantum,options:O88,start:126,end:127},
-"sx"=>Schema{kind:"sx",family:Family::Quantum,options:O88,start:127,end:128},
-"phase"=>Schema{kind:"phase",family:Family::Quantum,options:O88,start:128,end:129},
-"rx"=>Schema{kind:"rx",family:Family::Quantum,options:O88,start:129,end:130},
-"ry"=>Schema{kind:"ry",family:Family::Quantum,options:O88,start:130,end:131},
-"rz"=>Schema{kind:"rz",family:Family::Quantum,options:O88,start:131,end:132},
-"ugate"=>Schema{kind:"ugate",family:Family::Quantum,options:O88,start:132,end:133},
-"measure"=>Schema{kind:"measure",family:Family::Quantum,options:O24,start:133,end:134},
-"reset"=>Schema{kind:"reset",family:Family::Quantum,options:O24,start:134,end:135},
-"prepare"=>Schema{kind:"prepare",family:Family::Quantum,options:O24,start:135,end:136},
-"swap"=>Schema{kind:"swap",family:Family::Quantum,options:O93,start:136,end:137},
-"control"=>Schema{kind:"control",family:Family::Quantum,options:O95,start:137,end:140},
-"cz"=>Schema{kind:"cz",family:Family::Quantum,options:O97,start:140,end:141},
-"cphase"=>Schema{kind:"cphase",family:Family::Quantum,options:O97,start:141,end:142},
-"toffoli"=>Schema{kind:"toffoli",family:Family::Quantum,options:O99,start:142,end:143},
-"controlled"=>Schema{kind:"controlled",family:Family::Quantum,options:O100,start:143,end:146},
-"barrier"=>Schema{kind:"barrier",family:Family::Quantum,options:O102,start:146,end:147},
-"delay"=>Schema{kind:"delay",family:Family::Quantum,options:O102,start:147,end:148},
-"classical-bit"=>Schema{kind:"classical-bit",family:Family::Quantum,options:O24,start:148,end:149},
-"classical-register"=>Schema{kind:"classical-register",family:Family::Quantum,options:O103,start:149,end:150},
-"class"=>Schema{kind:"class",family:Family::Uml,options:O106,start:150,end:151},
-"interface"=>Schema{kind:"interface",family:Family::Uml,options:O106,start:151,end:152},
-"provided-interface"=>Schema{kind:"provided-interface",family:Family::Uml,options:&[],start:152,end:153},
-"required-interface"=>Schema{kind:"required-interface",family:Family::Uml,options:&[],start:153,end:154},
-"enumeration"=>Schema{kind:"enumeration",family:Family::Uml,options:O106,start:154,end:155},
-"datatype"=>Schema{kind:"datatype",family:Family::Uml,options:O106,start:155,end:156},
-"object"=>Schema{kind:"object",family:Family::Uml,options:O106,start:156,end:157},
-"component"=>Schema{kind:"component",family:Family::Uml,options:O110,start:157,end:158},
-"component-port"=>Schema{kind:"component-port",family:Family::Uml,options:&[],start:158,end:159},
-"artifact"=>Schema{kind:"artifact",family:Family::Uml,options:O110,start:159,end:160},
-"node"=>Schema{kind:"node",family:Family::Uml,options:O110,start:160,end:161},
-"device"=>Schema{kind:"device",family:Family::Uml,options:O110,start:161,end:162},
-"execution"=>Schema{kind:"execution",family:Family::Uml,options:O110,start:162,end:163},
-"system"=>Schema{kind:"system",family:Family::Uml,options:O110,start:163,end:164},
-"actor"=>Schema{kind:"actor",family:Family::Uml,options:&[],start:164,end:165},
-"usecase"=>Schema{kind:"usecase",family:Family::Uml,options:O110,start:165,end:166},
-"state"=>Schema{kind:"state",family:Family::Uml,options:O114,start:166,end:167},
-"lifeline"=>Schema{kind:"lifeline",family:Family::Uml,options:O110,start:167,end:168},
-"action"=>Schema{kind:"action",family:Family::Uml,options:O110,start:168,end:169},
-"decision"=>Schema{kind:"decision",family:Family::Uml,options:&[],start:169,end:170},
-"merge"=>Schema{kind:"merge",family:Family::Uml,options:&[],start:170,end:171},
-"fork"=>Schema{kind:"fork",family:Family::Uml,options:&[],start:171,end:172},
-"join"=>Schema{kind:"join",family:Family::Uml,options:&[],start:172,end:173},
-"activity-final"=>Schema{kind:"activity-final",family:Family::Uml,options:&[],start:173,end:174},
-"flow-final"=>Schema{kind:"flow-final",family:Family::Uml,options:&[],start:174,end:175},
-"object-node"=>Schema{kind:"object-node",family:Family::Uml,options:O110,start:175,end:176},
-"send-signal"=>Schema{kind:"send-signal",family:Family::Uml,options:&[],start:176,end:177},
-"receive-signal"=>Schema{kind:"receive-signal",family:Family::Uml,options:&[],start:177,end:178},
-"partition"=>Schema{kind:"partition",family:Family::Uml,options:O110,start:178,end:179},
-"activation"=>Schema{kind:"activation",family:Family::Uml,options:O110,start:179,end:180},
-"destruction"=>Schema{kind:"destruction",family:Family::Uml,options:&[],start:180,end:181},
-"fragment"=>Schema{kind:"fragment",family:Family::Uml,options:O110,start:181,end:182},
-"interaction"=>Schema{kind:"interaction",family:Family::Uml,options:O110,start:182,end:183},
-"gate"=>Schema{kind:"gate",family:Family::Uml,options:&[],start:183,end:184},
-"found"=>Schema{kind:"found",family:Family::Uml,options:&[],start:184,end:185},
-"lost"=>Schema{kind:"lost",family:Family::Uml,options:&[],start:185,end:186},
-"choice"=>Schema{kind:"choice",family:Family::Uml,options:&[],start:186,end:187},
-"state-junction"=>Schema{kind:"state-junction",family:Family::Uml,options:&[],start:187,end:188},
-"history"=>Schema{kind:"history",family:Family::Uml,options:O120,start:188,end:190},
-"entry"=>Schema{kind:"entry",family:Family::Uml,options:&[],start:190,end:191},
-"exit"=>Schema{kind:"exit",family:Family::Uml,options:&[],start:191,end:192},
-"terminate"=>Schema{kind:"terminate",family:Family::Uml,options:&[],start:192,end:193},
-"region"=>Schema{kind:"region",family:Family::Uml,options:O110,start:193,end:194},
-"note"=>Schema{kind:"note",family:Family::Uml,options:O110,start:194,end:195},
-"package"=>Schema{kind:"package",family:Family::Uml,options:O110,start:195,end:196},
-"initial"=>Schema{kind:"initial",family:Family::Uml,options:&[],start:196,end:197},
-"final"=>Schema{kind:"final",family:Family::Uml,options:&[],start:197,end:198},
-"ic"=>Schema{kind:"ic",family:Family::Electrical,options:O123,start:198,end:199},
-"transformer"=>Schema{kind:"transformer",family:Family::Electrical,options:O125,start:199,end:205},
-_=>return None})}
+#[cfg(feature="svg")] pub const PAINT:&[&str]=&["class=\"schematic-token\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"stroke:var(--schematic-vector,currentColor)\"","class=\"schematic-token schematic-node-fill\" fill=\"currentColor\" stroke=\"none\" style=\"fill:var(--schematic-vector,currentColor)\"","class=\"schematic-token schematic-token--blue schematic-node-fill\" fill=\"currentColor\"","class=\"schematic-token schematic-token--blue\""];
+#[cfg(feature="svg")] pub const STYLE:&[&str]=&["<style>.schematic-token{fill:none;stroke:var(--schematic-vector,var(--schematic-vector-fallback,currentColor));stroke-linecap:round;stroke-linejoin:round;stroke-width:var(--schematic-stroke-width,1.65);vector-effect:non-scaling-stroke}.schematic-marker-carrier{stroke-width:0!important}.schematic-node-fill{fill:var(--schematic-vector,var(--schematic-vector-fallback,currentColor))}.schematic-designator,.schematic-label,.schematic-gate-symbol,.schematic-quantum-detail,.schematic-pin-label,.schematic-uml-text,.schematic-connection-label{fill:currentColor}.schematic-designator,.schematic-label{stroke:none;font-size:12px}.schematic-designator:not([text-anchor]),.schematic-label:not([text-anchor]){text-anchor:middle}.schematic-uml-row{font-size:12px}.schematic-uml-stereotype{font-size:11px}.schematic-connection-label{font-size:11px;paint-order:stroke;stroke:var(--schematic-surface,#fff);stroke-width:4;stroke-linejoin:round}.schematic-surface{fill:var(--schematic-surface,transparent)}.schematic-grid-line{fill:none;stroke:var(--schematic-grid,currentColor);stroke-width:1;opacity:.12;vector-effect:non-scaling-stroke}.schematic-","port-hotspot{fill:transparent!important;stroke:transparent!important;stroke-width:8;vector-effect:non-scaling-stroke;pointer-events:all;outline:none}.schematic-port-hotspot:focus-visible{fill:var(--schematic-vector,var(--schematic-vector-fallback,currentColor))!important;fill-opacity:.22!important;stroke:var(--schematic-vector,var(--schematic-vector-fallback,currentColor))!important;stroke-width:2}.schematic-","component,.schematic-wire{outline:none;transition:opacity .2s ease,filter .2s ease}.schematic-component .schematic-token,.schematic-wire .schematic-token{transition:stroke .2s ease,fill .2s ease,color .2s ease,opacity .2s ease,stroke-width .2s ease}.schematic-glow-layer{opacity:0;pointer-events:none;transition:opacity .2s ease}.schematic-component:hover>.schematic-glow-layer,.schematic-component:focus>.schematic-glow-layer,.schematic-component:focus-within>.schematic-glow-layer,.schematic-component.is-hovered>.schematic-glow-layer,.schematic-component.is-active>.schematic-glow-layer,.schematic-component.is-selected>.schematic-glow-layer,.schematic-wire:hover>.schematic-glow-layer,.schematic-wire:focus>.schematic-glow-layer,.schematic-wire.is-hovered>.schematic-glow-layer,.schematic-wire.is-active>.schematic-glow-layer,.schematic-wire.is-selected>.schematic-glow-layer{opacity:1}.schematic-component.is-degraded,.schematic-wire.is-degraded{opacity:.45}.schematic-component.is-degraded>.schematic-glow-layer,.schematic-wire.is-degraded>.schematic-glow-layer{opacity:0}.schematic-component:hover .schematic-token,.schematic-component:focus .schematic-token,.schematic-component:focus-within .schematic-token,.schematic-component.is-hovered .schematic-token,.schematic-component.is-active .schematic-token,.schematic-component.is-selected .schematic-token,.schematic-wire:hover .schematic-token,.schematic-wire:focus .schematic-token,.schematic-wire.is-hovered .schematic-token,.schematic-wire.is-active .schematic-token,.schematic-wire.is-selected .schematic-token{stroke-width:var(--schematic-interactive-stroke-width,2.25)}.schematic-port-hotspot{fill:var(--schematic-vector,var(--schematic-vector-fallback,currentColor))!important;fill-opacity:0;transition:fill-opacity .2s ease,opacity .2s ease}.schematic-port-hotspot:hover,.schematic-port-hotspot:focus,.schematic-port-hotspot.is-hovered,.schematic-port-hotspot.is-active,.schematic-port-hotspot.is-selected{fill-opacity:.2}.schematic-port-hotspot.is-degraded{opacity:.45}@media(prefers-reduced-motion:reduce){.schematic-component,.schematic-wire,.schematic-token,.schematic-glow-layer,.schematic-port-hotspot{transition:none}}</style><pattern id=\"PROBE-grid\" width=\"20\" height=\"20\" patternUnits=\"userSpaceOnUse\"><path class=\"schematic-grid-line\" d=\"M20 0H0V20\" /></pattern><filter id=\"PROBE-schematic-glow-filter\" x=\"-30%\" y=\"-30%\" width=\"160%\" height=\"160%\" color-interpolation-filters=\"sRGB\"><feGaussianBlur stdDeviation=\"2.2\" result=\"blur\" /><feMerge><feMergeNode in=\"blur\" /><feMergeNode in=\"SourceGraphic\" /></feMerge></filter>"];
+#[cfg(feature="svg")] pub const MARKUP:&[&str]=&["<marker id=\"PROBE-marker-arrow\" viewBox=\"0 0 8 8\" refX=\"8\" refY=\"4\" markerWidth=\"8\" markerHeight=\"8\" markerUnits=\"userSpaceOnUse\" orient=\"auto-start-reverse\" overflow=\"visible\"><path d=\"M0 0 8 4 0 8Z\" fill=\"context-stroke\" /></marker>","<marker id=\"PROBE-marker-open-arrow\" viewBox=\"0 0 9 10\" refX=\"9\" refY=\"5\" markerWidth=\"9\" markerHeight=\"10\" markerUnits=\"userSpaceOnUse\" orient=\"auto-start-reverse\" overflow=\"visible\"><path d=\"M0 0 9 5 0 10\" fill=\"none\" stroke=\"context-stroke\" stroke-width=\"1.5\" /></marker>","<marker id=\"PROBE-marker-dot\" viewBox=\"0 0 8 8\" refX=\"4\" refY=\"4\" markerWidth=\"8\" markerHeight=\"8\" markerUnits=\"userSpaceOnUse\"><circle cx=\"4\" cy=\"4\" r=\"3\" fill=\"context-stroke\" /></marker>","<marker id=\"PROBE-marker-triangle\" viewBox=\"0 0 12 12\" refX=\"11\" refY=\"6\" markerWidth=\"12\" markerHeight=\"12\" markerUnits=\"userSpaceOnUse\" orient=\"auto-start-reverse\" overflow=\"visible\"><path d=\"M0 1 11 6 0 11Z\" fill=\"none\" stroke=\"context-stroke\" stroke-width=\"1.5\" /></marker>","<marker id=\"PROBE-marker-diamond\" viewBox=\"0 0 13 12\" refX=\"12\" refY=\"6\" markerWidth=\"13\" markerHeight=\"12\" markerUnits=\"userSpaceOnUse\" orient=\"auto-start-reverse\" overflow=\"visible\"><path d=\"M0 6 6 1 12 6 6 11Z\" fill=\"none\" stroke=\"context-stroke\" stroke-width=\"1.5\" /></marker>","<marker id=\"PROBE-marker-diamond-filled\" viewBox=\"0 0 13 12\" refX=\"12\" refY=\"6\" markerWidth=\"13\" markerHeight=\"12\" markerUnits=\"userSpaceOnUse\" orient=\"auto-start-reverse\" overflow=\"visible\"><path d=\"M0 6 6 1 12 6 6 11Z\" fill=\"context-stroke\" stroke=\"context-stroke\" /></marker>"];
+const R0:(&str,Rule,&str)=("type",Rule::Enum(&["fixed","variable","rheostat","potentiometer","thermistor","ldr"]),"fixed");
+const R1:(&str,Rule,&str)=("standard",Rule::Enum(&["ieee","iec"]),"ieee");
+const R2:(&str,Rule,&str)=("orientation",Rule::Enum(&["right","down","left","up"]),"right");
+const R3:(&str,Rule,&str)=("labels",Rule::Enum(&["both","value","id","none"]),"both");
+const R4:(&str,Rule,&str)=("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto");
+const P5:&[Pin<'static>]=&[Pin("in",-42000,0,-1,0),Pin("out",42000,0,1,0)];
+const A6:&[(&str,&str)]=&[("left","in"),("right","out"),("l","in"),("r","out")];
+const O7:&[(&str,Rule,&str)]=&[R0,R1,R2,R3,R4];
+const R8:(&str,Rule,&str)=("type",Rule::Enum(&["fixed","variable","polarized"]),"fixed");
+const O9:&[(&str,Rule,&str)]=&[R8,R2,R3,R4];
+const R10:(&str,Rule,&str)=("type",Rule::Enum(&["fixed","coupled","transformer"]),"fixed");
+const O11:&[(&str,Rule,&str)]=&[R10,R1,R2,R3,R4];
+const R12:(&str,Rule,&str)=("type",Rule::Enum(&["standard","schottky","zener","led","photodiode","varactor","scr","triac"]),"standard");
+const P13:&[Pin<'static>]=&[Pin("anode",-42000,0,-1,0),Pin("cathode",42000,0,1,0)];
+const A14:&[(&str,&str)]=&[("a","anode"),("k","cathode"),("c","cathode")];
+const O15:&[(&str,Rule,&str)]=&[R12,R2,R3,R4];
+const R16:(&str,Rule,&str)=("type",Rule::Enum(&["npn","pnp","nmos","pmos","njfet","pjfet","nigbt","pigbt"]),"npn");
+const P17:&[Pin<'static>]=&[Pin("base",-42000,0,-1,0),Pin("collector",42000,-22000,1,0),Pin("emitter",42000,22000,1,0)];
+const A18:&[(&str,&str)]=&[("c","collector"),("b","base"),("d","collector"),("e","emitter"),("g","base"),("s","emitter"),("gate","base"),("drain","collector"),("source","emitter")];
+const P19:&[Pin<'static>]=&[Pin("gate",-42000,0,-1,0),Pin("drain",42000,-22000,1,0),Pin("source",42000,22000,1,0)];
+const A20:&[(&str,&str)]=&[("c","drain"),("b","gate"),("d","drain"),("e","source"),("g","gate"),("s","source"),("base","gate"),("collector","drain"),("emitter","source")];
+const O21:&[(&str,Rule,&str)]=&[R16,R2,R3,R4];
+const R22:(&str,Rule,&str)=("width",Rule::Range(1,256,true),"1");
+const O23:&[(&str,Rule,&str)]=&[R22,R2,R3,R4];
+const R24:(&str,Rule,&str)=("style",Rule::Enum(&["chassis","earth","signal"]),"signal");
+const P25:&[Pin<'static>]=&[Pin("in",0,-42000,0,-1)];
+const O26:&[(&str,Rule,&str)]=&[R24,R2,R3,R4];
+const R27:(&str,Rule,&str)=("type",Rule::Enum(&["voltage-dc","voltage-ac","voltage-pulse","current-dc","current-ac","battery","vcvs","vccs","ccvs","cccs"]),"voltage-dc");
+const P28:&[Pin<'static>]=&[Pin("negative",-42000,0,-1,0),Pin("positive",42000,0,1,0)];
+const A29:&[(&str,&str)]=&[("in","negative"),("out","positive")];
+const P30:&[Pin<'static>]=&[Pin("negative",-42000,0,-1,0),Pin("positive",42000,0,1,0),Pin("control-positive",0,-34000,0,-1),Pin("control-negative",0,34000,0,1)];
+const O31:&[(&str,Rule,&str)]=&[R27,R2,R3,R4];
+const P32:&[Pin<'static>]=&[Pin("node",0,0,-1,0)];
+const A33:&[(&str,&str)]=&[("in","node"),("out","node")];
+const O34:&[(&str,Rule,&str)]=&[R3,R4];
+const P35:&[Pin<'static>]=&[Pin("in",-32000,0,-1,0),Pin("out",32000,0,1,0)];
+const O36:&[(&str,Rule,&str)]=&[R2,R3,R4];
+const R37:(&str,Rule,&str)=("type",Rule::Enum(&["vcc","vdd","vss","positive","negative"]),"vcc");
+const P38:&[Pin<'static>]=&[Pin("in",-32000,0,-1,0)];
+const O39:&[(&str,Rule,&str)]=&[R37,R2,R3,R4];
+const R40:(&str,Rule,&str)=("type",Rule::Enum(&["spst","spst-closed","spdt","pushbutton","pushbutton-nc","relay"]),"spst");
+const P41:&[Pin<'static>]=&[Pin("common",-42000,0,-1,0),Pin("normally-open",42000,-12000,1,0),Pin("normally-closed",42000,12000,1,0)];
+const A42:&[(&str,&str)]=&[("in","common")];
+const P43:&[Pin<'static>]=&[Pin("in",-42000,0,-1,0),Pin("out",42000,0,1,0),Pin("coil1",-12000,34000,0,1),Pin("coil2",12000,34000,0,1)];
+const O44:&[(&str,Rule,&str)]=&[R40,R2,R3,R4];
+const R45:(&str,Rule,&str)=("type",Rule::Enum(&["fuse","breaker"]),"fuse");
+const O46:&[(&str,Rule,&str)]=&[R45,R2,R3,R4];
+const R47:(&str,Rule,&str)=("type",Rule::Enum(&["opamp","comparator","instrumentation"]),"opamp");
+const P48:&[Pin<'static>]=&[Pin("positive",-48000,-13000,-1,0),Pin("negative",-48000,13000,-1,0),Pin("out",48000,0,1,0),Pin("v+",0,-36000,0,-1),Pin("v-",0,36000,0,1)];
+const A49:&[(&str,&str)]=&[("in","positive")];
+const O50:&[(&str,Rule,&str)]=&[R47,R2,R3,R4];
+const R51:(&str,Rule,&str)=("type",Rule::Enum(&["crystal","ceramic"]),"crystal");
+const O52:&[(&str,Rule,&str)]=&[R51,R2,R3,R4];
+const R53:(&str,Rule,&str)=("type",Rule::Enum(&["voltmeter","ammeter"]),"voltmeter");
+const O54:&[(&str,Rule,&str)]=&[R53,R2,R3,R4];
+const R55:(&str,Rule,&str)=("type",Rule::Enum(&["lamp","motor","speaker","buzzer"]),"lamp");
+const O56:&[(&str,Rule,&str)]=&[R55,R2,R3,R4];
+const R57:(&str,Rule,&str)=("inputs",Rule::Range(1,32,true),"2");
+const R58:(&str,Rule,&str)=("outputs",Rule::Range(1,32,true),"1");
+const P59:&[Pin<'static>]=&[Pin("in1",-48000,-8000,-1,0),Pin("in2",-48000,8000,-1,0),Pin("out1",48000,0,1,0)];
+const A60:&[(&str,&str)]=&[("in","in1"),("out","out1")];
+const O61:&[(&str,Rule,&str)]=&[R57,R58,R1,R2,R3,R4];
+const R62:(&str,Rule,&str)=("inputs",Rule::Range(1,32,true),"1");
+const P63:&[Pin<'static>]=&[Pin("in1",-48000,0,-1,0),Pin("out1",48000,0,1,0)];
+const O64:&[(&str,Rule,&str)]=&[R62,R58,R1,R2,R3,R4];
+const R65:(&str,Rule,&str)=("type",Rule::Enum(&["plain","tristate","tristate-inverter","schmitt","schmitt-inverter"]),"plain");
+const R66:(&str,Rule,&str)=("inputs",Rule::Range(1,1,true),"1");
+const R67:(&str,Rule,&str)=("outputs",Rule::Range(1,1,true),"1");
+const P68:&[Pin<'static>]=&[Pin("in1",-44000,0,-1,0),Pin("out1",44000,0,1,0)];
+const P69:&[Pin<'static>]=&[Pin("in1",-44000,0,-1,0),Pin("out1",44000,0,1,0),Pin("enable",0,42000,0,1)];
+const O70:&[(&str,Rule,&str)]=&[R65,R66,R67,R2,R3,R4];
+const R71:(&str,Rule,&str)=("type",Rule::Enum(&["high","low","unknown","high-z"]),"low");
+const P72:&[Pin<'static>]=&[Pin("out",44000,0,1,0)];
+const A73:&[(&str,&str)]=&[("out1","out")];
+const O74:&[(&str,Rule,&str)]=&[R71,R67,R2,R3,R4];
+const O75:&[(&str,Rule,&str)]=&[R67,R2,R3,R4];
+const R76:(&str,Rule,&str)=("type",Rule::Enum(&["sr-latch","d-latch","d","jk","t"]),"d");
+const R77:(&str,Rule,&str)=("inputs",Rule::Range(1,32,true),"3");
+const R78:(&str,Rule,&str)=("outputs",Rule::Range(1,32,true),"2");
+const R79:(&str,Rule,&str)=("fit",Rule::Enum(&["wires"]),"");
+const P80:&[Pin<'static>]=&[Pin("s",-58000,-11333,-1,0),Pin("r",-58000,11333,-1,0),Pin("q",58000,-11333,1,0),Pin("nq",58000,11333,1,0),Pin("enable",0,50000,0,1),Pin("preset",0,-50000,0,-1)];
+const A81:&[(&str,&str)]=&[("in","s"),("out","q"),("in1","s"),("in2","r"),("out1","q"),("out2","nq")];
+const P82:&[Pin<'static>]=&[Pin("d",-58000,0,-1,0),Pin("q",58000,-11333,1,0),Pin("nq",58000,11333,1,0),Pin("clock",0,50000,0,1),Pin("preset",0,-50000,0,-1)];
+const A83:&[(&str,&str)]=&[("in","d"),("out","q"),("in1","d"),("out1","q"),("out2","nq")];
+const P84:&[Pin<'static>]=&[Pin("d",-58000,0,-1,0),Pin("q",58000,-11333,1,0),Pin("nq",58000,11333,1,0),Pin("clock",0,50000,0,1),Pin("preset",-14000,-50000,0,-1),Pin("clear",14000,-50000,0,-1)];
+const P85:&[Pin<'static>]=&[Pin("j",-58000,-11333,-1,0),Pin("k",-58000,11333,-1,0),Pin("q",58000,-11333,1,0),Pin("nq",58000,11333,1,0),Pin("clock",0,50000,0,1),Pin("preset",0,-50000,0,-1)];
+const A86:&[(&str,&str)]=&[("in","j"),("out","q"),("in1","j"),("in2","k"),("out1","q"),("out2","nq")];
+const P87:&[Pin<'static>]=&[Pin("t",-58000,0,-1,0),Pin("q",58000,-11333,1,0),Pin("nq",58000,11333,1,0),Pin("clock",0,50000,0,1),Pin("preset",-14000,-50000,0,-1),Pin("clear",14000,-50000,0,-1)];
+const A88:&[(&str,&str)]=&[("in","t"),("out","q"),("in1","t"),("out1","q"),("out2","nq")];
+const O89:&[(&str,Rule,&str)]=&[R76,R77,R78,R2,R79,R3,R4];
+const R90:(&str,Rule,&str)=("type",Rule::Enum(&["mux","demux"]),"mux");
+const P91:&[Pin<'static>]=&[Pin("in1",-58000,-8667,-1,0),Pin("in2",-58000,8667,-1,0),Pin("out1",58000,0,1,0),Pin("select",-14000,42000,0,1),Pin("enable",14000,42000,0,1)];
+const P92:&[Pin<'static>]=&[Pin("in1",-58000,0,-1,0),Pin("out1",58000,-8667,1,0),Pin("out2",58000,8667,1,0),Pin("select",-14000,42000,0,1),Pin("enable",14000,42000,0,1)];
+const O93:&[(&str,Rule,&str)]=&[R90,R57,R58,R2,R79,R3,R4];
+const R94:(&str,Rule,&str)=("inputs",Rule::Range(1,32,true),"4");
+const P95:&[Pin<'static>]=&[Pin("in1",-58000,-25200,-1,0),Pin("in2",-58000,-8400,-1,0),Pin("in3",-58000,8400,-1,0),Pin("in4",-58000,25200,-1,0),Pin("out1",58000,-14000,1,0),Pin("out2",58000,14000,1,0)];
+const O96:&[(&str,Rule,&str)]=&[R94,R78,R2,R79,R3,R4];
+const R97:(&str,Rule,&str)=("outputs",Rule::Range(1,32,true),"4");
+const P98:&[Pin<'static>]=&[Pin("in1",-58000,-14000,-1,0),Pin("in2",-58000,14000,-1,0),Pin("out1",58000,-25200,1,0),Pin("out2",58000,-8400,1,0),Pin("out3",58000,8400,1,0),Pin("out4",58000,25200,1,0)];
+const O99:&[(&str,Rule,&str)]=&[R57,R97,R2,R79,R3,R4];
+const R100:(&str,Rule,&str)=("width",Rule::Range(1,256,true),"8");
+const P101:&[Pin<'static>]=&[Pin("in",-58000,-17000,-1,0),Pin("in2",-58000,0,-1,0),Pin("in3",-58000,17000,-1,0),Pin("out",58000,-11333,1,0),Pin("out2",58000,11333,1,0),Pin("clock",-14000,50000,0,1),Pin("enable",14000,50000,0,1),Pin("clear",0,-50000,0,-1)];
+const A102:&[(&str,&str)]=&[("in1","in"),("out1","out")];
+const O103:&[(&str,Rule,&str)]=&[R77,R78,R2,R79,R100,R3,R4];
+const P104:&[Pin<'static>]=&[Pin("in1",-58000,-17000,-1,0),Pin("in2",-58000,0,-1,0),Pin("in3",-58000,17000,-1,0),Pin("out1",58000,-11333,1,0),Pin("out2",58000,11333,1,0),Pin("clock",-14000,50000,0,1),Pin("enable",14000,50000,0,1),Pin("clear",0,-50000,0,-1)];
+const O105:&[(&str,Rule,&str)]=&[R77,R78,R2,R79,R3,R4];
+const R106:(&str,Rule,&str)=("type",Rule::Enum(&["half","full"]),"half");
+const P107:&[Pin<'static>]=&[Pin("in1",-58000,-8667,-1,0),Pin("in2",-58000,8667,-1,0),Pin("out1",58000,-8667,1,0),Pin("out2",58000,8667,1,0)];
+const P108:&[Pin<'static>]=&[Pin("in1",-58000,-17000,-1,0),Pin("in2",-58000,0,-1,0),Pin("in3",-58000,17000,-1,0),Pin("out1",58000,-11333,1,0),Pin("out2",58000,11333,1,0)];
+const O109:&[(&str,Rule,&str)]=&[R106,R57,R78,R2,R79,R3,R4];
+const R110:(&str,Rule,&str)=("outputs",Rule::Range(1,32,true),"3");
+const P111:&[Pin<'static>]=&[Pin("in1",-58000,-11333,-1,0),Pin("in2",-58000,11333,-1,0),Pin("gt",58000,-17000,1,0),Pin("eq",58000,0,1,0),Pin("lt",58000,17000,1,0)];
+const A112:&[(&str,&str)]=&[("in","in1"),("out","gt"),("out1","gt"),("out2","eq"),("out3","lt")];
+const O113:&[(&str,Rule,&str)]=&[R57,R110,R2,R79,R3,R4];
+const R114:(&str,Rule,&str)=("type",Rule::Enum(&["tap","splitter","joiner"]),"splitter");
+const R115:(&str,Rule,&str)=("width",Rule::Range(2,256,true),"8");
+const P116:&[Pin<'static>]=&[Pin("bus",-58000,0,-1,0),Pin("tap",58000,0,1,0)];
+const A117:&[(&str,&str)]=&[("in","bus"),("out","tap"),("in1","bus"),("out1","tap")];
+const P118:&[Pin<'static>]=&[Pin("bus",-58000,0,-1,0),Pin("out1",58000,-8667,1,0),Pin("out2",58000,8667,1,0)];
+const A119:&[(&str,&str)]=&[("in","bus"),("out","out1"),("tap","out1"),("in1","bus")];
+const P120:&[Pin<'static>]=&[Pin("in1",-58000,0,-1,0),Pin("bus",58000,0,1,0)];
+const A121:&[(&str,&str)]=&[("in","in1"),("out","bus"),("tap","bus"),("out1","bus")];
+const O122:&[(&str,Rule,&str)]=&[R114,R62,R78,R2,R79,R115,R3,R4];
+const P123:&[Pin<'static>]=&[Pin("in",-48000,0,-1,0),Pin("out",48000,0,1,0)];
+const P124:&[Pin<'static>]=&[Pin("in1",-42000,-9000,-1,0),Pin("in2",-42000,9000,-1,0),Pin("out1",42000,-9000,1,0),Pin("out2",42000,9000,1,0),Pin("control",0,-9000,0,-1),Pin("target",0,9000,0,1)];
+const O125:&[(&str,Rule,&str)]=&[R2,R79,R3,R4];
+const R126:(&str,Rule,&str)=("parameter",Rule::Text(0,usize::MAX),"");
+const R127:(&str,Rule,&str)=("phase",Rule::Text(0,usize::MAX),"");
+const R128:(&str,Rule,&str)=("matrix",Rule::Text(0,usize::MAX),"");
+const O129:&[(&str,Rule,&str)]=&[R126,R127,R128,R2,R3,R4];
+const P130:&[Pin<'static>]=&[Pin("in",-40000,0,-1,0),Pin("out",40000,0,1,0),Pin("classical",0,34000,0,1)];
+const P131:&[Pin<'static>]=&[Pin("in",-40000,0,-1,0),Pin("out",40000,0,1,0)];
+const P132:&[Pin<'static>]=&[Pin("out",40000,0,1,0)];
+const R133:(&str,Rule,&str)=("controls",Rule::Range(1,32,true),"0");
+const R134:(&str,Rule,&str)=("targets",Rule::Range(1,32,true),"2");
+const P135:&[Pin<'static>]=&[Pin("in1",-42000,-9000,-1,0),Pin("in2",-42000,9000,-1,0),Pin("out1",42000,-9000,1,0),Pin("out2",42000,9000,1,0),Pin("target1",0,-9000,0,-1),Pin("target2",0,9000,0,1)];
+const O136:&[(&str,Rule,&str)]=&[R133,R134,R2,R79,R3,R4];
+const R137:(&str,Rule,&str)=("control",Rule::Enum(&["positive","negative","classical"]),"positive");
+const P138:&[Pin<'static>]=&[Pin("in",-42000,0,-1,0),Pin("out",42000,0,1,0),Pin("control",0,0,0,-1)];
+const O139:&[(&str,Rule,&str)]=&[R137,R2,R3,R4];
+const R140:(&str,Rule,&str)=("controls",Rule::Range(1,32,true),"1");
+const R141:(&str,Rule,&str)=("targets",Rule::Range(1,32,true),"1");
+const P142:&[Pin<'static>]=&[Pin("in1",-42000,-9000,-1,0),Pin("in2",-42000,9000,-1,0),Pin("out1",42000,-9000,1,0),Pin("out2",42000,9000,1,0),Pin("control1",0,-9000,0,-1),Pin("target1",0,9000,0,1)];
+const O143:&[(&str,Rule,&str)]=&[R140,R141,R2,R79,R3,R4];
+const R144:(&str,Rule,&str)=("controls",Rule::Range(1,32,true),"2");
+const P145:&[Pin<'static>]=&[Pin("in1",-42000,-18000,-1,0),Pin("in2",-42000,0,-1,0),Pin("in3",-42000,18000,-1,0),Pin("out1",42000,-18000,1,0),Pin("out2",42000,0,1,0),Pin("out3",42000,18000,1,0),Pin("control1",0,-18000,0,-1),Pin("control2",0,0,0,-1),Pin("target1",0,18000,0,1)];
+const O146:&[(&str,Rule,&str)]=&[R144,R141,R2,R79,R3,R4];
+const R147:(&str,Rule,&str)=("operator",Rule::Text(0,usize::MAX),"");
+const O148:&[(&str,Rule,&str)]=&[R137,R147,R140,R141,R2,R79,R3,R4];
+const R149:(&str,Rule,&str)=("wires",Rule::Range(1,32,true),"2");
+const P150:&[Pin<'static>]=&[Pin("in1",-42000,-9000,-1,0),Pin("in2",-42000,9000,-1,0),Pin("out1",42000,-9000,1,0),Pin("out2",42000,9000,1,0)];
+const O151:&[(&str,Rule,&str)]=&[R149,R2,R79,R3,R4];
+const O152:&[(&str,Rule,&str)]=&[R115,R2,R3,R4];
+const R153:(&str,Rule,&str)=("attributes",Rule::Rows(64,256),"");
+const R154:(&str,Rule,&str)=("operations",Rule::Rows(64,256),"");
+const R155:(&str,Rule,&str)=("stereotype",Rule::Text(1,128),"");
+const R156:(&str,Rule,&str)=("width",Rule::Range(24,2048,false),"");
+const P157:&[Pin<'static>]=&[Pin("left",-60000,0,-1,0),Pin("right",60000,0,1,0),Pin("top",0,-42000,0,-1),Pin("bottom",0,42000,0,1)];
+const A158:&[(&str,&str)]=&[("in","left"),("out","right")];
+const O159:&[(&str,Rule,&str)]=&[R153,R154,R155,R156];
+const P160:&[Pin<'static>]=&[Pin("left",-60000,0,-1,0),Pin("right",60000,0,1,0),Pin("top",0,-49000,0,-1),Pin("bottom",0,49000,0,1)];
+const P161:&[Pin<'static>]=&[Pin("left",-12000,0,-1,0),Pin("right",12000,0,1,0),Pin("top",0,-12000,0,-1),Pin("bottom",0,12000,0,1)];
+const R162:(&str,Rule,&str)=("height",Rule::Range(24,2048,false),"");
+const P163:&[Pin<'static>]=&[Pin("left",-48000,0,-1,0),Pin("right",48000,0,1,0),Pin("top",0,-32000,0,-1),Pin("bottom",0,32000,0,1)];
+const O164:&[(&str,Rule,&str)]=&[R156,R162];
+const P165:&[Pin<'static>]=&[Pin("left",-24000,0,-1,0),Pin("right",24000,0,1,0),Pin("top",0,-50000,0,-1),Pin("bottom",0,50000,0,1)];
+const P166:&[Pin<'static>]=&[Pin("left",-56000,0,-1,0),Pin("right",56000,0,1,0),Pin("top",0,-28000,0,-1),Pin("bottom",0,28000,0,1)];
+const R167:(&str,Rule,&str)=("details",Rule::Rows(64,256),"");
+const P168:&[Pin<'static>]=&[Pin("left",-56000,0,-1,0),Pin("right",56000,0,1,0),Pin("top",0,-20000,0,-1),Pin("bottom",0,20000,0,1)];
+const O169:&[(&str,Rule,&str)]=&[R167,R156];
+const P170:&[Pin<'static>]=&[Pin("left",-48000,0,-1,0),Pin("right",48000,0,1,0),Pin("top",0,-90000,0,-1),Pin("bottom",0,90000,0,1)];
+const P171:&[Pin<'static>]=&[Pin("left",-18000,0,-1,0),Pin("right",18000,0,1,0),Pin("top",0,-18000,0,-1),Pin("bottom",0,18000,0,1)];
+const P172:&[Pin<'static>]=&[Pin("left",-38000,0,-1,0),Pin("right",38000,0,1,0),Pin("top",0,-5000,0,-1),Pin("bottom",0,5000,0,1)];
+const P173:&[Pin<'static>]=&[Pin("left",-22000,0,-1,0),Pin("right",22000,0,1,0),Pin("top",0,-15000,0,-1),Pin("bottom",0,15000,0,1)];
+const P174:&[Pin<'static>]=&[Pin("left",-48000,0,-1,0),Pin("right",48000,0,1,0),Pin("top",0,-48000,0,-1),Pin("bottom",0,48000,0,1)];
+const R175:(&str,Rule,&str)=("type",Rule::Enum(&["shallow","deep"]),"shallow");
+const O176:&[(&str,Rule,&str)]=&[R175];
+const R177:(&str,Rule,&str)=("left",Rule::Pins(64),"");
+const R178:(&str,Rule,&str)=("right",Rule::Pins(64),"");
+const R179:(&str,Rule,&str)=("top",Rule::Pins(64),"");
+const R180:(&str,Rule,&str)=("bottom",Rule::Pins(64),"");
+const P181:&[Pin<'static>]=&[Pin("A",-60000,0,-1,0)];
+const A182:&[(&str,&str)]=&[("in","A")];
+const O183:&[(&str,Rule,&str)]=&[R177,R178,R179,R180,R2,R79,R3,R4];
+const R184:(&str,Rule,&str)=("core",Rule::Enum(&["iron","air"]),"iron");
+const R185:(&str,Rule,&str)=("dots",Rule::Enum(&["none","same","opposite"]),"none");
+const P186:&[Pin<'static>]=&[Pin("primary-in",-42000,-18000,-1,0),Pin("primary-out",-42000,18000,-1,0),Pin("secondary-in",42000,-18000,1,0),Pin("secondary-out",42000,18000,1,0)];
+const O187:&[(&str,Rule,&str)]=&[R184,R185,R2,R3,R4];
+pub fn schema(kind:&str)->Option<Schema>{use Family::*;let(kind,family,options,start,end):(_,_,&[(&str,Rule,&str)],_,_)=match kind{
+"resistor"=>("resistor",Electrical,O7,0,12),
+"capacitor"=>("capacitor",Electrical,O9,12,15),
+"inductor"=>("inductor",Electrical,O11,15,19),
+"diode"=>("diode",Electrical,O15,19,27),
+"transistor"=>("transistor",Electrical,O21,27,35),
+"port"=>("port",Electrical,O23,35,36),
+"ground"=>("ground",Electrical,O26,36,39),
+"source"=>("source",Electrical,O31,39,49),
+"junction"=>("junction",Electrical,O34,49,50),
+"testpoint"=>("testpoint",Electrical,O34,50,51),
+"connector"=>("connector",Electrical,O36,51,52),
+"power"=>("power",Electrical,O39,52,57),
+"switch"=>("switch",Electrical,O44,57,63),
+"protection"=>("protection",Electrical,O46,63,65),
+"amplifier"=>("amplifier",Electrical,O50,65,68),
+"resonator"=>("resonator",Electrical,O52,68,70),
+"meter"=>("meter",Electrical,O54,70,72),
+"load"=>("load",Electrical,O56,72,76),
+"nand"=>("nand",Digital,O61,76,78),
+"nor"=>("nor",Digital,O61,78,80),
+"xor"=>("xor",Digital,O61,80,82),
+"xnor"=>("xnor",Digital,O61,82,84),
+"and"=>("and",Digital,O61,84,86),
+"or"=>("or",Digital,O61,86,88),
+"not"=>("not",Digital,O64,88,90),
+"buffer"=>("buffer",Digital,O70,90,95),
+"logic"=>("logic",Digital,O74,95,99),
+"clock"=>("clock",Digital,O75,99,100),
+"flipflop"=>("flipflop",Digital,O89,100,105),
+"mux"=>("mux",Digital,O93,105,107),
+"encoder"=>("encoder",Digital,O96,107,108),
+"decoder"=>("decoder",Digital,O99,108,109),
+"register"=>("register",Digital,O103,109,110),
+"counter"=>("counter",Digital,O105,110,111),
+"adder"=>("adder",Digital,O109,111,113),
+"comparator"=>("comparator",Digital,O113,113,114),
+"bus"=>("bus",Digital,O122,114,117),
+"hadamard"=>("hadamard",Quantum,O36,117,118),
+"cnot"=>("cnot",Quantum,O125,118,119),
+"qgate"=>("qgate",Quantum,O129,119,120),
+"xgate"=>("xgate",Quantum,O129,120,121),
+"ygate"=>("ygate",Quantum,O129,121,122),
+"zgate"=>("zgate",Quantum,O129,122,123),
+"sgate"=>("sgate",Quantum,O129,123,124),
+"sdg"=>("sdg",Quantum,O129,124,125),
+"tgate"=>("tgate",Quantum,O129,125,126),
+"tdg"=>("tdg",Quantum,O129,126,127),
+"sx"=>("sx",Quantum,O129,127,128),
+"phase"=>("phase",Quantum,O129,128,129),
+"rx"=>("rx",Quantum,O129,129,130),
+"ry"=>("ry",Quantum,O129,130,131),
+"rz"=>("rz",Quantum,O129,131,132),
+"ugate"=>("ugate",Quantum,O129,132,133),
+"measure"=>("measure",Quantum,O36,133,134),
+"reset"=>("reset",Quantum,O36,134,135),
+"prepare"=>("prepare",Quantum,O36,135,136),
+"swap"=>("swap",Quantum,O136,136,137),
+"control"=>("control",Quantum,O139,137,140),
+"cz"=>("cz",Quantum,O143,140,141),
+"cphase"=>("cphase",Quantum,O143,141,142),
+"toffoli"=>("toffoli",Quantum,O146,142,143),
+"controlled"=>("controlled",Quantum,O148,143,146),
+"barrier"=>("barrier",Quantum,O151,146,147),
+"delay"=>("delay",Quantum,O151,147,148),
+"classical-bit"=>("classical-bit",Quantum,O36,148,149),
+"classical-register"=>("classical-register",Quantum,O152,149,150),
+"class"=>("class",Uml,O159,150,151),
+"interface"=>("interface",Uml,O159,151,152),
+"provided-interface"=>("provided-interface",Uml,&[],152,153),
+"required-interface"=>("required-interface",Uml,&[],153,154),
+"enumeration"=>("enumeration",Uml,O159,154,155),
+"datatype"=>("datatype",Uml,O159,155,156),
+"object"=>("object",Uml,O159,156,157),
+"component"=>("component",Uml,O164,157,158),
+"component-port"=>("component-port",Uml,&[],158,159),
+"artifact"=>("artifact",Uml,O164,159,160),
+"node"=>("node",Uml,O164,160,161),
+"device"=>("device",Uml,O164,161,162),
+"execution"=>("execution",Uml,O164,162,163),
+"system"=>("system",Uml,O164,163,164),
+"actor"=>("actor",Uml,&[],164,165),
+"usecase"=>("usecase",Uml,O164,165,166),
+"state"=>("state",Uml,O169,166,167),
+"lifeline"=>("lifeline",Uml,O164,167,168),
+"action"=>("action",Uml,O164,168,169),
+"decision"=>("decision",Uml,&[],169,170),
+"merge"=>("merge",Uml,&[],170,171),
+"fork"=>("fork",Uml,&[],171,172),
+"join"=>("join",Uml,&[],172,173),
+"activity-final"=>("activity-final",Uml,&[],173,174),
+"flow-final"=>("flow-final",Uml,&[],174,175),
+"object-node"=>("object-node",Uml,O164,175,176),
+"send-signal"=>("send-signal",Uml,&[],176,177),
+"receive-signal"=>("receive-signal",Uml,&[],177,178),
+"partition"=>("partition",Uml,O164,178,179),
+"activation"=>("activation",Uml,O164,179,180),
+"destruction"=>("destruction",Uml,&[],180,181),
+"fragment"=>("fragment",Uml,O164,181,182),
+"interaction"=>("interaction",Uml,O164,182,183),
+"gate"=>("gate",Uml,&[],183,184),
+"found"=>("found",Uml,&[],184,185),
+"lost"=>("lost",Uml,&[],185,186),
+"choice"=>("choice",Uml,&[],186,187),
+"state-junction"=>("state-junction",Uml,&[],187,188),
+"history"=>("history",Uml,O176,188,190),
+"entry"=>("entry",Uml,&[],190,191),
+"exit"=>("exit",Uml,&[],191,192),
+"terminate"=>("terminate",Uml,&[],192,193),
+"region"=>("region",Uml,O164,193,194),
+"note"=>("note",Uml,O164,194,195),
+"package"=>("package",Uml,O164,195,196),
+"initial"=>("initial",Uml,&[],196,197),
+"final"=>("final",Uml,&[],197,198),
+"ic"=>("ic",Electrical,O183,198,199),
+"transformer"=>("transformer",Electrical,O187,199,205),
+_=>return None};Some(Schema{kind,family,options,start,end})}
 pub static VARIANTS:&[Variant]=&[
-variant(&[("type","fixed"),("standard","ieee")],(42000,18000),P0,A1,&[]),
-variant(&[("type","fixed"),("standard","iec")],(42000,18000),P0,A1,&[]),
-variant(&[("type","variable"),("standard","ieee")],(42000,20000),P0,A1,&[]),
-variant(&[("type","variable"),("standard","iec")],(42000,20000),P0,A1,&[]),
-variant(&[("type","rheostat"),("standard","ieee")],(42000,20000),P0,A1,&[]),
-variant(&[("type","rheostat"),("standard","iec")],(42000,20000),P0,A1,&[]),
-variant(&[("type","potentiometer"),("standard","ieee")],(42000,28000),P0,A1,&[]),
-variant(&[("type","potentiometer"),("standard","iec")],(42000,28000),P0,A1,&[]),
-variant(&[("type","thermistor"),("standard","ieee")],(42000,19000),P0,A1,&[]),
-variant(&[("type","thermistor"),("standard","iec")],(42000,19000),P0,A1,&[]),
-variant(&[("type","ldr"),("standard","ieee")],(42000,27000),P0,A1,&[]),
-variant(&[("type","ldr"),("standard","iec")],(42000,27000),P0,A1,&[]),
-variant(&[("type","fixed")],(42000,18000),P0,A1,&[]),
-variant(&[("type","variable")],(42000,20000),P0,A1,&[]),
-variant(&[("type","polarized")],(42000,18000),P0,A1,&[]),
-variant(&[("type","fixed"),("standard","ieee")],(42000,18000),P0,A1,&[]),
-variant(&[("type","fixed"),("standard","iec")],(42000,18000),P0,A1,&[]),
-variant(&[("type","coupled"),("standard","ieee")],(42000,24000),P0,A1,&[]),
-variant(&[("type","transformer"),("standard","ieee")],(42000,24000),P0,A1,&[]),
-variant(&[("type","standard")],(42000,20000),P5,A6,&[]),
-variant(&[("type","schottky")],(42000,20000),P5,A6,&[]),
-variant(&[("type","zener")],(42000,20000),P5,A6,&[]),
-variant(&[("type","led")],(42000,30000),P5,A6,&[]),
-variant(&[("type","photodiode")],(42000,30000),P5,A6,&[]),
-variant(&[("type","varactor")],(42000,20000),P5,A6,&[]),
-variant(&[("type","scr")],(42000,22000),P5,A6,&[]),
-variant(&[("type","triac")],(42000,25000),P5,A6,&[]),
-variant(&[("type","npn")],(42000,38000),P8,A9,&[]),
-variant(&[("type","pnp")],(42000,38000),P8,A9,&[]),
-variant(&[("type","nmos")],(42000,38000),P10,A11,&[]),
-variant(&[("type","pmos")],(42000,38000),P10,A11,&[]),
-variant(&[("type","njfet")],(42000,38000),P10,A11,&[]),
-variant(&[("type","pjfet")],(42000,38000),P10,A11,&[]),
-variant(&[("type","nigbt")],(42000,38000),P10,A11,&[]),
-variant(&[("type","pigbt")],(42000,38000),P10,A11,&[]),
-variant(&[],(42000,18000),P0,&[],&[]),
-variant(&[("style","chassis")],(22000,42000),P14,&[],&[]),
-variant(&[("style","earth")],(22000,42000),P14,&[],&[]),
-variant(&[("style","signal")],(22000,42000),P14,&[],&[]),
-variant(&[("type","voltage-dc")],(42000,34000),P16,A17,&[]),
-variant(&[("type","voltage-ac")],(42000,34000),P16,A17,&[]),
-variant(&[("type","voltage-pulse")],(42000,34000),P16,A17,&[]),
-variant(&[("type","current-dc")],(42000,34000),P16,A17,&[]),
-variant(&[("type","current-ac")],(42000,34000),P16,A17,&[]),
-variant(&[("type","battery")],(42000,34000),P16,A17,&[]),
-variant(&[("type","vcvs")],(42000,34000),P18,A17,&[]),
-variant(&[("type","vccs")],(42000,34000),P18,A17,&[]),
-variant(&[("type","ccvs")],(42000,34000),P18,A17,&[]),
-variant(&[("type","cccs")],(42000,34000),P18,A17,&[]),
-variant(&[],(5000,5000),P20,A21,&[]),
-variant(&[],(12000,12000),P20,A21,&[]),
-variant(&[],(32000,18000),P23,&[],&[]),
-variant(&[("type","vcc")],(32000,18000),P25,&[],&[]),
-variant(&[("type","vdd")],(32000,18000),P25,&[],&[]),
-variant(&[("type","vss")],(32000,18000),P25,&[],&[]),
-variant(&[("type","positive")],(32000,18000),P25,&[],&[]),
-variant(&[("type","negative")],(32000,18000),P25,&[],&[]),
-variant(&[("type","spst")],(42000,20000),P0,&[],&[]),
-variant(&[("type","spst-closed")],(42000,20000),P0,&[],&[]),
-variant(&[("type","spdt")],(42000,20000),P27,A28,&[Pin("out",42000,0,1,0)]),
-variant(&[("type","pushbutton")],(42000,20000),P0,&[],&[]),
-variant(&[("type","pushbutton-nc")],(42000,20000),P0,&[],&[]),
-variant(&[("type","relay")],(42000,34000),P29,&[],&[]),
-variant(&[("type","fuse")],(42000,24000),P0,&[],&[]),
-variant(&[("type","breaker")],(42000,24000),P0,&[],&[]),
-variant(&[("type","opamp")],(48000,36000),P32,A33,&[]),
-variant(&[("type","comparator")],(48000,36000),P32,A33,&[]),
-variant(&[("type","instrumentation")],(48000,36000),P32,A33,&[]),
-variant(&[("type","crystal")],(42000,24000),P0,&[],&[]),
-variant(&[("type","ceramic")],(42000,24000),P0,&[],&[]),
-variant(&[("type","voltmeter")],(42000,24000),P0,&[],&[]),
-variant(&[("type","ammeter")],(42000,24000),P0,&[],&[]),
-variant(&[("type","lamp")],(42000,24000),P0,&[],&[]),
-variant(&[("type","motor")],(42000,24000),P0,&[],&[]),
-variant(&[("type","speaker")],(42000,24000),P0,&[],&[]),
-variant(&[("type","buzzer")],(42000,24000),P0,&[],&[]),
-variant(&[("standard","ieee")],(48000,24000),P38,A39,&[]),
-variant(&[("standard","iec")],(48000,24000),P38,A39,&[]),
-variant(&[("standard","ieee")],(48000,24000),P38,A39,&[]),
-variant(&[("standard","iec")],(48000,24000),P38,A39,&[]),
-variant(&[("standard","ieee")],(48000,24000),P38,A39,&[]),
-variant(&[("standard","iec")],(48000,24000),P38,A39,&[]),
-variant(&[("standard","ieee")],(48000,24000),P38,A39,&[]),
-variant(&[("standard","iec")],(48000,24000),P38,A39,&[]),
-variant(&[("standard","ieee")],(48000,24000),P38,A39,&[]),
-variant(&[("standard","iec")],(48000,24000),P38,A39,&[]),
-variant(&[("standard","ieee")],(48000,24000),P38,A39,&[]),
-variant(&[("standard","iec")],(48000,24000),P38,A39,&[]),
-variant(&[("standard","ieee")],(48000,24000),P41,A39,&[]),
-variant(&[("standard","iec")],(48000,24000),P41,A39,&[]),
-variant(&[("type","plain")],(44000,42000),P43,A39,&[]),
-variant(&[("type","tristate")],(44000,42000),P44,A39,&[]),
-variant(&[("type","tristate-inverter")],(44000,42000),P44,A39,&[]),
-variant(&[("type","schmitt")],(44000,42000),P43,A39,&[]),
-variant(&[("type","schmitt-inverter")],(44000,42000),P43,A39,&[]),
-variant(&[("type","high")],(44000,42000),P46,A47,&[]),
-variant(&[("type","low")],(44000,42000),P46,A47,&[]),
-variant(&[("type","unknown")],(44000,42000),P46,A47,&[]),
-variant(&[("type","high-z")],(44000,42000),P46,A47,&[]),
-variant(&[],(44000,42000),P46,A47,&[]),
-variant(&[("type","sr-latch")],(58000,50000),P50,A51,&[]),
-variant(&[("type","d-latch")],(58000,50000),P52,A53,&[]),
-variant(&[("type","d")],(58000,50000),P54,A53,&[]),
-variant(&[("type","jk")],(58000,50000),P55,A56,&[]),
-variant(&[("type","t")],(58000,50000),P57,A58,&[]),
-variant(&[("type","mux")],(58000,42000),P60,A39,&[]),
-variant(&[("type","demux")],(58000,42000),P61,A39,&[]),
-variant(&[],(58000,58000),P63,A39,&[]),
-variant(&[],(58000,58000),P65,A39,&[]),
-variant(&[],(58000,50000),P67,A68,&[]),
-variant(&[],(58000,50000),P70,A39,&[]),
-variant(&[("type","half")],(58000,42000),P72,A39,&[]),
-variant(&[("type","full")],(58000,50000),P73,A39,&[]),
-variant(&[],(58000,50000),P75,A76,&[]),
-variant(&[("type","tap")],(58000,42000),P78,A79,&[]),
-variant(&[("type","splitter")],(58000,42000),P80,A81,&[]),
-variant(&[("type","joiner")],(58000,42000),P82,A83,&[]),
-variant(&[],(48000,25000),P85,&[],&[]),
-variant(&[],(42000,24000),P86,A39,&[]),
-variant(&[],(48000,25000),P85,&[],&[]),
-variant(&[],(48000,25000),P85,&[],&[]),
-variant(&[],(48000,25000),P85,&[],&[]),
-variant(&[],(48000,25000),P85,&[],&[]),
-variant(&[],(48000,25000),P85,&[],&[]),
-variant(&[],(48000,25000),P85,&[],&[]),
-variant(&[],(48000,25000),P85,&[],&[]),
-variant(&[],(48000,25000),P85,&[],&[]),
-variant(&[],(48000,25000),P85,&[],&[]),
-variant(&[],(48000,25000),P85,&[],&[]),
-variant(&[],(48000,25000),P85,&[],&[]),
-variant(&[],(48000,25000),P85,&[],&[]),
-variant(&[],(48000,25000),P85,&[],&[]),
-variant(&[],(48000,25000),P85,&[],&[]),
-variant(&[],(42000,34000),P89,&[],&[]),
-variant(&[],(42000,24000),P90,A68,&[]),
-variant(&[],(42000,24000),P91,&[],&[]),
-variant(&[],(42000,24000),P92,A39,&[]),
-variant(&[("control","positive")],(42000,24000),P94,&[],&[]),
-variant(&[("control","negative")],(42000,24000),P94,&[],&[]),
-variant(&[("control","classical")],(42000,24000),P94,&[],&[]),
-variant(&[],(42000,24000),P96,A39,&[]),
-variant(&[],(42000,24000),P96,A39,&[]),
-variant(&[],(42000,32000),P98,A39,&[]),
-variant(&[("control","positive")],(42000,24000),P96,A39,&[]),
-variant(&[("control","negative")],(42000,24000),P96,A39,&[]),
-variant(&[("control","classical")],(42000,24000),P96,A39,&[]),
-variant(&[],(42000,24000),P101,A39,&[]),
-variant(&[],(42000,24000),P101,A39,&[]),
-variant(&[],(42000,24000),P90,&[],&[]),
-variant(&[],(42000,24000),P90,&[],&[]),
-variant(&[],(60000,42000),P104,A105,&[]),
-variant(&[],(60000,49000),P107,A105,&[]),
-variant(&[],(12000,12000),P108,A105,&[]),
-variant(&[],(12000,12000),P108,A105,&[]),
-variant(&[],(60000,49000),P107,A105,&[]),
-variant(&[],(60000,49000),P107,A105,&[]),
-variant(&[],(60000,42000),P104,A105,&[]),
-variant(&[],(48000,32000),P109,A105,&[]),
-variant(&[],(12000,12000),P108,A105,&[]),
-variant(&[],(48000,32000),P109,A105,&[]),
-variant(&[],(48000,32000),P109,A105,&[]),
-variant(&[],(48000,32000),P109,A105,&[]),
-variant(&[],(48000,32000),P109,A105,&[]),
-variant(&[],(48000,32000),P109,A105,&[]),
-variant(&[],(24000,50000),P111,A105,&[]),
-variant(&[],(56000,28000),P112,A105,&[]),
-variant(&[],(56000,20000),P113,A105,&[]),
-variant(&[],(48000,90000),P115,A105,&[]),
-variant(&[],(48000,32000),P109,A105,&[]),
-variant(&[],(18000,18000),P116,A105,&[]),
-variant(&[],(18000,18000),P116,A105,&[]),
-variant(&[],(38000,5000),P117,A105,&[]),
-variant(&[],(38000,5000),P117,A105,&[]),
-variant(&[],(12000,12000),P108,A105,&[]),
-variant(&[],(12000,12000),P108,A105,&[]),
-variant(&[],(48000,32000),P109,A105,&[]),
-variant(&[],(22000,15000),P118,A105,&[]),
-variant(&[],(22000,15000),P118,A105,&[]),
-variant(&[],(48000,32000),P109,A105,&[]),
-variant(&[],(48000,48000),P119,A105,&[]),
-variant(&[],(12000,12000),P108,A105,&[]),
-variant(&[],(48000,32000),P109,A105,&[]),
-variant(&[],(48000,32000),P109,A105,&[]),
-variant(&[],(12000,12000),P108,A105,&[]),
-variant(&[],(12000,12000),P108,A105,&[]),
-variant(&[],(12000,12000),P108,A105,&[]),
-variant(&[],(18000,18000),P116,A105,&[]),
-variant(&[],(12000,12000),P108,A105,&[]),
-variant(&[("type","shallow")],(12000,12000),P108,A105,&[]),
-variant(&[("type","deep")],(12000,12000),P108,A105,&[]),
-variant(&[],(12000,12000),P108,A105,&[]),
-variant(&[],(12000,12000),P108,A105,&[]),
-variant(&[],(12000,12000),P108,A105,&[]),
-variant(&[],(48000,32000),P109,A105,&[]),
-variant(&[],(48000,32000),P109,A105,&[]),
-variant(&[],(48000,32000),P109,A105,&[]),
-variant(&[],(12000,12000),P108,A105,&[]),
-variant(&[],(12000,12000),P108,A105,&[]),
-variant(&[],(60000,48000),P121,A122,&[]),
-variant(&[("core","iron"),("dots","none")],(42000,30000),P124,&[],&[]),
-variant(&[("core","iron"),("dots","same")],(42000,30000),P124,&[],&[]),
-variant(&[("core","iron"),("dots","opposite")],(42000,30000),P124,&[],&[]),
-variant(&[("core","air"),("dots","none")],(42000,30000),P124,&[],&[]),
-variant(&[("core","air"),("dots","same")],(42000,30000),P124,&[],&[]),
-variant(&[("core","air"),("dots","opposite")],(42000,30000),P124,&[],&[]),
+variant(&[("type","fixed"),("standard","ieee")],(42000,18000),P5,A6,&[]),
+variant(&[("type","fixed"),("standard","iec")],(42000,18000),P5,A6,&[]),
+variant(&[("type","variable"),("standard","ieee")],(42000,20000),P5,A6,&[]),
+variant(&[("type","variable"),("standard","iec")],(42000,20000),P5,A6,&[]),
+variant(&[("type","rheostat"),("standard","ieee")],(42000,20000),P5,A6,&[]),
+variant(&[("type","rheostat"),("standard","iec")],(42000,20000),P5,A6,&[]),
+variant(&[("type","potentiometer"),("standard","ieee")],(42000,28000),P5,A6,&[]),
+variant(&[("type","potentiometer"),("standard","iec")],(42000,28000),P5,A6,&[]),
+variant(&[("type","thermistor"),("standard","ieee")],(42000,19000),P5,A6,&[]),
+variant(&[("type","thermistor"),("standard","iec")],(42000,19000),P5,A6,&[]),
+variant(&[("type","ldr"),("standard","ieee")],(42000,27000),P5,A6,&[]),
+variant(&[("type","ldr"),("standard","iec")],(42000,27000),P5,A6,&[]),
+variant(&[("type","fixed")],(42000,18000),P5,A6,&[]),
+variant(&[("type","variable")],(42000,20000),P5,A6,&[]),
+variant(&[("type","polarized")],(42000,18000),P5,A6,&[]),
+variant(&[("type","fixed"),("standard","ieee")],(42000,18000),P5,A6,&[]),
+variant(&[("type","fixed"),("standard","iec")],(42000,18000),P5,A6,&[]),
+variant(&[("type","coupled"),("standard","ieee")],(42000,24000),P5,A6,&[]),
+variant(&[("type","transformer"),("standard","ieee")],(42000,24000),P5,A6,&[]),
+variant(&[("type","standard")],(42000,20000),P13,A14,&[]),
+variant(&[("type","schottky")],(42000,20000),P13,A14,&[]),
+variant(&[("type","zener")],(42000,20000),P13,A14,&[]),
+variant(&[("type","led")],(42000,30000),P13,A14,&[]),
+variant(&[("type","photodiode")],(42000,30000),P13,A14,&[]),
+variant(&[("type","varactor")],(42000,20000),P13,A14,&[]),
+variant(&[("type","scr")],(42000,22000),P13,A14,&[]),
+variant(&[("type","triac")],(42000,25000),P13,A14,&[]),
+variant(&[("type","npn")],(42000,38000),P17,A18,&[]),
+variant(&[("type","pnp")],(42000,38000),P17,A18,&[]),
+variant(&[("type","nmos")],(42000,38000),P19,A20,&[]),
+variant(&[("type","pmos")],(42000,38000),P19,A20,&[]),
+variant(&[("type","njfet")],(42000,38000),P19,A20,&[]),
+variant(&[("type","pjfet")],(42000,38000),P19,A20,&[]),
+variant(&[("type","nigbt")],(42000,38000),P19,A20,&[]),
+variant(&[("type","pigbt")],(42000,38000),P19,A20,&[]),
+variant(&[],(42000,18000),P5,&[],&[]),
+variant(&[("style","chassis")],(22000,42000),P25,&[],&[]),
+variant(&[("style","earth")],(22000,42000),P25,&[],&[]),
+variant(&[("style","signal")],(22000,42000),P25,&[],&[]),
+variant(&[("type","voltage-dc")],(42000,34000),P28,A29,&[]),
+variant(&[("type","voltage-ac")],(42000,34000),P28,A29,&[]),
+variant(&[("type","voltage-pulse")],(42000,34000),P28,A29,&[]),
+variant(&[("type","current-dc")],(42000,34000),P28,A29,&[]),
+variant(&[("type","current-ac")],(42000,34000),P28,A29,&[]),
+variant(&[("type","battery")],(42000,34000),P28,A29,&[]),
+variant(&[("type","vcvs")],(42000,34000),P30,A29,&[]),
+variant(&[("type","vccs")],(42000,34000),P30,A29,&[]),
+variant(&[("type","ccvs")],(42000,34000),P30,A29,&[]),
+variant(&[("type","cccs")],(42000,34000),P30,A29,&[]),
+variant(&[],(5000,5000),P32,A33,&[]),
+variant(&[],(12000,12000),P32,A33,&[]),
+variant(&[],(32000,18000),P35,&[],&[]),
+variant(&[("type","vcc")],(32000,18000),P38,&[],&[]),
+variant(&[("type","vdd")],(32000,18000),P38,&[],&[]),
+variant(&[("type","vss")],(32000,18000),P38,&[],&[]),
+variant(&[("type","positive")],(32000,18000),P38,&[],&[]),
+variant(&[("type","negative")],(32000,18000),P38,&[],&[]),
+variant(&[("type","spst")],(42000,20000),P5,&[],&[]),
+variant(&[("type","spst-closed")],(42000,20000),P5,&[],&[]),
+variant(&[("type","spdt")],(42000,20000),P41,A42,&[Pin("out",42000,0,1,0)]),
+variant(&[("type","pushbutton")],(42000,20000),P5,&[],&[]),
+variant(&[("type","pushbutton-nc")],(42000,20000),P5,&[],&[]),
+variant(&[("type","relay")],(42000,34000),P43,&[],&[]),
+variant(&[("type","fuse")],(42000,24000),P5,&[],&[]),
+variant(&[("type","breaker")],(42000,24000),P5,&[],&[]),
+variant(&[("type","opamp")],(48000,36000),P48,A49,&[]),
+variant(&[("type","comparator")],(48000,36000),P48,A49,&[]),
+variant(&[("type","instrumentation")],(48000,36000),P48,A49,&[]),
+variant(&[("type","crystal")],(42000,24000),P5,&[],&[]),
+variant(&[("type","ceramic")],(42000,24000),P5,&[],&[]),
+variant(&[("type","voltmeter")],(42000,24000),P5,&[],&[]),
+variant(&[("type","ammeter")],(42000,24000),P5,&[],&[]),
+variant(&[("type","lamp")],(42000,24000),P5,&[],&[]),
+variant(&[("type","motor")],(42000,24000),P5,&[],&[]),
+variant(&[("type","speaker")],(42000,24000),P5,&[],&[]),
+variant(&[("type","buzzer")],(42000,24000),P5,&[],&[]),
+variant(&[("standard","ieee")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","iec")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","ieee")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","iec")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","ieee")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","iec")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","ieee")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","iec")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","ieee")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","iec")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","ieee")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","iec")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","ieee")],(48000,24000),P63,A60,&[]),
+variant(&[("standard","iec")],(48000,24000),P63,A60,&[]),
+variant(&[("type","plain")],(44000,42000),P68,A60,&[]),
+variant(&[("type","tristate")],(44000,42000),P69,A60,&[]),
+variant(&[("type","tristate-inverter")],(44000,42000),P69,A60,&[]),
+variant(&[("type","schmitt")],(44000,42000),P68,A60,&[]),
+variant(&[("type","schmitt-inverter")],(44000,42000),P68,A60,&[]),
+variant(&[("type","high")],(44000,42000),P72,A73,&[]),
+variant(&[("type","low")],(44000,42000),P72,A73,&[]),
+variant(&[("type","unknown")],(44000,42000),P72,A73,&[]),
+variant(&[("type","high-z")],(44000,42000),P72,A73,&[]),
+variant(&[],(44000,42000),P72,A73,&[]),
+variant(&[("type","sr-latch")],(58000,50000),P80,A81,&[]),
+variant(&[("type","d-latch")],(58000,50000),P82,A83,&[]),
+variant(&[("type","d")],(58000,50000),P84,A83,&[]),
+variant(&[("type","jk")],(58000,50000),P85,A86,&[]),
+variant(&[("type","t")],(58000,50000),P87,A88,&[]),
+variant(&[("type","mux")],(58000,42000),P91,A60,&[]),
+variant(&[("type","demux")],(58000,42000),P92,A60,&[]),
+variant(&[],(58000,58000),P95,A60,&[]),
+variant(&[],(58000,58000),P98,A60,&[]),
+variant(&[],(58000,50000),P101,A102,&[]),
+variant(&[],(58000,50000),P104,A60,&[]),
+variant(&[("type","half")],(58000,42000),P107,A60,&[]),
+variant(&[("type","full")],(58000,50000),P108,A60,&[]),
+variant(&[],(58000,50000),P111,A112,&[]),
+variant(&[("type","tap")],(58000,42000),P116,A117,&[]),
+variant(&[("type","splitter")],(58000,42000),P118,A119,&[]),
+variant(&[("type","joiner")],(58000,42000),P120,A121,&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(42000,24000),P124,A60,&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(42000,34000),P130,&[],&[]),
+variant(&[],(42000,24000),P131,A102,&[]),
+variant(&[],(42000,24000),P132,&[],&[]),
+variant(&[],(42000,24000),P135,A60,&[]),
+variant(&[("control","positive")],(42000,24000),P138,&[],&[]),
+variant(&[("control","negative")],(42000,24000),P138,&[],&[]),
+variant(&[("control","classical")],(42000,24000),P138,&[],&[]),
+variant(&[],(42000,24000),P142,A60,&[]),
+variant(&[],(42000,24000),P142,A60,&[]),
+variant(&[],(42000,32000),P145,A60,&[]),
+variant(&[("control","positive")],(42000,24000),P142,A60,&[]),
+variant(&[("control","negative")],(42000,24000),P142,A60,&[]),
+variant(&[("control","classical")],(42000,24000),P142,A60,&[]),
+variant(&[],(42000,24000),P150,A60,&[]),
+variant(&[],(42000,24000),P150,A60,&[]),
+variant(&[],(42000,24000),P131,&[],&[]),
+variant(&[],(42000,24000),P131,&[],&[]),
+variant(&[],(60000,42000),P157,A158,&[]),
+variant(&[],(60000,49000),P160,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(60000,49000),P160,A158,&[]),
+variant(&[],(60000,49000),P160,A158,&[]),
+variant(&[],(60000,42000),P157,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(24000,50000),P165,A158,&[]),
+variant(&[],(56000,28000),P166,A158,&[]),
+variant(&[],(56000,20000),P168,A158,&[]),
+variant(&[],(48000,90000),P170,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(18000,18000),P171,A158,&[]),
+variant(&[],(18000,18000),P171,A158,&[]),
+variant(&[],(38000,5000),P172,A158,&[]),
+variant(&[],(38000,5000),P172,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(22000,15000),P173,A158,&[]),
+variant(&[],(22000,15000),P173,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,48000),P174,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(18000,18000),P171,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[("type","shallow")],(12000,12000),P161,A158,&[]),
+variant(&[("type","deep")],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(60000,48000),P181,A182,&[]),
+variant(&[("core","iron"),("dots","none")],(42000,30000),P186,&[],&[]),
+variant(&[("core","iron"),("dots","same")],(42000,30000),P186,&[],&[]),
+variant(&[("core","iron"),("dots","opposite")],(42000,30000),P186,&[],&[]),
+variant(&[("core","air"),("dots","none")],(42000,30000),P186,&[],&[]),
+variant(&[("core","air"),("dots","same")],(42000,30000),P186,&[],&[]),
+variant(&[("core","air"),("dots","opposite")],(42000,30000),P186,&[],&[]),
 ];
-#[cfg(feature="svg")] pub static ART:&[&str]=&[
-"<path d=\"M -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42\"/>",
-"<path d=\"M -42 0 H -26 M 26 0 H 42\"/><rect x=\"-26\" y=\"-10\" width=\"52\" height=\"20\"/>",
-"<path d=\"M -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42\"/><path d=\"M -18 20 L 18 -20 M 11 -20 H 18 V -13\"/>",
-"<path d=\"M -42 0 H -26 M 26 0 H 42\"/><rect x=\"-26\" y=\"-10\" width=\"52\" height=\"20\"/><path d=\"M -18 20 L 18 -20 M 11 -20 H 18 V -13\"/>",
-"<path d=\"M -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42\"/><path d=\"M -18 20 L 18 -20 M 11 -20 H 18 V -13 M 0 28 V 12\"/>",
-"<path d=\"M -42 0 H -26 M 26 0 H 42\"/><rect x=\"-26\" y=\"-10\" width=\"52\" height=\"20\"/><path d=\"M -18 20 L 18 -20 M 11 -20 H 18 V -13 M 0 28 V 10\"/>",
-"<path d=\"M -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42\"/><path d=\"M -18 19 L 18 -19 M 10 -19 H 18 V -11\"/>",
-"<path d=\"M -42 0 H -26 M 26 0 H 42\"/><rect x=\"-26\" y=\"-10\" width=\"52\" height=\"20\"/><path d=\"M -18 19 L 18 -19 M 10 -19 H 18 V -11\"/>",
-"<path d=\"M -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42\"/><path d=\"M 15 -27 L 4 -16 M 4 -16 H 9 V -21 M 27 -20 L 16 -9 M 16 -9 H 21 V -14\"/>",
-"<path d=\"M -42 0 H -26 M 26 0 H 42\"/><rect x=\"-26\" y=\"-10\" width=\"52\" height=\"20\"/><path d=\"M 15 -27 L 4 -16 M 4 -16 H 9 V -21 M 27 -20 L 16 -9 M 16 -9 H 21 V -14\"/>",
-"<path d=\"M -42 0 H -7 M -7 -18 V 18 M 7 -18 V 18 M 7 0 H 42\"/>",
-"<path d=\"M -42 0 H -7 M -7 -18 V 18 M 7 -18 V 18 M 7 0 H 42\"/><path d=\"M -18 20 L 18 -20 M 11 -20 H 18 V -13\"/>",
-"<path d=\"M -42 0 H -7 M -7 -18 V 18 M 7 -18 Q 13 0 7 18 M 7 0 H 42\"/><path d=\"M -17 -12 H -9 M -13 -16 V -8\"/>",
-"<path d=\"M -42 0 H -28 C -28 -16 -14 -16 -14 0 C -14 -16 0 -16 0 0 C 0 -16 14 -16 14 0 C 14 -16 28 -16 28 0 H 42\"/>",
-"<path d=\"M -42 0 H -26 M 26 0 H 42\"/><rect fill=\"currentColor\" stroke=\"none\" x=\"-26\" y=\"-8\" width=\"52\" height=\"16\"/>",
-"<path d=\"M -42 0 H -28 C -28 -16 -14 -16 -14 0 C -14 -16 0 -16 0 0 C 0 -16 14 -16 14 0 C 14 -16 28 -16 28 0 H 42\"/><path d=\"M -28 12 C -28 28 -14 28 -14 12 C -14 28 0 28 0 12 C 0 28 14 28 14 12 C 14 28 28 28 28 12\"/>",
-"<path d=\"M -42 0 H -28 C -28 -16 -14 -16 -14 0 C -14 -16 0 -16 0 0 C 0 -16 14 -16 14 0 C 14 -16 28 -16 28 0 H 42\"/><path d=\"M -28 12 C -28 28 -14 28 -14 12 C -14 28 0 28 0 12 C 0 28 14 28 14 12 C 14 28 28 28 28 12 M -33 5 H 33 M -33 8 H 33\"/>",
-"<path d=\"M -42 0 H -14 M -14 -16 L 10 0 L -14 16 Z M 10 -16 V 16 M 10 0 H 42\"/>",
-"<path d=\"M -42 0 H -14 M -14 -16 L 10 0 L -14 16 Z M 10 -16 V 16 M 10 0 H 42\"/><path d=\"M 10 -16 H 16 V -10 M 10 16 H 4 V 10\"/>",
-"<path d=\"M -42 0 H -14 M -14 -16 L 10 0 L -14 16 Z M 10 -16 V 16 M 10 0 H 42\"/><path d=\"M 4 -20 L 10 -16 M 10 16 L 16 20\"/>",
-"<path d=\"M -42 0 H -14 M -14 -16 L 10 0 L -14 16 Z M 10 -16 V 16 M 10 0 H 42\"/><path d=\"M -1 -18 L 11 -30 M 6 -30 H 11 V -25 M 8 -14 L 20 -26 M 15 -26 H 20 V -21\"/>",
-"<path d=\"M -42 0 H -14 M -14 -16 L 10 0 L -14 16 Z M 10 -16 V 16 M 10 0 H 42\"/><path d=\"M 18 -30 L 6 -18 M 6 -18 H 11 V -23 M 27 -22 L 15 -10 M 15 -10 H 20 V -15\"/>",
-"<path d=\"M -42 0 H -14 M -14 -16 L 10 0 L -14 16 Z M 10 -16 V 16 M 10 0 H 42\"/><path d=\"M 16 -16 V 16\"/>",
-"<path d=\"M -42 0 H -14 M -14 -16 L 10 0 L -14 16 Z M 10 -16 V 16 M 10 0 H 42\"/><path d=\"M 10 10 L 24 22 H 34\"/>",
-"<path d=\"M -42 0 H -15 L 9 -15 V 15 L -15 0 M 42 0 H 15 L -9 15 V -15 L 15 0 M 5 12 L 23 25 H 34\"/>",
-"<circle cx=\"0\" cy=\"0\" r=\"30\"/><path d=\"M -42 0 H -9 M -9 -18 V 18 M -9 -10 L 20 -22 H 42 M -9 10 L 20 22 H 42 M 12 17 L 24 25 L 20 12\"/>",
-"<circle cx=\"0\" cy=\"0\" r=\"30\"/><path d=\"M -42 0 H -9 M -9 -18 V 18 M -9 -10 L 20 -22 H 42 M -9 10 L 20 22 H 42 M 0 7 L 12 17 L 0 20\"/>",
-"<circle cx=\"0\" cy=\"0\" r=\"30\"/><path d=\"M -42 0 H -10\"/><path d=\"M -10 -19 V 19 M 4 -17 V 17 M 4 -11 L 20 -22 H 42 M 4 11 L 20 22 H 42 M 5 -3 L 16 3 L 5 9\"/>",
-"<circle cx=\"0\" cy=\"0\" r=\"30\"/><path d=\"M -42 0 H -16\"/><circle cx=\"-11\" cy=\"0\" r=\"5\"/><path d=\"M -10 -19 V 19 M 4 -17 V 17 M 4 -11 L 20 -22 H 42 M 4 11 L 20 22 H 42 M 16 -3 L 5 3 L 16 9\"/>",
-"<circle cx=\"0\" cy=\"0\" r=\"30\"/><path d=\"M -42 0 H 4 M 4 -18 V 18 M 4 -12 L 20 -22 H 42 M 4 12 L 20 22 H 42 M 5 -5 L -5 0 L 5 5\"/>",
-"<circle cx=\"0\" cy=\"0\" r=\"30\"/><path d=\"M -42 0 H 4 M 4 -18 V 18 M 4 -12 L 20 -22 H 42 M 4 12 L 20 22 H 42 M -5 -5 L 5 0 L -5 5\"/>",
-"<circle cx=\"0\" cy=\"0\" r=\"30\"/><path d=\"M -42 0 H -10\"/><path d=\"M -10 -19 V 19 M 4 -17 V 17 M 4 -11 L 20 -22 H 42 M 4 11 L 20 22 H 42 M 5 -3 L 16 3 L 5 9 M 9 -11 V 11\"/>",
-"<circle cx=\"0\" cy=\"0\" r=\"30\"/><path d=\"M -42 0 H -16\"/><circle cx=\"-11\" cy=\"0\" r=\"5\"/><path d=\"M -10 -19 V 19 M 4 -17 V 17 M 4 -11 L 20 -22 H 42 M 4 11 L 20 22 H 42 M 16 -3 L 5 3 L 16 9 M 9 -11 V 11\"/>",
-"<path d=\"M -42 0 H -24 M 24 0 H 42 M -24 -16 H 14 L 24 0 L 14 16 H -24 Z\"/>",
-"<path d=\"M 0 -42 V -10\"/><path d=\"M -20 -10 H 20 M -14 -10 L -20 2 M 0 -10 L -6 2 M 14 -10 L 8 2\"/>",
-"<path d=\"M 0 -42 V -10\"/><path d=\"M -20 -10 H 20 M -13 -3 H 13 M -6 4 H 6\"/>",
-"<path d=\"M 0 -42 V -10\"/><path d=\"M -15 -10 H 15 L 0 15 Z\"/>",
-"<path d=\"M -42 0 H -24 M 24 0 H 42\"/><circle cx=\"0\" cy=\"0\" r=\"24\"/><path d=\"M 4 0 H 18 M 11 -7 V 7 M -18 0 H -4\"/>",
-"<path d=\"M -42 0 H -24 M 24 0 H 42\"/><circle cx=\"0\" cy=\"0\" r=\"24\"/><path d=\"M -13 0 C -8 -12 -4 -12 0 0 C 4 12 8 12 13 0\"/>",
-"<path d=\"M -42 0 H -24 M 24 0 H 42\"/><circle cx=\"0\" cy=\"0\" r=\"24\"/><path d=\"M -14 8 H -7 V -8 H 7 V 8 H 14\"/>",
-"<path d=\"M -42 0 H -24 M 24 0 H 42\"/><circle cx=\"0\" cy=\"0\" r=\"24\"/><path d=\"M 12 0 H -12 M -5 -6 L -12 0 -5 6\"/>",
-"<path d=\"M -42 0 H -8 M -8 -10 V 10 M 8 -16 V 16 M 8 0 H 42\"/>",
-"<path d=\"M -42 0 H -24 M 24 0 H 42\"/><path d=\"M -24 0 L 0 -24 24 0 0 24 Z\"/><path d=\"M 0 -34 V -24 M 0 24 V 34\"/><path d=\"M 4 0 H 18 M 11 -7 V 7 M -18 0 H -4\"/>",
-"<path d=\"M -42 0 H -24 M 24 0 H 42\"/><path d=\"M -24 0 L 0 -24 24 0 0 24 Z\"/><path d=\"M 0 -34 V -24 M 0 24 V 34\"/><path d=\"M 12 0 H -12 M -5 -6 L -12 0 -5 6\"/>",
-"<circle fill=\"currentColor\" stroke=\"none\" cx=\"0\" cy=\"0\" r=\"4\"/>",
-"<circle cx=\"0\" cy=\"0\" r=\"9\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"0\" cy=\"0\" r=\"2\"/>",
-"<path d=\"M -32 0 H -9 M 9 0 H 32\"/><circle cx=\"0\" cy=\"0\" r=\"9\"/>",
-"<path d=\"M -32 0 H 0 M 0 -13 V 13 M 0 -13 L 15 0 0 13\"/>",
-"<path d=\"M -42 0 H -24 M -24 0 L 22 -12 M 26 -12 H 42\"/>",
-"<path d=\"M -42 0 H -24 L 24 -4 M 24 -8 V 4 M 24 0 H 42\"/>",
-"<path d=\"M -42 0 H -24 M -24 0 L 22 -12 M 26 -12 H 42\"/><path d=\"M 26 12 H 42\"/>",
-"<path d=\"M -42 0 H -20 M 20 0 H 42 M -20 -9 H 20 M 0 -9 V -19 M -9 -19 H 9\"/>",
-"<path d=\"M -42 0 H -20 V 6 M 20 0 V 6 M 20 0 H 42 M -20 6 H 20 M 0 6 V -14 M -9 -14 H 9\"/>",
-"<path d=\"M -42 0 H -24 M -24 0 L 22 -12 M 26 -12 H 42\"/><path d=\"M -12 34 C -12 18 12 18 12 34 M 0 19 V 8\"/>",
-"<path d=\"M -42 0 H -24 M 24 0 H 42\"/><rect x=\"-24\" y=\"-9\" width=\"48\" height=\"18\" rx=\"4\"/>",
-"<path d=\"M -42 0 H -18 M -18 0 L 18 -12 M 18 0 H 42\"/>",
-"<path d=\"M -48 -13 H -30 M -48 13 H -30 M -30 -30 L 30 0 -30 30 Z M 30 0 H 48 M 0 -36 V -15 M 0 15 V 36 M -25 -17 H -17 M -21 -21 V -13 M -25 13 H -17\"/>",
-"<path d=\"M -42 0 H -12 M -12 -18 V 18 M 12 -18 V 18 M 12 0 H 42\"/><rect x=\"-7\" y=\"-14\" width=\"14\" height=\"28\"/>",
-"<path d=\"M -42 0 H -24 M 24 0 H 42\"/><circle cx=\"0\" cy=\"0\" r=\"24\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"5\" text-anchor=\"middle\" font-size=\"14\">V</text>",
-"<path d=\"M -42 0 H -24 M 24 0 H 42\"/><circle cx=\"0\" cy=\"0\" r=\"24\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"5\" text-anchor=\"middle\" font-size=\"14\">A</text>",
-"<path d=\"M -42 0 H -24 M 24 0 H 42\"/><circle cx=\"0\" cy=\"0\" r=\"24\"/><path d=\"M -15 -15 L 15 15 M 15 -15 L -15 15\"/>",
-"<path d=\"M -42 0 H -24 M 24 0 H 42\"/><circle cx=\"0\" cy=\"0\" r=\"24\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"5\" text-anchor=\"middle\" font-size=\"14\">M</text>",
-"<path d=\"M -42 0 H -24 M 24 0 H 42\"/><circle cx=\"0\" cy=\"0\" r=\"24\"/><path d=\"M -12 -9 H -3 L 8 -19 V 19 L -3 9 H -12 Z M 13 -10 Q 22 0 13 10\"/>",
-"<path d=\"M -42 0 H -24 M 24 0 H 42\"/><circle cx=\"0\" cy=\"0\" r=\"24\"/><path d=\"M -12 -9 H -3 L 8 -18 V 18 L -3 9 H -12 Z M 13 -8 L 20 -14 M 15 0 H 24 M 13 8 L 20 14\"/>",
-"<path d=\"M -32 -24 H 0 A 32 24 0 0 1 0 24 H -32 Z\"/><circle cx=\"36\" cy=\"0\" r=\"4\"/><path d=\"M -48 -8 H -32\"/><path d=\"M -48 8 H -32\"/><path d=\"M 40 0 H 48\"/>",
-"<rect x=\"-32\" y=\"-24\" width=\"64\" height=\"48\" rx=\"2\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">&amp;</text><circle cx=\"36\" cy=\"0\" r=\"4\"/><path d=\"M -48 -8 H -32\"/><path d=\"M -48 8 H -32\"/><path d=\"M 40 0 H 48\"/>",
-"<path d=\"M -32 -24 Q 3 -24 32 0 Q 3 24 -32 24 Q -12 0 -32 -24 Z\"/><circle cx=\"36\" cy=\"0\" r=\"4\"/><path d=\"M -48 -8 H -23.111\"/><path d=\"M -48 8 H -23.111\"/><path d=\"M 40 0 H 48\"/>",
-"<rect x=\"-32\" y=\"-24\" width=\"64\" height=\"48\" rx=\"2\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">≥1</text><circle cx=\"36\" cy=\"0\" r=\"4\"/><path d=\"M -48 -8 H -32\"/><path d=\"M -48 8 H -32\"/><path d=\"M 40 0 H 48\"/>",
-"<path d=\"M -32 -24 Q 3 -24 32 0 Q 3 24 -32 24 Q -12 0 -32 -24 Z\"/><path d=\"M -38 -24 Q -18 0 -38 24\"/><path d=\"M -48 -8 H -29.111\"/><path d=\"M -48 8 H -29.111\"/><path d=\"M 32 0 H 48\"/>",
-"<rect x=\"-32\" y=\"-24\" width=\"64\" height=\"48\" rx=\"2\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">=1</text><path d=\"M -48 -8 H -32\"/><path d=\"M -48 8 H -32\"/><path d=\"M 32 0 H 48\"/>",
-"<path d=\"M -32 -24 Q 3 -24 32 0 Q 3 24 -32 24 Q -12 0 -32 -24 Z\"/><path d=\"M -38 -24 Q -18 0 -38 24\"/><circle cx=\"36\" cy=\"0\" r=\"4\"/><path d=\"M -48 -8 H -29.111\"/><path d=\"M -48 8 H -29.111\"/><path d=\"M 40 0 H 48\"/>",
-"<rect x=\"-32\" y=\"-24\" width=\"64\" height=\"48\" rx=\"2\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">=1</text><circle cx=\"36\" cy=\"0\" r=\"4\"/><path d=\"M -48 -8 H -32\"/><path d=\"M -48 8 H -32\"/><path d=\"M 40 0 H 48\"/>",
-"<path d=\"M -32 -24 H 0 A 32 24 0 0 1 0 24 H -32 Z\"/><path d=\"M -48 -8 H -32\"/><path d=\"M -48 8 H -32\"/><path d=\"M 32 0 H 48\"/>",
-"<rect x=\"-32\" y=\"-24\" width=\"64\" height=\"48\" rx=\"2\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">&amp;</text><path d=\"M -48 -8 H -32\"/><path d=\"M -48 8 H -32\"/><path d=\"M 32 0 H 48\"/>",
-"<path d=\"M -32 -24 Q 3 -24 32 0 Q 3 24 -32 24 Q -12 0 -32 -24 Z\"/><path d=\"M -48 -8 H -23.111\"/><path d=\"M -48 8 H -23.111\"/><path d=\"M 32 0 H 48\"/>",
-"<rect x=\"-32\" y=\"-24\" width=\"64\" height=\"48\" rx=\"2\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">≥1</text><path d=\"M -48 -8 H -32\"/><path d=\"M -48 8 H -32\"/><path d=\"M 32 0 H 48\"/>",
-"<path d=\"M -30 -24 L 30 0 L -30 24 Z\"/><circle cx=\"34\" cy=\"0\" r=\"4\"/><path d=\"M -48 0 H -30\"/><path d=\"M 38 0 H 48\"/>",
-"<rect x=\"-32\" y=\"-24\" width=\"64\" height=\"48\" rx=\"2\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">1</text><circle cx=\"36\" cy=\"0\" r=\"4\"/><path d=\"M -48 0 H -32\"/><path d=\"M 40 0 H 48\"/>",
-"<path d=\"M -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 24 0 H 44\"/>",
-"<path d=\"M -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 24 0 H 44\"/><path d=\"M 0 42 V 12\"/>",
-"<path d=\"M -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 32 0 H 44\"/><circle cx=\"28\" cy=\"0\" r=\"4\"/><path d=\"M 0 42 V 12\"/>",
-"<path d=\"M -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 24 0 H 44 M -17 -8 H -6 V 8 H 5\"/>",
-"<path d=\"M -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 32 0 H 44 M -17 -8 H -6 V 8 H 5\"/><circle cx=\"28\" cy=\"0\" r=\"4\"/>",
-"<rect x=\"-28\" y=\"-26\" width=\"56\" height=\"52\" rx=\"3\"/><path d=\"M 44 0 H 28\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">1</text>",
-"<rect x=\"-28\" y=\"-26\" width=\"56\" height=\"52\" rx=\"3\"/><path d=\"M 44 0 H 28\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">0</text>",
-"<rect x=\"-28\" y=\"-26\" width=\"56\" height=\"52\" rx=\"3\"/><path d=\"M 44 0 H 28\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">X</text>",
-"<rect x=\"-28\" y=\"-26\" width=\"56\" height=\"52\" rx=\"3\"/><path d=\"M 44 0 H 28\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">Z</text>",
-"<rect x=\"-28\" y=\"-26\" width=\"56\" height=\"52\" rx=\"3\"/><path d=\"M 44 0 H 28\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">CLK</text>",
-"<rect x=\"-42\" y=\"-34\" width=\"84\" height=\"68\" rx=\"3\"/><path d=\"M -58 -11.333 H -42\"/><path d=\"M -58 11.333 H -42\"/><path d=\"M 58 -11.333 H 42\"/><path d=\"M 58 11.333 H 42\"/><path d=\"M 0 50 V 34\"/><path d=\"M 0 -50 V -34\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">SR-LATCH</text>",
-"<rect x=\"-42\" y=\"-34\" width=\"84\" height=\"68\" rx=\"3\"/><path d=\"M -58 0 H -42\"/><path d=\"M 58 -11.333 H 42\"/><path d=\"M 58 11.333 H 42\"/><path d=\"M 0 50 V 34\"/><path d=\"M 0 -50 V -34\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">D-LATCH</text>",
-"<rect x=\"-42\" y=\"-34\" width=\"84\" height=\"68\" rx=\"3\"/><path d=\"M -58 0 H -42\"/><path d=\"M 58 -11.333 H 42\"/><path d=\"M 58 11.333 H 42\"/><path d=\"M 0 50 V 34\"/><path d=\"M -14 -50 V -34\"/><path d=\"M 14 -50 V -34\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">D</text>",
-"<rect x=\"-42\" y=\"-34\" width=\"84\" height=\"68\" rx=\"3\"/><path d=\"M -58 -11.333 H -42\"/><path d=\"M -58 11.333 H -42\"/><path d=\"M 58 -11.333 H 42\"/><path d=\"M 58 11.333 H 42\"/><path d=\"M 0 50 V 34\"/><path d=\"M 0 -50 V -34\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">JK</text>",
-"<rect x=\"-42\" y=\"-34\" width=\"84\" height=\"68\" rx=\"3\"/><path d=\"M -58 0 H -42\"/><path d=\"M 58 -11.333 H 42\"/><path d=\"M 58 11.333 H 42\"/><path d=\"M 0 50 V 34\"/><path d=\"M -14 -50 V -34\"/><path d=\"M 14 -50 V -34\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">T</text>",
-"<rect x=\"-42\" y=\"-26\" width=\"84\" height=\"52\" rx=\"3\"/><path d=\"M -58 -8.667 H -42\"/><path d=\"M -58 8.667 H -42\"/><path d=\"M 58 0 H 42\"/><path d=\"M -14 42 V 26\"/><path d=\"M 14 42 V 26\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">MUX</text>",
-"<rect x=\"-42\" y=\"-26\" width=\"84\" height=\"52\" rx=\"3\"/><path d=\"M -58 0 H -42\"/><path d=\"M 58 -8.667 H 42\"/><path d=\"M 58 8.667 H 42\"/><path d=\"M -14 42 V 26\"/><path d=\"M 14 42 V 26\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">DEMUX</text>",
-"<rect x=\"-42\" y=\"-42\" width=\"84\" height=\"84\" rx=\"3\"/><path d=\"M -58 -25.2 H -42\"/><path d=\"M -58 -8.4 H -42\"/><path d=\"M -58 8.4 H -42\"/><path d=\"M -58 25.2 H -42\"/><path d=\"M 58 -14 H 42\"/><path d=\"M 58 14 H 42\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">ENC</text>",
-"<rect x=\"-42\" y=\"-42\" width=\"84\" height=\"84\" rx=\"3\"/><path d=\"M -58 -14 H -42\"/><path d=\"M -58 14 H -42\"/><path d=\"M 58 -25.2 H 42\"/><path d=\"M 58 -8.4 H 42\"/><path d=\"M 58 8.4 H 42\"/><path d=\"M 58 25.2 H 42\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">DEC</text>",
-"<rect x=\"-42\" y=\"-34\" width=\"84\" height=\"68\" rx=\"3\"/><path d=\"M -58 -17 H -42\"/><path d=\"M -58 0 H -42\"/><path d=\"M -58 17 H -42\"/><path d=\"M 58 -11.333 H 42\"/><path d=\"M 58 11.333 H 42\"/><path d=\"M -14 50 V 34\"/><path d=\"M 14 50 V 34\"/><path d=\"M 0 -50 V -34\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">REG</text>",
-"<rect x=\"-42\" y=\"-34\" width=\"84\" height=\"68\" rx=\"3\"/><path d=\"M -58 -17 H -42\"/><path d=\"M -58 0 H -42\"/><path d=\"M -58 17 H -42\"/><path d=\"M 58 -11.333 H 42\"/><path d=\"M 58 11.333 H 42\"/><path d=\"M -14 50 V 34\"/><path d=\"M 14 50 V 34\"/><path d=\"M 0 -50 V -34\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">CTR</text>",
-"<rect x=\"-42\" y=\"-26\" width=\"84\" height=\"52\" rx=\"3\"/><path d=\"M -58 -8.667 H -42\"/><path d=\"M -58 8.667 H -42\"/><path d=\"M 58 -8.667 H 42\"/><path d=\"M 58 8.667 H 42\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">HA</text>",
-"<rect x=\"-42\" y=\"-34\" width=\"84\" height=\"68\" rx=\"3\"/><path d=\"M -58 -17 H -42\"/><path d=\"M -58 0 H -42\"/><path d=\"M -58 17 H -42\"/><path d=\"M 58 -11.333 H 42\"/><path d=\"M 58 11.333 H 42\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">FA</text>",
-"<rect x=\"-42\" y=\"-34\" width=\"84\" height=\"68\" rx=\"3\"/><path d=\"M -58 -11.333 H -42\"/><path d=\"M -58 11.333 H -42\"/><path d=\"M 58 -17 H 42\"/><path d=\"M 58 0 H 42\"/><path d=\"M 58 17 H 42\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">CMP</text>",
-"<rect x=\"-42\" y=\"-26\" width=\"84\" height=\"52\" rx=\"3\"/><path d=\"M -58 0 H -42\"/><path d=\"M 58 0 H 42\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">TAP</text>",
-"<rect x=\"-42\" y=\"-26\" width=\"84\" height=\"52\" rx=\"3\"/><path d=\"M -58 0 H -42\"/><path d=\"M 58 -8.667 H 42\"/><path d=\"M 58 8.667 H 42\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">SPLITTER</text>",
-"<rect x=\"-42\" y=\"-26\" width=\"84\" height=\"52\" rx=\"3\"/><path d=\"M -58 0 H -42\"/><path d=\"M 58 0 H 42\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">JOINER</text>",
-"<rect x=\"-25\" y=\"-25\" width=\"50\" height=\"50\" rx=\"3\"/><path d=\"M -48 0 H -25 M 25 0 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">H</text>",
-"<path d=\"M -42 -9 H 42 M -42 9 H 42 M 0 -9 V 9 M -7 9 H 7 M 0 2 V 16\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"0\" cy=\"-9\" r=\"4\"/><circle cx=\"0\" cy=\"9\" r=\"10\"/>",
-"<rect x=\"-25\" y=\"-25\" width=\"50\" height=\"50\" rx=\"3\"/><path d=\"M -48 0 H -25 M 25 0 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">VAL</text>",
-"<rect x=\"-25\" y=\"-25\" width=\"50\" height=\"50\" rx=\"3\"/><path d=\"M -48 0 H -25 M 25 0 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">X</text>",
-"<rect x=\"-25\" y=\"-25\" width=\"50\" height=\"50\" rx=\"3\"/><path d=\"M -48 0 H -25 M 25 0 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">Y</text>",
-"<rect x=\"-25\" y=\"-25\" width=\"50\" height=\"50\" rx=\"3\"/><path d=\"M -48 0 H -25 M 25 0 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">Z</text>",
-"<rect x=\"-25\" y=\"-25\" width=\"50\" height=\"50\" rx=\"3\"/><path d=\"M -48 0 H -25 M 25 0 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">S</text>",
-"<rect x=\"-25\" y=\"-25\" width=\"50\" height=\"50\" rx=\"3\"/><path d=\"M -48 0 H -25 M 25 0 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">S†</text>",
-"<rect x=\"-25\" y=\"-25\" width=\"50\" height=\"50\" rx=\"3\"/><path d=\"M -48 0 H -25 M 25 0 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">T</text>",
-"<rect x=\"-25\" y=\"-25\" width=\"50\" height=\"50\" rx=\"3\"/><path d=\"M -48 0 H -25 M 25 0 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">T†</text>",
-"<rect x=\"-25\" y=\"-25\" width=\"50\" height=\"50\" rx=\"3\"/><path d=\"M -48 0 H -25 M 25 0 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">√X</text>",
-"<rect x=\"-25\" y=\"-25\" width=\"50\" height=\"50\" rx=\"3\"/><path d=\"M -48 0 H -25 M 25 0 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">P</text>",
-"<rect x=\"-25\" y=\"-25\" width=\"50\" height=\"50\" rx=\"3\"/><path d=\"M -48 0 H -25 M 25 0 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">Rx</text>",
-"<rect x=\"-25\" y=\"-25\" width=\"50\" height=\"50\" rx=\"3\"/><path d=\"M -48 0 H -25 M 25 0 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">Ry</text>",
-"<rect x=\"-25\" y=\"-25\" width=\"50\" height=\"50\" rx=\"3\"/><path d=\"M -48 0 H -25 M 25 0 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">Rz</text>",
-"<rect x=\"-25\" y=\"-25\" width=\"50\" height=\"50\" rx=\"3\"/><path d=\"M -48 0 H -25 M 25 0 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"14\">U</text>",
-"<path d=\"M -40 0 H -22 M 22 0 H 40 M 0 22 V 34\"/><rect x=\"-22\" y=\"-22\" width=\"44\" height=\"44\" rx=\"3\"/><path d=\"M -12 8 A 15 15 0 0 1 12 8 M 0 8 L 11 -9\"/>",
-"<path d=\"M -40 0 H -18 M 18 0 H 40\"/><rect x=\"-18\" y=\"-18\" width=\"36\" height=\"36\" rx=\"3\"/><path d=\"M 9 -8 A 12 12 0 1 0 10 7 M 9 -8 H 1 M 9 -8 V 0\"/>",
-"<path d=\"M 0 0 H 40 M -10 -10 L 10 0 -10 10 Z\"/>",
-"<path d=\"M -42 -9 H 42\"/><path d=\"M -42 9 H 42\"/><path d=\"M 0 -9 V 9\"/><path d=\"M -6 -15 L 6 -3 M 6 -15 L -6 -3\"/><path d=\"M -6 3 L 6 15 M 6 3 L -6 15\"/>",
-"<path d=\"M -42 0 H 42\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"0\" cy=\"0\" r=\"5\"/>",
-"<path d=\"M -42 0 H 42\"/><circle cx=\"0\" cy=\"0\" r=\"5\"/>",
-"<path d=\"M -42 -9 H 42\"/><path d=\"M -42 9 H 42\"/><path d=\"M 0 -9 V 9\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"0\" cy=\"-9\" r=\"4\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"0\" cy=\"9\" r=\"4\"/>",
-"<path d=\"M -42 -9 H 42\"/><path d=\"M -42 9 H 42\"/><path d=\"M 0 -9 V 9\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"0\" cy=\"-9\" r=\"4\"/><rect x=\"-10\" y=\"-1\" width=\"20\" height=\"20\" rx=\"2\"/>",
-"<path d=\"M -42 -18 H 42\"/><path d=\"M -42 0 H 42\"/><path d=\"M -42 18 H 42\"/><path d=\"M 0 -18 V 18\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"0\" cy=\"-18\" r=\"4\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"0\" cy=\"0\" r=\"4\"/><circle cx=\"0\" cy=\"18\" r=\"10\"/><path d=\"M -7 18 H 7 M 0 11 V 25\"/>",
-"<path d=\"M -42 -9 H 42\"/><path d=\"M -42 9 H 42\"/><path d=\"M 0 -9 V 9\"/><circle cx=\"0\" cy=\"-9\" r=\"5\"/><rect x=\"-10\" y=\"-1\" width=\"20\" height=\"20\" rx=\"2\"/>",
-"<path d=\"M -42 -9 H 42\"/><path d=\"M -42 9 H 42\"/><path d=\"M 0 -9 V 9\"/><rect fill=\"currentColor\" stroke=\"none\" x=\"-5\" y=\"-14\" width=\"10\" height=\"10\"/><rect x=\"-10\" y=\"-1\" width=\"20\" height=\"20\" rx=\"2\"/>",
-"<path d=\"M -42 -9 H 42\"/><path d=\"M -42 9 H 42\"/><path stroke-dasharray=\"4 3\" d=\"M 0 -17 V 17\"/>",
-"<path d=\"M -42 -9 H 42\"/><path d=\"M -42 9 H 42\"/><rect x=\"-12\" y=\"-16\" width=\"24\" height=\"32\" rx=\"2\"/>",
-"<path d=\"M -40 -2 H 40 M -40 2 H 40\"/>",
-"<rect x=\"-60\" y=\"-42\" width=\"120\" height=\"84\" rx=\"2\"/><path d=\"M -60 -6 H 60 M -60 18 H 60\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"-19\" text-anchor=\"middle\" font-size=\"13\" font-weight=\"600\">VAL</text>",
-"<rect x=\"-60\" y=\"-49\" width=\"120\" height=\"98\" rx=\"2\"/><path d=\"M -60 1 H 60 M -60 25 H 60\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"-36\" text-anchor=\"middle\" font-size=\"11\">«interface»</text><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"-17\" text-anchor=\"middle\" font-size=\"13\" font-weight=\"600\">VAL</text>",
-"<circle cx=\"0\" cy=\"0\" r=\"10\"/>",
-"<path d=\"M 0 -10 A 10 10 0 0 0 0 10\"/>",
-"<rect x=\"-60\" y=\"-49\" width=\"120\" height=\"98\" rx=\"2\"/><path d=\"M -60 1 H 60 M -60 25 H 60\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"-36\" text-anchor=\"middle\" font-size=\"11\">«enumeration»</text><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"-17\" text-anchor=\"middle\" font-size=\"13\" font-weight=\"600\">VAL</text>",
-"<rect x=\"-60\" y=\"-49\" width=\"120\" height=\"98\" rx=\"2\"/><path d=\"M -60 1 H 60 M -60 25 H 60\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"-36\" text-anchor=\"middle\" font-size=\"11\">«datatype»</text><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"-17\" text-anchor=\"middle\" font-size=\"13\" font-weight=\"600\">VAL</text>",
-"<rect x=\"-48\" y=\"-32\" width=\"96\" height=\"64\" rx=\"1\"/><path d=\"M 26 -22 h 14 v 10 h -14 z M 26 -7 h 14 v 10 h -14 z\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"12\">VAL</text>",
-"<rect x=\"-7\" y=\"-7\" width=\"14\" height=\"14\"/>",
-"<rect x=\"-48\" y=\"-32\" width=\"96\" height=\"64\" rx=\"1\"/><path d=\"M 32 -32 v 16 h 16\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"12\">VAL</text>",
-"<rect x=\"-48\" y=\"-32\" width=\"96\" height=\"64\" rx=\"1\"/><path d=\"M -48 -22 l 12 -10 h 96 l -12 10 M 48 -32 v 54 l -12 10\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"12\">VAL</text>",
-"<rect x=\"-48\" y=\"-32\" width=\"96\" height=\"64\" rx=\"1\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"12\">VAL</text>",
-"<circle cx=\"0\" cy=\"-28\" r=\"9\"/><path d=\"M 0 -19 V 12 M -20 -5 H 20 M 0 12 L -17 37 M 0 12 L 17 37\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"49\" text-anchor=\"middle\" font-size=\"12\">VAL</text>",
-"<ellipse cx=\"0\" cy=\"0\" rx=\"56\" ry=\"28\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"13\">VAL</text>",
-"<rect x=\"-56\" y=\"-20\" width=\"112\" height=\"40\" rx=\"10\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"1\" text-anchor=\"middle\" font-size=\"13\" font-weight=\"600\">VAL</text>",
-"<rect x=\"-48\" y=\"-90\" width=\"96\" height=\"32\" rx=\"2\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"-69\" text-anchor=\"middle\" font-size=\"12\">VAL</text><path stroke-dasharray=\"6 5\" d=\"M 0 -58 V 90\"/>",
-"<rect x=\"-48\" y=\"-32\" width=\"96\" height=\"64\" rx=\"10\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"12\">VAL</text>",
-"<path d=\"M 0 -17 L 17 0 0 17 -17 0 Z\"/>",
-"<rect fill=\"currentColor\" x=\"-38\" y=\"-4\" width=\"76\" height=\"8\" rx=\"1\"/>",
-"<circle cx=\"0\" cy=\"0\" r=\"11\"/><circle fill=\"currentColor\" cx=\"0\" cy=\"0\" r=\"6\"/>",
-"<circle cx=\"0\" cy=\"0\" r=\"11\"/><path d=\"M -7 -7 L 7 7 M 7 -7 L -7 7\"/>",
-"<path d=\"M -21 -14 H 5 L 21 0 5 14 H -21 Z\"/>",
-"<path d=\"M -21 -14 H 21 L 5 0 21 14 H -21 Z\"/>",
-"<rect x=\"-48\" y=\"-32\" width=\"96\" height=\"64\" rx=\"1\"/><path d=\"M -20 -32 V 32\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"12\">VAL</text>",
-"<rect x=\"-48\" y=\"-48\" width=\"96\" height=\"96\"/>",
-"<path d=\"M -10 -10 L 10 10 M 10 -10 L -10 10\"/>",
-"<rect x=\"-48\" y=\"-32\" width=\"96\" height=\"64\"/><path d=\"M -48 -12 H 10 L 20 -22 V -32\"/><text fill=\"currentColor\" stroke=\"none\" x=\"-42\" y=\"-18\" font-size=\"11\">alt</text><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"12\">VAL</text>",
-"<rect x=\"-48\" y=\"-32\" width=\"96\" height=\"64\"/><path d=\"M -48 -12 H 10 L 20 -22 V -32\"/><text fill=\"currentColor\" stroke=\"none\" x=\"-42\" y=\"-18\" font-size=\"11\">ref</text><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"12\">VAL</text>",
-"<circle fill=\"currentColor\" cx=\"0\" cy=\"0\" r=\"5\"/>",
-"<circle cx=\"0\" cy=\"0\" r=\"5\"/>",
-"<circle fill=\"currentColor\" cx=\"0\" cy=\"0\" r=\"7\"/>",
-"<circle cx=\"0\" cy=\"0\" r=\"11\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">H</text>",
-"<circle cx=\"0\" cy=\"0\" r=\"11\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"11\">H*</text>",
-"<circle cx=\"0\" cy=\"0\" r=\"10\"/><path d=\"M -6 -6 L 6 6 M 6 -6 L -6 6\"/>",
-"<path d=\"M -9 -9 L 9 9 M 9 -9 L -9 9\"/>",
-"<rect stroke-dasharray=\"6 4\" x=\"-48\" y=\"-32\" width=\"96\" height=\"64\" rx=\"1\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"12\">VAL</text>",
-"<path d=\"M -48 -32 H 34 L 48 -18 V 32 H -48 Z M 34 -32 V -18 H 48\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"12\">VAL</text>",
-"<path d=\"M -48 -20 V 32 H 48 V -32 H 0 L 10 -20 Z\"/><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"13\">VAL</text>",
-"<circle fill=\"currentColor\" cx=\"0\" cy=\"0\" r=\"10\"/>",
-"<rect x=\"-44\" y=\"-32\" width=\"88\" height=\"64\" rx=\"3\"/><path d=\"M -60 0 H -44\"/><text fill=\"currentColor\" stroke=\"none\" x=\"-39\" y=\"3\" text-anchor=\"start\" font-size=\"10\">A</text><text fill=\"currentColor\" stroke=\"none\" x=\"0\" y=\"4\" text-anchor=\"middle\" font-size=\"12\">VAL</text>",
-"<path d=\"M -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42\"/><path d=\"M 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42\"/><path d=\"M -2 -22 V 22 M 2 -22 V 22\"/>",
-"<path d=\"M -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42\"/><path d=\"M 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42\"/><path d=\"M -2 -22 V 22 M 2 -22 V 22\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"-20\" cy=\"-24\" r=\"3\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"20\" cy=\"-24\" r=\"3\"/>",
-"<path d=\"M -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42\"/><path d=\"M 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42\"/><path d=\"M -2 -22 V 22 M 2 -22 V 22\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"-20\" cy=\"-24\" r=\"3\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"20\" cy=\"24\" r=\"3\"/>",
-"<path d=\"M -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42\"/><path d=\"M 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42\"/>",
-"<path d=\"M -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42\"/><path d=\"M 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"-20\" cy=\"-24\" r=\"3\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"20\" cy=\"-24\" r=\"3\"/>",
-"<path d=\"M -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42\"/><path d=\"M 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"-20\" cy=\"-24\" r=\"3\"/><circle fill=\"currentColor\" stroke=\"none\" cx=\"20\" cy=\"24\" r=\"3\"/>"
-];
+#[cfg(feature="svg")] include!(concat!(env!("OUT_DIR"),"/art.rs"));
 #[cfg(feature="svg")] pub static GLYPH:&[u16]=&[
-0,1,2,3,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,38,41,42,43,42,43,44,45,46,47,47,47,47,47,48,49,50,51,52,53,54,55,56,56,56,57,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,125,127,128,129,128,130,131,132,133,134,134,135,136,137,138,139,140,135,141,142,143,144,144,144,145,146,147,148,149,150,151,151,152,152,153,154,145,155,156,157,158,159,160,161,162,162,163,151,164,165,166,137,167,168,169,170,171,172,153,173,174,175,176,177,178,179
+0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,150,156,157,158,159,159,159,160,161,162,163,164,165,166,166,167,167,168,169,160,170,171,172,173,174,175,176,177,177,178,166,179,180,181,152,182,183,184,185,186,187,168,188,189,190,191,192,193,194
 ];

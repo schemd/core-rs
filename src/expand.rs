@@ -9,6 +9,7 @@ use std::fmt::Write;
 /// Drop the returned document before reusing this compiler.
 #[derive(Default)]
 pub struct Compiler {
+    dsl: String,
     source: String,
     lines: Vec<usize>,
 }
@@ -22,117 +23,132 @@ impl Compiler {
         source: &'a str,
         options: Options<'a>,
     ) -> Result<Document<'a>> {
-        let max = options.limits.source_characters;
-        if source.len() > max.saturating_mul(3) || !source.contains("subcircuit") {
-            return compile_with(source, options);
-        }
-        if source.len() > max && source.encode_utf16().count() > max {
-            return Err(err(Limit, 1, "source character limit"));
-        }
-        let mut top = vec![];
-        let mut defs = HashMap::new();
-        let mut open: Option<(&str, Block)> = None;
-        for (i, raw) in source.lines().enumerate() {
-            let line = i + 1;
-            let s = raw.trim();
-            if s.is_empty() || s.starts_with("//") {
-                continue;
-            }
-            if let Some(header) = s.strip_prefix("subcircuit ") {
-                let mut header = header
-                    .trim()
-                    .strip_suffix('{')
-                    .ok_or_else(|| err(Syntax, line, "expected {"))?
-                    .trim();
-                let name = word(&mut header);
-                if open.is_some()
-                    || !ident(name, false)
-                    || schema(name).is_some()
-                    || defs.contains_key(name)
-                {
-                    return Err(err(Syntax, line, "invalid or duplicate block definition"));
-                }
-                open = Some((
-                    name,
-                    Block {
-                        line,
-                        params: params(header, line, true)?,
-                        body: Vec::new(),
-                    },
-                ));
-            } else if s == "}" {
-                let (name, def) = open
-                    .take()
-                    .ok_or_else(|| err(Syntax, line, "unexpected }"))?;
-                defs.insert(name, def);
-            } else if let Some((_, def)) = &mut open {
-                def.body.push((line, s))
-            } else {
-                top.push((line, s))
-            }
-        }
-        if let Some((_, def)) = open {
-            return Err(err(Syntax, def.line, "unclosed block"));
-        }
-        if defs.is_empty() {
-            return compile_with(source, options);
-        }
-        let mut run = Expansion {
-            defs: &defs,
-            remaining: max.saturating_mul(3),
-            stack: vec![],
-            used: HashSet::new(),
-            instances: HashSet::new(),
-            exposed: HashMap::new(),
-            rows: vec![],
-        };
-        run.walk(&top, "", Point::default(), &[])?;
-        if let Some(line) = defs
-            .iter()
-            .filter_map(|(n, d)| (!run.used.contains(*n)).then_some(d.line))
-            .min()
-        {
-            return Err(err(Syntax, line, "unused block"));
-        }
-        self.source.clear();
-        self.lines.clear();
-        for (line, s) in &run.rows {
-            let mut rest = s.as_str();
-            if word(&mut rest).contains('.')
-                && !s.split_whitespace().next().unwrap_or("").contains(':')
-            {
-                let (a, b) = s
-                    .split_once("->")
-                    .ok_or_else(|| err(Syntax, *line, "expected wire"))?;
-                let mut b = b.trim_start();
-                let to = word(&mut b);
-                let a = run.resolve(a.trim(), *line)?;
-                let b_end = run.resolve(to, *line)?;
-                if self
-                    .source
-                    .len()
-                    .saturating_add(a.len() + b_end.len() + b.len() + 6)
-                    > max.saturating_mul(3)
-                {
-                    return Err(err(Limit, *line, "expanded source limit"));
-                }
-                writeln!(self.source, "{a} -> {b_end} {b}").unwrap();
-            } else {
-                let id = s
-                    .split_whitespace()
-                    .next()
-                    .and_then(|s| s.split_once(':'))
-                    .map(|(_, id)| id);
-                if id.is_some_and(|n| run.instances.contains(n)) {
-                    return Err(err(Reference, *line, "component shadows block instance"));
-                }
-                self.source.push_str(s);
-                self.source.push('\n');
-            }
-            self.lines.push(*line)
-        }
-        parse::document(&self.source, options, &self.lines)
+        compile_inner(source, options, &mut self.source, &mut self.lines)
     }
+    pub(crate) fn compile_owned_dsl<'a>(
+        &'a mut self,
+        dsl: String,
+        options: Options<'a>,
+    ) -> Result<Document<'a>> {
+        self.dsl = dsl;
+        compile_inner(&self.dsl, options, &mut self.source, &mut self.lines)
+    }
+}
+
+fn compile_inner<'a>(
+    source: &'a str,
+    options: Options<'a>,
+    scratch: &'a mut String,
+    lines_buf: &mut Vec<usize>,
+) -> Result<Document<'a>> {
+    let max = options.limits.source_characters;
+    if source.len() > max.saturating_mul(3) || !source.contains("subcircuit") {
+        return compile_with(source, options);
+    }
+    if source.len() > max && source.encode_utf16().count() > max {
+        return Err(err(Limit, 1, "source character limit"));
+    }
+    let mut top = vec![];
+    let mut defs = HashMap::new();
+    let mut open: Option<(&str, Block)> = None;
+    for (i, raw) in source.lines().enumerate() {
+        let line = i + 1;
+        let s = raw.trim();
+        if s.is_empty() || s.starts_with("//") {
+            continue;
+        }
+        if let Some(header) = s.strip_prefix("subcircuit ") {
+            let mut header = header
+                .trim()
+                .strip_suffix('{')
+                .ok_or_else(|| err(Syntax, line, "expected {"))?
+                .trim();
+            let name = word(&mut header);
+            if open.is_some()
+                || !ident(name, false)
+                || schema(name).is_some()
+                || defs.contains_key(name)
+            {
+                return Err(err(Syntax, line, "invalid or duplicate block definition"));
+            }
+            open = Some((
+                name,
+                Block {
+                    line,
+                    params: params(header, line, true)?,
+                    body: Vec::new(),
+                },
+            ));
+        } else if s == "}" {
+            let (name, def) = open
+                .take()
+                .ok_or_else(|| err(Syntax, line, "unexpected }"))?;
+            defs.insert(name, def);
+        } else if let Some((_, def)) = &mut open {
+            def.body.push((line, s))
+        } else {
+            top.push((line, s))
+        }
+    }
+    if let Some((_, def)) = open {
+        return Err(err(Syntax, def.line, "unclosed block"));
+    }
+    if defs.is_empty() {
+        return compile_with(source, options);
+    }
+    let mut run = Expansion {
+        defs: &defs,
+        remaining: max.saturating_mul(3),
+        stack: vec![],
+        used: HashSet::new(),
+        instances: HashSet::new(),
+        exposed: HashMap::new(),
+        rows: vec![],
+    };
+    run.walk(&top, "", Point::default(), &[])?;
+    if let Some(line) = defs
+        .iter()
+        .filter_map(|(n, d)| (!run.used.contains(*n)).then_some(d.line))
+        .min()
+    {
+        return Err(err(Syntax, line, "unused block"));
+    }
+    scratch.clear();
+    lines_buf.clear();
+    for (line, s) in &run.rows {
+        let mut rest = s.as_str();
+        if word(&mut rest).contains('.') && !s.split_whitespace().next().unwrap_or("").contains(':')
+        {
+            let (a, b) = s
+                .split_once("->")
+                .ok_or_else(|| err(Syntax, *line, "expected wire"))?;
+            let mut b = b.trim_start();
+            let to = word(&mut b);
+            let a = run.resolve(a.trim(), *line)?;
+            let b_end = run.resolve(to, *line)?;
+            if scratch
+                .len()
+                .saturating_add(a.len() + b_end.len() + b.len() + 6)
+                > max.saturating_mul(3)
+            {
+                return Err(err(Limit, *line, "expanded source limit"));
+            }
+            writeln!(scratch, "{a} -> {b_end} {b}").unwrap();
+        } else {
+            let id = s
+                .split_whitespace()
+                .next()
+                .and_then(|s| s.split_once(':'))
+                .map(|(_, id)| id);
+            if id.is_some_and(|n| run.instances.contains(n)) {
+                return Err(err(Reference, *line, "component shadows block instance"));
+            }
+            scratch.push_str(s);
+            scratch.push('\n');
+        }
+        lines_buf.push(*line)
+    }
+    parse::document(scratch, options, lines_buf)
 }
 fn params(mut raw: &str, line: usize, header: bool) -> Result<Vec<(&str, Option<&str>)>> {
     let mut out = vec![];

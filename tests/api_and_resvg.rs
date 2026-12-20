@@ -1,0 +1,395 @@
+use schemd_core::*;
+use std::str::FromStr;
+
+#[test]
+fn all_115_component_kinds_roundtrip_and_match_registry() {
+    assert_eq!(ComponentKind::ALL.len(), KINDS.len());
+    assert_eq!(ComponentKind::ALL.len(), 115);
+    for (&kind, &name) in ComponentKind::ALL.iter().zip(KINDS.iter()) {
+        assert_eq!(kind.as_str(), name);
+        assert_eq!(ComponentKind::from_str(name).unwrap(), kind);
+        assert_eq!(kind.schema().kind, name);
+    }
+    let inductor_schema = ComponentKind::Inductor.schema();
+    assert_eq!(
+        inductor_schema.values_by_type("standard"),
+        &[("coupled", &["ieee"][..]), ("transformer", &["ieee"][..])]
+    );
+    assert!(
+        ComponentKind::Resistor
+            .schema()
+            .values_by_type("standard")
+            .is_empty()
+    );
+}
+
+#[test]
+fn fluent_builder_and_typed_ast_roundtrip() {
+    let builder = SchematicBuilder::new()
+        .title("Isolated IEC Filter")
+        .standard(Standard::Iec)
+        .source("V1", |c| {
+            c.label("12 V")
+                .at(80.0, 180.0)
+                .color(SemanticColor::Blue)
+                .source_type(SourceType::VoltageAc)
+        })
+        .inductor("L1", |c| {
+            c.label(r"10 \mu H")
+                .at(260.0, 120.0)
+                .color(SemanticColor::Purple)
+        })
+        .transformer("T1", |c| {
+            c.label("1:2")
+                .at(480.0, 180.0)
+                .color(SemanticColor::Cyan)
+                .core(TransformerCore::Iron)
+                .dots(TransformerDots::Same)
+        })
+        .inductor("L2", |c| {
+            c.label(r"4.7 \mu H")
+                .at(700.0, 120.0)
+                .color(SemanticColor::Amber)
+                .standard(Standard::Ieee)
+        })
+        .resistor("RL", |c| {
+            c.label(r"1 k\Omega")
+                .at(860.0, 180.0)
+                .color(SemanticColor::Emerald)
+                .orientation(Orientation::Down)
+        })
+        .ground("G1", |c| {
+            c.at(260.0, 310.0)
+                .color(SemanticColor::Slate)
+                .label_pos(LabelPosition::Bottom)
+        })
+        .ground("G2", |c| {
+            c.at(700.0, 310.0)
+                .color(SemanticColor::Slate)
+                .label_pos(LabelPosition::Bottom)
+        })
+        .wire(("V1", "positive"), ("L1", "in"), |w| {
+            w.ortho().color(SemanticColor::Blue).net("PRI_IN")
+        })
+        .wire(("L1", "out"), ("T1", "primary-in"), |w| {
+            w.ortho().color(SemanticColor::Purple)
+        })
+        .wire(("T1", "primary-out"), ("G1", "in"), |w| {
+            w.ortho().color(SemanticColor::Slate)
+        })
+        .wire(("V1", "negative"), ("G1", "in"), |w| {
+            w.ortho().color(SemanticColor::Slate)
+        })
+        .wire(("T1", "secondary-in"), ("L2", "in"), |w| {
+            w.ortho().color(SemanticColor::Cyan)
+        })
+        .wire(("L2", "out"), ("RL", "in"), |w| {
+            w.ortho().color(SemanticColor::Amber)
+        })
+        .wire(("RL", "out"), ("G2", "in"), |w| {
+            w.ortho().color(SemanticColor::Emerald)
+        })
+        .wire(("T1", "secondary-out"), ("G2", "in"), |w| {
+            w.ortho().color(SemanticColor::Slate)
+        });
+
+    let mut compiler = Compiler::default();
+    let doc = builder.compile_into(&mut compiler).unwrap();
+    assert_eq!(doc.components().len(), 7);
+    assert_eq!(doc.components()[1].typed_kind(), ComponentKind::Inductor);
+    assert_eq!(doc.components()[1].option("standard"), Some("iec"));
+    assert_eq!(doc.components()[2].typed_kind(), ComponentKind::Transformer);
+    assert_eq!(doc.components()[3].option("standard"), Some("ieee"));
+    assert_eq!(doc.nets()[0].name, Some("PRI_IN"));
+
+    // Galvanic isolation: primary-in and secondary-in are on distinct nets.
+    let net_of = |id: &str, port: &str| {
+        doc.nets()
+            .iter()
+            .position(|n| {
+                n.terminals
+                    .iter()
+                    .any(|t| doc.components()[t.component].id == id && t.port == port)
+            })
+            .unwrap()
+    };
+    assert_ne!(net_of("T1", "primary-in"), net_of("T1", "secondary-in"));
+    assert_ne!(net_of("T1", "primary-out"), net_of("T1", "secondary-out"));
+
+    // Round-trip: Document -> typed AST -> DSL -> Document
+    let ast = doc.to_ast();
+    assert_eq!(ast.standard, Standard::Iec);
+    assert_eq!(ast.components.len(), 7);
+    assert_eq!(ast.connections.len(), 8);
+    let mut compiler2 = Compiler::default();
+    let doc2 = compiler2.compile_ast(&ast, Limits::default()).unwrap();
+    assert_eq!(doc.document_json(), doc2.document_json());
+}
+
+#[test]
+fn builder_subcircuit_compiles_cleanly() {
+    let builder = SchematicBuilder::new()
+        .title("Divider subcircuit")
+        .subcircuit("divider", |sc| {
+            sc.param("r", Some(r"10 k\Omega"))
+                .component(ComponentKind::Resistor, "RT", |c| {
+                    c.label("{{r}}")
+                        .at(0.0, 0.0)
+                        .color(SemanticColor::Amber)
+                        .orientation(Orientation::Down)
+                        .label_pos(LabelPosition::Left)
+                })
+                .component(ComponentKind::Resistor, "RB", |c| {
+                    c.label("{{r}}")
+                        .below("RT", Some(60.0))
+                        .color(SemanticColor::Amber)
+                        .orientation(Orientation::Down)
+                        .label_pos(LabelPosition::Left)
+                })
+                .wire(("RT", "out"), ("RB", "in"), |w| {
+                    w.ortho().color(SemanticColor::Amber)
+                })
+                .expose("in", ("RT", "in"))
+                .expose("mid", ("RT", "out"))
+                .expose("gnd", ("RB", "out"))
+        })
+        .source("V1", |c| {
+            c.label("5 V")
+                .at(80.0, 140.0)
+                .color(SemanticColor::Blue)
+                .source_type(SourceType::VoltageDc)
+        })
+        .instance("divider", "U1", |inst| {
+            inst.at(280.0, 100.0).param("r", r"22 k\Omega")
+        })
+        .ground("G1", |c| c.at(280.0, 380.0).color(SemanticColor::Slate))
+        .wire(("V1", "positive"), ("U1", "in"), |w| {
+            w.ortho().color(SemanticColor::Blue)
+        })
+        .wire(("U1", "gnd"), ("G1", "in"), |w| {
+            w.ortho().color(SemanticColor::Slate)
+        })
+        .wire(("V1", "negative"), ("G1", "in"), |w| {
+            w.ortho().color(SemanticColor::Slate)
+        });
+
+    let mut compiler = Compiler::default();
+    let doc = builder.compile_into(&mut compiler).unwrap();
+    assert_eq!(doc.components().len(), 4);
+    let rt = doc.components().iter().find(|c| c.id == "U1_RT").unwrap();
+    assert_eq!(rt.label, r"22 k\Omega");
+}
+
+#[cfg(feature = "svg")]
+fn assert_strict_resvg_invariants(svg: &str) {
+    assert!(svg.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\""));
+    assert!(svg.ends_with("</svg>"));
+    assert!(!svg.contains("var(--"), "usvg does not support CSS var()");
+    assert!(
+        !svg.contains("<style"),
+        "usvg output must not rely on <style>"
+    );
+    assert!(
+        !svg.contains("style=\""),
+        "usvg output must not use inline style="
+    );
+    assert!(
+        !svg.contains("currentColor"),
+        "usvg output must resolve all colors explicitly"
+    );
+    assert!(
+        !svg.contains("<marker"),
+        "usvg does not support currentColor/context-stroke in <marker>"
+    );
+    assert!(
+        !svg.contains("<filter"),
+        "usvg output avoids filter glow layers"
+    );
+    assert!(!svg.contains("<script"));
+    assert!(!svg.contains("<foreignObject"));
+    assert!(
+        !svg.contains("em\""),
+        "tspan dy should use numeric user units"
+    );
+    assert!(
+        !svg.contains("%\""),
+        "tspan font-size should use numeric user units"
+    );
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn resvg_compatibility_across_palettes_markers_math_and_all_kinds() {
+    let builder = SchematicBuilder::new()
+        .title("resvg & usvg verification")
+        .standard(Standard::Iec)
+        .source("V1", |c| {
+            c.label(r"V_{\text{in}}")
+                .at(80.0, 160.0)
+                .color(SemanticColor::Blue)
+                .source_type(SourceType::VoltageAc)
+        })
+        .inductor("L1", |c| {
+            c.label(r"10\,\mu\text{H}")
+                .at(260.0, 100.0)
+                .color(SemanticColor::Purple)
+        })
+        .transformer("T1", |c| {
+            c.label("1:2")
+                .at(480.0, 160.0)
+                .color(SemanticColor::Cyan)
+                .core(TransformerCore::Iron)
+                .dots(TransformerDots::Opposite)
+        })
+        .resistor("R1", |c| {
+            c.label(r"4.7\,\text{k}\Omega")
+                .at(700.0, 160.0)
+                .color(SemanticColor::Amber)
+                .orientation(Orientation::Down)
+        })
+        .wire(("V1", "positive"), ("L1", "in"), |w| {
+            w.ortho()
+                .color(SemanticColor::Blue)
+                .marker_end(Marker::Arrow)
+                .label(r"I_1^2")
+        })
+        .wire(("L1", "out"), ("T1", "primary-in"), |w| {
+            w.ortho()
+                .color(SemanticColor::Purple)
+                .marker_start(Marker::Dot)
+                .marker_end(Marker::OpenArrow)
+        })
+        .wire(("T1", "secondary-in"), ("R1", "in"), |w| {
+            w.ortho()
+                .color(SemanticColor::Emerald)
+                .dashed()
+                .marker_start(Marker::DiamondFilled)
+                .marker_end(Marker::Triangle)
+        });
+
+    let light = builder.to_resvg_svg(Palette::Light).unwrap();
+    assert_strict_resvg_invariants(&light);
+    assert!(light.contains("#faf8f4"));
+    assert!(light.contains("#1d4ed8"));
+    assert!(light.contains("#6d28d9"));
+
+    let dark = builder.to_resvg_svg(Palette::Dark).unwrap();
+    assert_strict_resvg_invariants(&dark);
+    assert!(dark.contains("#12171d"));
+    assert!(dark.contains("#63d98a"));
+
+    let custom_entries = [
+        ("surface", "#ffffff"),
+        ("ink", "#111111"),
+        ("blue", "#0044cc"),
+        ("amber", "#cc6600"),
+    ];
+    let custom = builder
+        .to_resvg_svg(Palette::Custom(&custom_entries))
+        .unwrap();
+    assert_strict_resvg_invariants(&custom);
+    assert!(custom.contains("#0044cc"));
+
+    // Verify every single one of the 115 component kinds renders strictly resvg-compatible SVG.
+    for &kind in ComponentKind::ALL {
+        let b = SchematicBuilder::new().component(kind, "X1", |c| {
+            let c = c.at(200.0, 200.0).color(SemanticColor::Emerald);
+            if kind == ComponentKind::Ic {
+                c.ic_pins("left", &["A", "B"]).ic_pins("right", &["Y"])
+            } else {
+                c
+            }
+        });
+        let svg = b.to_resvg_svg(Palette::Light).unwrap();
+        assert_strict_resvg_invariants(&svg);
+    }
+
+    // Also verify core-compatible standalone + palette render mode.
+    let csp = builder
+        .render(RenderOptions {
+            standalone: true,
+            palette: Some(Palette::Dark),
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(csp.starts_with("<svg"));
+    assert!(!csp.contains("<figure"));
+    assert!(!csp.contains("<style"));
+    assert!(csp.contains("#12171d"));
+    assert!(csp.contains("#63d98a"));
+}
+
+#[test]
+fn rich_diagnostics_spans_hints_multi_error_and_label_overlaps() {
+    // 1. Typo in component kind
+    let src1 = "resister:R1 \"10k\" at (100, 100) #amber";
+    let err1 = compile(src1).unwrap_err();
+    assert_eq!(err1.code, Code::Reference);
+    assert_eq!(err1.subcode, Subcode::UnknownKind);
+    assert_eq!(err1.line, 1);
+    assert_eq!(err1.column, Some(1));
+    assert_eq!(err1.end_column, Some(9));
+    assert!(err1.hint.as_deref().unwrap().contains("resistor"));
+    let report = err1.render_report(src1);
+    assert!(report.contains("error[reference/unknown-kind]"));
+    assert!(report.contains("--> line 1:1"));
+    assert!(report.contains("^^^^^^^^"));
+    assert!(report.contains("= hint: did you mean 'resistor'?"));
+
+    // 2. Unknown port with valid ports + closest match
+    let src2 = "resistor:R1 at (100, 100) #amber\nresistor:R2 at (300, 100) #amber\nR1.outt -> R2.in #blue [ortho]";
+    let err2 = compile(src2).unwrap_err();
+    assert_eq!(err2.code, Code::Reference);
+    assert_eq!(err2.subcode, Subcode::InvalidPort);
+    assert!(
+        err2.hint
+            .as_deref()
+            .unwrap()
+            .contains("did you mean 'out'?")
+    );
+    assert!(err2.hint.as_deref().unwrap().contains("in, out"));
+
+    // 3. Coupled inductor rejecting standard=iec
+    let src3 = "inductor:L1 at (100, 100) #purple [type=coupled standard=iec]";
+    let err3 = compile(src3).unwrap_err();
+    assert_eq!(err3.code, Code::Option);
+    assert_eq!(err3.subcode, Subcode::MalformedOption);
+    assert!(
+        err3.hint
+            .as_deref()
+            .unwrap()
+            .contains("only fixed inductors accept standard=iec")
+    );
+
+    // 4. Multi-error diagnose() collects all per-line errors in one pass
+    let multi = "\
+resister:R1 at (100, 100) #amber
+resistor:R2 at (300, 100) #amber [standrad=iec]
+resistor:R3 at (500, 100) #amber
+R3.badport -> R99.in #blue [ortho]";
+    let errors = diagnose(multi, Options::default());
+    assert!(
+        errors.len() >= 4,
+        "expected >=4 diagnostics, got {errors:?}"
+    );
+    assert!(errors.iter().any(|e| e.subcode == Subcode::UnknownKind));
+    assert!(errors.iter().any(|e| e.subcode == Subcode::MalformedOption));
+    assert!(errors.iter().any(|e| e.subcode == Subcode::InvalidPort));
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.subcode == Subcode::UnknownComponent)
+    );
+    let rendered = render_diagnostics(multi, &errors);
+    assert!(rendered.contains("error[reference/unknown-kind]"));
+    assert!(rendered.contains("error[option/malformed-option]"));
+
+    // 5. Label overlap detection suggests a clear label-pos
+    let crowded = "\
+resistor:R1 \"VeryLongLabelName\" at (200, 200) #amber
+resistor:R2 \"VeryLongLabelName\" at (200, 240) #amber";
+    let doc = compile(crowded).unwrap();
+    let overlaps = doc.check_label_overlaps();
+    assert!(!overlaps.is_empty());
+    assert!(overlaps.iter().any(|o| o.suggested_label_pos.is_some()));
+}

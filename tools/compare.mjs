@@ -17,6 +17,10 @@ import {
   buildNetlist,
 } from "../../core/dist/index.js";
 
+import {parseSchematicSvg} from "../../core/dist/decompile.js";
+import {snapshotSchematic} from "../../core/dist/snapshot.js";
+import {formatSchematicDocument} from "../../core/dist/format.js";
+import {describeSchematic} from "../../core/dist/describe.js";
 const dir = process.argv[2] ?? "../web/src/lib/content/schemd/1.9";
 const examples = [];
 for (const file of readdirSync(dir)
@@ -26,7 +30,9 @@ for (const file of readdirSync(dir)
   for (const [, info, source] of markdown.matchAll(
     /^```(schemd\b[^\n]*)\n(.*?)^```/gms,
   )) {
-    const { document } = compileSchematic(source, parseSchematicFence(info));
+    const fence=parseSchematicFence(info);
+    const { document,svg,routing,placements } = compileSchematic(source, fence);
+    const snapshot=snapshotSchematic(document,fence),format=formatSchematicDocument(document),description=describeSchematic(document).text;
     const nodes = document.components.map((c) => [
       c.id,
       c.kind,
@@ -42,10 +48,12 @@ for (const file of readdirSync(dir)
       n.name ?? null,
       n.terminals.map((t) => t.componentId + "." + t.port).sort(),
     ]);
-    examples.push({ info, source, nodes, links, nets });
+    const full=compileSchematic(source,{...fence,mode:"full"}).svg, embedded=compileSchematic(source,{...fence,mode:"embedded-css"}).svg;
+    examples.push({recovery:parseSchematicSvg(full).source,full,embedded, info, source, nodes, links, nets, snapshot, format,description,svg,json:JSON.stringify(document), document,routing,placements });
   }
 }
 if (!examples.length) throw Error("No examples found");
+if(process.env.SCHEMD_EXPORT)writeFileSync(process.env.SCHEMD_EXPORT,JSON.stringify(examples));
 const tmp = mkdtempSync(join(tmpdir(), "schemd-rs-"));
 const input = join(tmp, "examples.json");
 writeFileSync(input, JSON.stringify(examples));

@@ -6,20 +6,56 @@
 //! # Ok::<(), schemd_core::Error>(())
 //! ```
 use std::{borrow::Cow, fmt};
+pub mod ast;
+pub mod builder;
 mod component;
+mod diagnostics;
+mod document;
+mod edit;
+pub use ast::{
+    AmplifierType, CapacitorType, Color, ComponentDecl, ComponentKind, ConnectionDecl, DiodeType,
+    Endpoint, GroundStyle, InductorType, LabelPosition, Marker, Orientation, Placement,
+    PlacementKind, PlacementRelation, ResistorType, SchematicAst, SemanticColor, SignalKind,
+    SourceType, Stroke, SubcircuitDecl, SubcircuitInstance, SwitchType, TransformerCore,
+    TransformerDots, TransistorType, UmlRelation,
+};
+pub use builder::{
+    ComponentBuilder, InstanceBuilder, SchematicBuilder, SubcircuitBuilder, WireBuilder,
+};
+pub use diagnostics::{LabelOverlap, Subcode, diagnose, render_diagnostics};
+pub use edit::{Edit, patch_source};
+mod describe;
+mod math;
+pub use describe::{Description, join_phrases};
+pub use math::*;
 mod expand;
 pub use expand::Compiler;
+mod draft;
 mod fit;
+mod format;
+pub use format::{SNAPSHOT_VERSION, format_number, parse_color};
 mod layout;
+pub use layout::{Label, Place, Rect, Relation};
 mod net;
 mod parse;
 #[cfg(feature = "svg")]
+mod recover;
+#[cfg(feature = "svg")]
+mod render;
+#[cfg(feature = "svg")]
+pub use recover::*;
+#[cfg(feature = "svg")]
 mod svg;
+#[cfg(feature = "svg")]
+pub use render::{Mode, RenderOptions};
+#[cfg(feature = "svg")]
+pub use svg::Palette;
 #[rustfmt::skip]
 mod generated;
-use Code::{Geometry, Limit, Placement, Reference, Routing, Syntax, Topology, Unsupported};
+use Code::{Geometry, Limit, Reference, Routing, Syntax, Topology, Unsupported};
+use generated::VARIANTS;
+pub use generated::schema;
 pub use generated::{CONTRACT_SHA256, CORE_VERSION, KINDS};
-use generated::{VARIANTS, schema};
 pub use net::Finding;
 pub use parse::parse_fence;
 
@@ -38,19 +74,38 @@ pub enum Code {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     pub code: Code,
+    pub subcode: Subcode,
     pub line: usize,
+    pub column: Option<usize>,
+    pub end_column: Option<usize>,
     pub message: Cow<'static, str>,
+    pub hint: Option<Cow<'static, str>>,
 }
 fn err(code: Code, line: usize, message: impl Into<Cow<'static, str>>) -> Error {
-    Error {
-        code,
-        line,
-        message: message.into(),
-    }
+    Error::new(code, line, message)
 }
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "line {} ({:?}) {}", self.line, self.code, self.message)
+        if let Some(col) = self.column {
+            write!(
+                f,
+                "line {}:{} ({}/{}) {}",
+                self.line,
+                col,
+                self.code.as_str(),
+                self.subcode.as_str(),
+                self.message
+            )
+        } else {
+            write!(
+                f,
+                "line {} ({}/{}) {}",
+                self.line,
+                self.code.as_str(),
+                self.subcode.as_str(),
+                self.message
+            )
+        }
     }
 }
 impl std::error::Error for Error {}
@@ -119,9 +174,9 @@ pub struct Point {
     pub y: f64,
 }
 impl Point {
-    fn rotate(self, t: u8) -> Self {
+    pub fn rotate(self, t: u8) -> Self {
         let Self { x, y } = self;
-        match t {
+        match t % 4 {
             1 => Self { x: -y, y: x },
             2 => Self { x: -x, y: -y },
             3 => Self { x: y, y: -x },
@@ -150,7 +205,7 @@ pub enum Family {
     Uml,
 }
 #[derive(Debug, Clone, Copy)]
-enum Rule {
+pub enum Rule {
     Enum(&'static [&'static str]),
     Range(u16, u16, bool),
     Rows(usize, usize),
@@ -158,12 +213,25 @@ enum Rule {
     Pins(usize),
 }
 #[derive(Debug)]
-struct Schema {
-    kind: &'static str,
-    family: Family,
-    options: &'static [(&'static str, Rule, &'static str)],
+pub struct Schema {
+    pub kind: &'static str,
+    pub family: Family,
+    pub options: &'static [(&'static str, Rule, &'static str)],
     start: usize,
     end: usize,
+}
+impl Schema {
+    /// Per-`type` allowed enum subsets (matching `@schemd/core@1.9.0` `valuesByType`).
+    pub fn values_by_type(
+        &self,
+        option: &str,
+    ) -> &'static [(&'static str, &'static [&'static str])] {
+        if self.kind == "inductor" && option == "standard" {
+            &[("coupled", &["ieee"]), ("transformer", &["ieee"])]
+        } else {
+            &[]
+        }
+    }
 }
 #[derive(Clone, Copy, Debug)]
 struct Pin<'a>(&'a str, i32, i32, i8, i8);
@@ -235,6 +303,7 @@ pub enum Branch {
 }
 #[derive(Debug)]
 pub struct Wire<'a> {
+    ordinal: usize,
     pub from: Terminal<'a>,
     pub to: Terminal<'a>,
     pub line: usize,
@@ -245,6 +314,7 @@ pub struct Wire<'a> {
     pub points: Vec<Point>,
     /// Segment index and centre for each bridge, in path order.
     pub bridges: Vec<(usize, Point)>,
+    pub joins: Vec<Point>,
     attrs: Attrs<'a>,
 }
 impl<'a> Wire<'a> {
@@ -266,6 +336,7 @@ pub struct Document<'a> {
     components: Vec<Component<'a>>,
     wires: Vec<Wire<'a>>,
     nets: Vec<Net<'a>>,
+    pub placements: Vec<(usize, Place<'a>)>,
     sheet: Sheet,
     options: Options<'a>,
 }

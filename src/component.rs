@@ -38,16 +38,39 @@ impl<'a> Component<'a> {
     ) -> Result<Self> {
         let kind = s.kind;
         for &(k, v) in &attrs {
-            if !s.options.iter().any(|&(key, r, _)| key == k && valid(r, v)) {
-                return Err(err(
-                    Code::Option,
-                    line,
-                    format!("invalid {kind} option {k}"),
-                ));
+            if let Some(&(_, r, _)) = s.options.iter().find(|&&(key, _, _)| key == k) {
+                if !valid(r, v) {
+                    let mut e = err(
+                        Code::Option,
+                        line,
+                        format!("invalid value '{v}' for {kind} option '{k}'"),
+                    )
+                    .with_subcode(Subcode::MalformedOption);
+                    if let Rule::Enum(values) = r {
+                        let suggestion = diagnostics::closest_match(v, values.iter().copied());
+                        let list = values.join(", ");
+                        e = e.with_hint(match suggestion {
+                            Some(m) => format!("did you mean '{m}'? valid values: {list}"),
+                            None => format!("valid values for '{k}': {list}"),
+                        });
+                    }
+                    return Err(e);
+                }
+            } else {
+                let mut e = err(Code::Option, line, format!("unknown {kind} option '{k}'"))
+                    .with_subcode(Subcode::MalformedOption);
+                if let Some(m) =
+                    diagnostics::closest_match(k, s.options.iter().map(|&(key, _, _)| key))
+                {
+                    e = e.with_hint(format!("did you mean '{m}'?"));
+                }
+                return Err(e);
             }
         }
         if get(&attrs, "fit").is_some() && get(&attrs, "orientation").is_some() {
-            return Err(err(Code::Option, line, "fit conflicts with orientation"));
+            return Err(err(Code::Option, line, "fit conflicts with orientation")
+                .with_subcode(Subcode::MalformedOption)
+                .with_hint("remove either fit=wires or orientation=..."));
         }
         let ty = get(&attrs, "type");
         if options.standard == Standard::Iec
@@ -87,11 +110,18 @@ impl<'a> Component<'a> {
                     .all(|&(k, v)| c.option(k) == Some(v))
             })
             .ok_or_else(|| {
-                err(
+                let mut e = err(
                     Code::Option,
                     line,
                     "unsupported combination of component options",
                 )
+                .with_subcode(Subcode::MalformedOption);
+                if kind == "inductor" && get(&c.attrs, "standard") == Some("iec") {
+                    e = e.with_hint(
+                        "only fixed inductors accept standard=iec; coupled and transformer inductors require standard=ieee",
+                    );
+                }
+                e
             })?;
         let shape = &VARIANTS[c.variant];
         c.pins = Cow::Borrowed(shape.pins);
@@ -133,18 +163,27 @@ impl<'a> Component<'a> {
             .filter_map(|k| get(&self.attrs, k))
             .filter(|s| !s.is_empty())
     }
+    pub(crate) fn stereotype(&self) -> Option<&str> {
+        self.option("stereotype").or_else(|| {
+            matches!(self.kind, "interface" | "enumeration" | "datatype").then_some(self.kind)
+        })
+    }
     fn adapt(&mut self) -> Result<()> {
         if self.family == Family::Quantum && self.details().next().is_some() {
-            let width = self
-                .details()
-                .map(|s| s.chars().count() as f64 * 6.)
-                .fold(16., f64::max);
+            let width = self.details().map(|s| text_width(s, 10., false)).fold(
+                if self.kind == "qgate" {
+                    text_width(self.label, 14., false)
+                } else {
+                    16.
+                },
+                f64::max,
+            );
             self.half = Point {
                 x: (width + 20.).clamp(50., 104.) / 2. + 23.,
                 y: 25. + self.details().count() as f64 * 7.5,
             };
             for p in self.pins.to_mut() {
-                p.1 = p.3 as i32 * (self.half.x * 1000.) as i32
+                p.1 = p.3 as i32 * (self.half.x * 1000.).round() as i32
             }
             return Ok(());
         }
@@ -152,20 +191,44 @@ impl<'a> Component<'a> {
             return self.ic();
         }
         if self.family == Family::Uml {
-            let mut resize = false;
-            for (key, axis) in [("width", &mut self.half.x), ("height", &mut self.half.y)] {
-                if let Some(v) = get(&self.attrs, key).and_then(parse::decimal) {
-                    *axis = v / 2.;
-                    resize = true
+            let old = self.half;
+            if self.defaults.iter().any(|o| o.0 == "width") {
+                let mut width = self.option("width").and_then(parse::decimal).unwrap_or(0.);
+                let mut height = self.option("height").and_then(parse::decimal).unwrap_or(0.);
+                if self.defaults.iter().any(|o| o.0 == "height") {
+                    width = width.max(text_width(self.label, 12., false) + 28.);
+                } else {
+                    let mut widest = text_width(self.label, 13., true);
+                    let mut counts = [0; 3];
+                    for (i, key) in ["attributes", "operations", "details"].iter().enumerate() {
+                        for row in self
+                            .option(key)
+                            .unwrap_or("")
+                            .split(';')
+                            .map(str::trim)
+                            .filter(|r| !r.is_empty())
+                        {
+                            counts[i] += 1;
+                            widest = widest.max(text_width(row, 12., false))
+                        }
+                    }
+                    if self.kind == "state" {
+                        width = width.max(widest + 28.);
+                        height = (40 + 16 * counts[2]) as f64
+                    } else {
+                        height =
+                            (36 + 24.max(16 * counts[0] + 8) + 24.max(16 * counts[1] + 8)) as f64;
+                        if let Some(st) = self.stereotype() {
+                            height += 14.;
+                            widest = widest.max(text_width(&format!("«{st}»"), 11., false))
+                        }
+                        width = width.max(widest + 24.);
+                    }
                 }
+                self.half.x = self.half.x.max(width / 2.);
+                self.half.y = self.half.y.max(height / 2.);
             }
-            let rows = ["attributes", "operations", "details"]
-                .map(|k| self.option(k).map_or(0, |r| r.split(';').count()));
-            if rows.iter().sum::<usize>() > 0 {
-                self.half.y += rows.iter().sum::<usize>() as f64 * 9.;
-                resize = true
-            }
-            if resize {
+            if old != self.half {
                 for pin in self.pins.to_mut() {
                     pin.1 = (pin.3 as f64 * self.half.x * 1000.) as i32;
                     pin.2 = (pin.4 as f64 * self.half.y * 1000.) as i32
@@ -245,7 +308,7 @@ impl<'a> Component<'a> {
             for (i, &name) in TARGET_PINS[..nt].iter().enumerate() {
                 pins.push(Pin(name, 0, y(nc + i), 0, 1))
             }
-            self.half.y = 24f64.max(9. * tracks as f64 + 6.);
+            self.half.y = 24f64.max(9. * tracks as f64 + 5.);
             self.pins = Cow::Owned(pins);
         }
         Ok(())

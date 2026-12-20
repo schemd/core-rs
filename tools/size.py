@@ -12,5 +12,7 @@ with tarfile.open(package) as archive:
     total = sum(member.size for member in archive)
 print(f"crate {package.stat().st_size:,} bytes compressed, {total:,} unpacked")
 print(f"CLI {Path('target/small/schemd').stat().st_size:,} bytes")
-if total >= 300 * 1024:
-    raise SystemExit("unpacked crate reaches 300 KiB")
+if total >= 400 * 1024:
+    raise SystemExit("unpacked crate reaches 400 KiB")
+if package.stat().st_size >= 110 * 1024:
+    raise SystemExit("compressed crate reaches 110 KiB")
