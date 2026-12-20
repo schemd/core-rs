@@ -5,6 +5,7 @@ edition = "2024"
 rust-version = "1.85"
 license = "MIT"
 homepage = "https://schemd.johnowolabiidogun.dev"
+repository = "https://github.com/schemd/core-rs"
 description = "Native schemd parser, connectivity analysis and SVG compiler"
 categories = ["compilers", "graphics", "parser-implementations"]
 include = ["src/**", "LICENSE", "README.md", "tests/**", "benches/**", "Cargo.*"]

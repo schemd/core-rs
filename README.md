@@ -6,7 +6,7 @@ This is the initial Rust implementation, version 0.1.0. It targets the **1.9.0 s
 
 ## Use the library
 
-From a sibling Cargo project, run `cargo add --path ../rust`. To exclude the SVG writer and symbol artwork, add `--no-default-features`.
+Add the crate directly from GitHub with `cargo add schemd-core --git https://github.com/schemd/core-rs.git`. For a local checkout, use `cargo add --path ../core-rs` and adjust the path to your clone. To exclude the SVG writer and symbol artwork, add `--no-default-features`.
 
 ```rust
 use schemd_core::{Compiler, parse_fence};
