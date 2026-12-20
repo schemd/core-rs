@@ -1,0 +1,18 @@
+[package]
+name = "schemd-browser"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+schemd-core = { path = "../.." }
+
+[profile.release]
+opt-level = "s"
+codegen-units = 1
+lto = true
+strip = "symbols"
+panic = "abort"

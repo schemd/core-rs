@@ -31,7 +31,11 @@ jobs:
         run: npm ci && npm run build
       - name: Run full docs parity against @schemd/core
         working-directory: core-rs
-        run: node tools/compare.mjs
+        run: |
+          SCHEMD_EXPORT=examples.json node tools/compare.mjs
+          rustup target add wasm32-unknown-unknown
+          cargo build --offline --release --target wasm32-unknown-unknown --manifest-path integrations/web/Cargo.toml
+          node integrations/web/verify.mjs examples.json
       - name: Verify schemd-core.json matches latest core version
         run: |
           node -e '

@@ -10,7 +10,7 @@ documentation = "https://docs.rs/schemd-core"
 description = "Native schemd parser, connectivity analysis and SVG compiler"
 keywords = ["schematic", "circuit", "svg", "electronics", "diagrams"]
 categories = ["compilers", "graphics", "parser-implementations"]
-include = ["src/**", "build.rs", "LICENSE", "README.md", "tests/regression.rs", "tests/api_and_resvg.rs", "benches/**", "Cargo.*"]
+include = ["src/**/*.rs", "src/symbols.dat", "build.rs", "LICENSE", "README.md", "Cargo.*"]
 
 [package.metadata.docs.rs]
 all-features = true

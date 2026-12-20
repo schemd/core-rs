@@ -4,6 +4,12 @@ All notable changes to `schemd-core` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- Add an isolated WebAssembly compiler and versioned browser release manifest.
+- Reduce the source distribution below 300 KiB by sharing builder implementations,
+  packing symbol data at generation time and keeping repository-only suites in Git.
+
 ## [0.2.0] - 2026-12-20
 
 ### Added

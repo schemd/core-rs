@@ -48,9 +48,26 @@ jobs:
       - name: Verify real usvg + resvg rasterization across all 115 component kinds
         run: cargo run --manifest-path tools/resvg-check/Cargo.toml --release
 
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo fmt --manifest-path integrations/web/Cargo.toml --check
+      - run: cargo build --offline --release --target wasm32-unknown-unknown --manifest-path integrations/web/Cargo.toml
+      - run: node integrations/web/verify.mjs
+      - run: |
+          mkdir browser
+          cp integrations/web/target/browser.json integrations/web/target/wasm32-unknown-unknown/release/schemd_browser.wasm browser/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser
+          path: browser/*
+
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [test, verify, resvg]
+    needs: [test, verify, resvg, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -123,7 +140,7 @@ jobs:
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [release-binaries]
+    needs: [release-binaries, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

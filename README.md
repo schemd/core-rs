@@ -13,6 +13,17 @@ It targets full byte-for-byte compatibility with **`@schemd/core` 1.9.0**, provi
 - **Rich error reporting** — 9 canonical error codes, 36 fine-grained `Subcode`s, 1-based line/column spans, typo suggestions (bounded Levenshtein distance), valid port/option hints, multi-error `diagnose()`, pure-geometry `check_label_overlaps()`, and rustc-style `Error::render_report(source)`.
 - **Fast & compact** — `#![forbid(unsafe_code)]`, Rust 2024 edition (MSRV 1.85). Exclude SVG rendering and symbol artwork with `--no-default-features`.
 
+## Browser integration
+
+The [web adapter](https://github.com/schemd/core-rs/tree/main/integrations/web)
+builds independently of the crate. Releases with a browser adapter provide
+`schemd_browser.wasm` and `browser.json` alongside the CLI archives.
+
+The published crate has a hard unpacked limit of 300 KiB. Repository tests,
+benchmarks and integrations run in the checkout. `tools/sync.mjs` derives the
+symbol tables from the pinned reference. `build.rs` expands their data into
+static Rust literals at compile time, including on offline builds.
+
 ## Installation
 
 ```sh
