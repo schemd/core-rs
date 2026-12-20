@@ -28,39 +28,26 @@ const lines = [
   `pub const CONTRACT_SHA256:&str=${q(digest)};`,
 ];
 // Probe the reference font table, including accented Latin letters.
-const widths = new Map();
-for (let cp = 128; cp < 0x3000; cp++) {
-  const ch = String.fromCodePoint(cp);
-  if (
-    !/^[ -~]/.test(ch.normalize("NFD")) &&
-    !"ΔΘΛΠΣΦΨΩ·∞λτφπσω°∘²³→←↔⇒⊕⊗⟨⟩—…∇∑∏∫∝∠∥⊥".includes(ch)
-  )
-    continue;
-  const w = Math.round((api.mathLabelTextWidth(ch) * 100) / 12);
-  if (w !== 56) {
-    if (!widths.has(w)) widths.set(w, []);
-    widths.get(w).push("'" + ch + "'");
-  }
+const widths=new Map();
+for(let cp=128;cp<0x3000;cp++){
+ const ch=String.fromCodePoint(cp);
+ if (!/^[ -~]/.test(ch.normalize("NFD"))&&!"ΔΘΛΠΣΦΨΩ·∞λτφπσω°∘²³→←↔⇒⊕⊗⟨⟩—…∇∑∏∫∝∠∥⊥".includes(ch))continue;
+ const w=Math.round(api.mathLabelTextWidth(ch)*100/12);
+ if(w!==56){if(!widths.has(w))widths.set(w,[]);widths.get(w).push("'"+ch+"'")}
 }
-lines.push(
-  "pub fn advance(c:char)->u64{match c{",
-  ...[...widths].map(([w, a]) => a.join("|") + "=>" + w + ","),
-  "_=>56}}",
-);
+lines.push("pub fn advance(c:char)->u64{match c{",...[...widths].map(([w,a])=>a.join("|")+"=>"+w+","),"_=>56}}");
 const conn = l.connection;
 for (const [key, values] of Object.entries({
-  COLORS: l.colors.semantic,
-  RELATIONS: conn.relations,
+  COLORS:l.colors.semantic,RELATIONS: conn.relations,
   MARKERS: conn.markers,
   SIGNALS: conn.signalKinds,
   KINDS: Object.keys(l.components),
 })) {
-  if (key === "KINDS")
-    lines.push("/// All canonical component kind names in contract order.");
+  if (key === "KINDS") lines.push("/// All canonical component kind names in contract order.");
   lines.push(`pub const ${key}:&[&str]=${list(values)};`);
 }
 lines.push(
-  "pub fn symbol(s:&str)->Option<&'static str>{Some(match s{",
+  'pub fn symbol(s:&str)->Option<&\'static str>{Some(match s{',
   ...Object.entries(l.math.symbols).map(([k, v]) => q(k) + "=>" + q(v) + ","),
   "_=>return None})}",
 );
@@ -108,64 +95,29 @@ function rule(o) {
   }
 }
 const paint = [
-  'class="schematic-token" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--schematic-vector,currentColor)"',
-  'class="schematic-token schematic-node-fill" fill="currentColor" stroke="none" style="fill:var(--schematic-vector,currentColor)"',
-  'class="schematic-token schematic-token--blue schematic-node-fill" fill="currentColor"',
-  'class="schematic-token schematic-token--blue"',
+ 'class="schematic-token" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--schematic-vector,currentColor)"',
+ 'class="schematic-token schematic-node-fill" fill="currentColor" stroke="none" style="fill:var(--schematic-vector,currentColor)"',
+ 'class="schematic-token schematic-token--blue schematic-node-fill" fill="currentColor"',
+ 'class="schematic-token schematic-token--blue"',
 ];
-function artwork(svg) {
-  const symbol = svg.match(
-    /<defs><g id="[^"]+-symbol-([^"]*)">(.+?)<\/g><\/defs>/,
-  );
-  const body = svg
-    .split('transform="translate(0 0)">')[1]
-    .split("</svg>")[0]
-    .slice(0, -8);
-  const inner = symbol ? body.replace(/^<use [^>]+\/>/, "") : "";
-  const vector =
-    symbol?.[2] ??
-    body
-      .replace(/^<g class="schematic-component-vector">/, "")
-      .replace(/<\/g>$/, "");
-  let art = [symbol?.[1] ?? "", vector, inner].join("\t");
-  assert(!/href=|id=|url\(|<script|[\n\r]/.test(art), art);
-  paint.forEach((s, i) => (art = art.replaceAll(s, "@" + i)));
-  return art;
+function artwork(svg){
+ const symbol=svg.match(/<defs><g id="[^"]+-symbol-([^"]*)">(.+?)<\/g><\/defs>/);
+ const body=svg.split('transform="translate(0 0)">')[1].split("</svg>")[0].slice(0,-8);
+ const inner = symbol ? body.replace(/^<use [^>]+\/>/,"") : "";
+ const vector = symbol?.[2] ?? body.replace(/^<g class="schematic-component-vector">/,"").replace(/<\/g>$/,"");
+ let art=[symbol?.[1]??"",vector,inner].join("\t");
+ assert(!/href=|id=|url\(|<script|[\n\r]/.test(art),art);
+ paint.forEach((s,i)=>art=art.replaceAll(s,"@"+i));
+ return art;
 }
-const style = (mode) =>
-  api
-    .compileSchematic("port:X at (0,0) #blue", {
-      title: "x",
-      mode,
-      idPrefix: "PROBE",
-    })
-    .svg.split("<defs>")[1]
-    .split("</defs>")[0];
-const css = style("embedded-css"),
-  full = style("full");
-let pos = 0;
-while (css[pos] === full[pos] && pos < css.length) pos++;
-assert.equal(css.slice(pos), full.slice(pos + full.length - css.length));
-const markers = conn.markers
-  .slice(1)
-  .map(
-    (m) =>
-      api
-        .compileSchematic(
-          `port:A at (0,0) #blue\nport:B at (220,0) #blue\nA.out -> B.in #blue [marker-end=${m}]`,
-          { title: "x", idPrefix: "PROBE" },
-        )
-        .svg.match(/<marker .*?<\/marker>/)[0],
-  );
-const styles = [
-  paint,
-  [
-    css.slice(0, pos),
-    full.slice(pos, pos + full.length - css.length),
-    css.slice(pos),
-  ],
-  markers,
-];
+const style=mode=>api.compileSchematic("port:X at (0,0) #blue",{title:"x",mode,idPrefix:"PROBE"}).svg.split("<defs>")[1].split("</defs>")[0];
+const css=style("embedded-css"),full=style("full");
+let pos=0;while(css[pos]===full[pos]&&pos<css.length)pos++;
+assert.equal(css.slice(pos),full.slice(pos+full.length-css.length));
+const markers=conn.markers.slice(1).map(m=>api.compileSchematic(`port:A at (0,0) #blue\nport:B at (220,0) #blue\nA.out -> B.in #blue [marker-end=${m}]`,{title:"x",idPrefix:"PROBE"}).svg.match(/<marker .*?<\/marker>/)[0]);
+lines.push(`#[cfg(feature="svg")] pub const PAINT:&[&str]=${list(paint)};`,
+`#[cfg(feature="svg")] pub const STYLE:&[&str]=${list([css.slice(0,pos),full.slice(pos,pos+full.length-css.length),css.slice(pos)])};`,
+`#[cfg(feature="svg")] pub const MARKUP:&[&str]=${list(markers)};`);
 for (const { kind, family, options, requiresOneOf, conflicts } of Object.values(
   l.components,
 )) {
@@ -174,14 +126,14 @@ for (const { kind, family, options, requiresOneOf, conflicts } of Object.values(
   const rules = options.map(
     (o) => `(${q(o.name)},${rule(o)},${q(String(o.default ?? ""))})`,
   );
-  for (let i = 0; i < rules.length; i++) {
-    const key = rules[i];
-    if (!pools.has(key)) {
-      const name = "R" + pools.size;
-      pools.set(key, name);
+  for(let i=0;i<rules.length;i++){
+    const key=rules[i];
+    if(!pools.has(key)){
+      const name="R"+pools.size;
+      pools.set(key,name);
       lines.push(`const ${name}:(&str,Rule,&str)=${key};`);
     }
-    rules[i] = pools.get(key);
+    rules[i]=pools.get(key);
   }
   const choices = options.filter(
     (o) =>
@@ -222,24 +174,17 @@ for (const { kind, family, options, requiresOneOf, conflicts } of Object.values(
       } catch {
         continue;
       }
-      if (names.includes(canon)) aliases.push(name + ":" + canon);
+      if (names.includes(canon)) aliases.push(`(${q(name)},${q(canon)})`);
       else extra.push({ id: name, ...api.resolvePortGeometry(c, name) });
     }
     const pin = ({ id, point: p, normal: n }) =>
-      [id, Math.round(p.x * 1000), Math.round(p.y * 1000), n.x, n.y].join(":");
-    const cond = Object.entries(attrs).map(([k, v]) => k + ":" + v);
+      `Pin(${q(id)},${Math.round(p.x * 1000)},${Math.round(p.y * 1000)},${n.x},${n.y})`;
+    const cond = Object.entries(attrs).map(([k, v]) => `(${q(k)},${q(v)})`);
     const art = artwork(result.svg);
     if (!glyphs.has(art)) glyphs.set(art, glyphs.size);
     pictures.push(glyphs.get(art));
     variants.push(
-      [
-        cond.join(","),
-        maxX * 1000,
-        maxY * 1000,
-        ports.map(pin).join(","),
-        aliases.join(","),
-        extra.map(pin).join(","),
-      ].join("\t"),
+      `variant(&[${cond}],(${Math.round(maxX * 1000)},${Math.round(maxY * 1000)}),${intern("P", "Pin<'static>", ports.map(pin))},${intern("A", "(&str,&str)", aliases)},&[${extra.map(pin)}]),`,
     );
   }
   schemas.push(
@@ -252,7 +197,10 @@ lines.push(
   "pub fn schema(kind:&str)->Option<Schema>{use Family::*;let(kind,family,options,start,end):(_,_,&[(&str,Rule,&str)],_,_)=match kind{",
   ...schemas,
   "_=>return None};Some(Schema{kind,family,options,start,end})}",
-  'include!(concat!(env!("OUT_DIR"),"/registry.rs"));',
+  "pub static VARIANTS:&[Variant]=&[",
+  ...variants,
+  "];",
+  '#[cfg(feature="svg")] include!(concat!(env!("OUT_DIR"),"/art.rs"));',
   '#[cfg(feature="svg")] pub static GLYPH:&[u16]=&[',
   pictures.join(","),
   "];",
@@ -260,53 +208,7 @@ lines.push(
 writeFileSync("src/generated.rs", lines.join("\n") + "\n");
 writeFileSync("tests/contract.json", raw);
 console.log(core, schemas.length, "kinds", variants.length, "variants");
-// Store only data, never Rust expressions. Each record reconstructs a typed
-// table at build time. A literal run has length 1..127. High-bit headers
-// indicate a match followed by a little-endian u16 distance.
-function pack(data) {
-  const bytes = Buffer.from(data),
-    out = [],
-    seen = new Map();
-  let run = [];
-  function flush() {
-    if (run.length) out.push(run.length, ...run);
-    run = [];
-  }
-  for (let i = 0; i < bytes.length;) {
-    let best = 3,
-      dist = 0;
-    if (i + 4 <= bytes.length) {
-      const key = bytes.readUInt32LE(i),
-        last = seen.get(key) ?? [];
-      for (const j of last) {
-        if (i - j > 65535) continue;
-        let n = 4;
-        while (n < 127 && i + n < bytes.length && bytes[i + n] === bytes[j + n])
-          n++;
-        if (n > best) {
-          best = n;
-          dist = i - j;
-        }
-      }
-      last.push(i);
-      seen.set(key, last.slice(-128));
-    }
-    if (dist) {
-      flush();
-      out.push(128 + best, dist & 255, dist >> 8);
-      i += best;
-    } else {
-      run.push(bytes[i++]);
-      if (run.length === 127) flush();
-    }
-  }
-  flush();
-  return Buffer.from(out);
-}
-const data = [
-  ...variants,
-  "",
-  ...styles.map((v) => v.join("\t")),
-  ...glyphs.keys(),
-].join("\n");
-writeFileSync("src/symbols.dat", pack(data));
+const words=['<path @0 d="','<path @3 d="','<circle @0 cx="','<rect @0 x="','<text class="schematic-','" fill="currentColor" stroke="none" x="','" text-anchor="middle" font-size="','" />','" y="','" height="','" width="','</text>','<g @3>','" cy="','" r="','" font-weight="600">','" rx="','<circle @1 cx="','<rect @3 x="'];
+const art=[...glyphs.keys()].join("\n")+"\n";
+assert(!art.includes("~"));
+writeFileSync("src/art.tsv",words.join("\t")+"\n"+words.reduce((s,word,i)=>s.replaceAll(word,"~"+String.fromCharCode(65+i)),art));

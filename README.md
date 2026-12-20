@@ -16,13 +16,9 @@ It targets full byte-for-byte compatibility with **`@schemd/core` 1.9.0**, provi
 ## Browser integration
 
 The [web adapter](https://github.com/schemd/core-rs/tree/main/integrations/web)
-builds independently of the crate. Releases with a browser adapter provide
-`schemd_browser.wasm` and `browser.json` alongside the CLI archives.
-
-The published crate has a hard unpacked limit of 300 KiB. Repository tests,
-benchmarks and integrations run in the checkout. `tools/sync.mjs` derives the
-symbol tables from the pinned reference. `build.rs` expands their data into
-static Rust literals at compile time, including on offline builds.
+builds independently of the published crate as an import-free WebAssembly module
+targeting ABI v1. Releases include `schemd_browser.wasm` and `browser.json`
+alongside the CLI archives.
 
 ## Installation
 

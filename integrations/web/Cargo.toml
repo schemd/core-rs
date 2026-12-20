@@ -1,7 +1,11 @@
+[workspace]
+
 [package]
 name = "schemd-browser"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.85"
+license = "MIT"
 publish = false
 
 [lib]

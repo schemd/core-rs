@@ -55,6 +55,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: rustup target add wasm32-unknown-unknown
       - run: cargo fmt --manifest-path integrations/web/Cargo.toml --check
+      - run: cargo clippy --offline --target wasm32-unknown-unknown --manifest-path integrations/web/Cargo.toml -- -D warnings
+      - run: rustup toolchain install 1.85.0 --profile minimal --target wasm32-unknown-unknown
+      - run: cargo +1.85.0 check --offline --target wasm32-unknown-unknown --manifest-path integrations/web/Cargo.toml
       - run: cargo build --offline --release --target wasm32-unknown-unknown --manifest-path integrations/web/Cargo.toml
       - run: node integrations/web/verify.mjs
       - run: |

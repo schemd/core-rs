@@ -6,9 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-- Add an isolated WebAssembly compiler and versioned browser release manifest.
-- Reduce the source distribution below 300 KiB by sharing builder implementations,
-  packing symbol data at generation time and keeping repository-only suites in Git.
+- Add an isolated, import-free WebAssembly browser adapter (`integrations/web/`, ABI v1) and checksummed `browser.json` release manifest.
+- Share `SchematicBuilder` and `ComponentBuilder` boilerplate via macros while preserving per-method rustdocs.
 
 ## [0.2.0] - 2026-12-20
 

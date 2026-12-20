@@ -32,10 +32,10 @@ jobs:
       - name: Run full docs parity against @schemd/core
         working-directory: core-rs
         run: |
-          SCHEMD_EXPORT=examples.json node tools/compare.mjs
+          SCHEMD_EXPORT="${{ runner.temp }}/examples.json" node tools/compare.mjs
           rustup target add wasm32-unknown-unknown
           cargo build --offline --release --target wasm32-unknown-unknown --manifest-path integrations/web/Cargo.toml
-          node integrations/web/verify.mjs examples.json
+          node integrations/web/verify.mjs "${{ runner.temp }}/examples.json"
       - name: Verify schemd-core.json matches latest core version
         run: |
           node -e '

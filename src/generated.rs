@@ -32,7 +32,7 @@ pub const COLORS:&[&str]=&["amber","blue","cyan","purple","slate","emerald"];
 pub const RELATIONS:&[&str]=&["association","dependency","generalization","realization","aggregation","composition","message","synchronous","asynchronous","return","control-flow","object-flow","assembly","delegation","transition","include","extend"];
 pub const MARKERS:&[&str]=&["none","arrow","open-arrow","dot","triangle","diamond","diamond-filled"];
 pub const SIGNALS:&[&str]=&["electrical","digital","quantum","classical"];
-/// All canonical component kind names in contract order.
+/// All 115 canonical component kind names in contract order.
 pub const KINDS:&[&str]=&["resistor","capacitor","inductor","diode","transistor","port","ground","source","junction","testpoint","connector","power","switch","protection","amplifier","resonator","meter","load","nand","nor","xor","xnor","and","or","not","buffer","logic","clock","flipflop","mux","encoder","decoder","register","counter","adder","comparator","bus","hadamard","cnot","qgate","xgate","ygate","zgate","sgate","sdg","tgate","tdg","sx","phase","rx","ry","rz","ugate","measure","reset","prepare","swap","control","cz","cphase","toffoli","controlled","barrier","delay","classical-bit","classical-register","class","interface","provided-interface","required-interface","enumeration","datatype","object","component","component-port","artifact","node","device","execution","system","actor","usecase","state","lifeline","action","decision","merge","fork","join","activity-final","flow-final","object-node","send-signal","receive-signal","partition","activation","destruction","fragment","interaction","gate","found","lost","choice","state-junction","history","entry","exit","terminate","region","note","package","initial","final","ic","transformer"];
 pub fn symbol(s:&str)->Option<&'static str>{Some(match s{
 "alpha"=>"α",
@@ -136,234 +136,524 @@ pub const IN_PINS:&[&str]=&["in1","in2","in3","in4","in5","in6","in7","in8","in9
 pub const OUT_PINS:&[&str]=&["out1","out2","out3","out4","out5","out6","out7","out8","out9","out10","out11","out12","out13","out14","out15","out16","out17","out18","out19","out20","out21","out22","out23","out24","out25","out26","out27","out28","out29","out30","out31","out32","out33","out34","out35","out36","out37","out38","out39","out40","out41","out42","out43","out44","out45","out46","out47","out48","out49","out50","out51","out52","out53","out54","out55","out56","out57","out58","out59","out60","out61","out62","out63","out64"];
 pub const CONTROL_PINS:&[&str]=&["control1","control2","control3","control4","control5","control6","control7","control8","control9","control10","control11","control12","control13","control14","control15","control16","control17","control18","control19","control20","control21","control22","control23","control24","control25","control26","control27","control28","control29","control30","control31","control32"];
 pub const TARGET_PINS:&[&str]=&["target1","target2","target3","target4","target5","target6","target7","target8","target9","target10","target11","target12","target13","target14","target15","target16","target17","target18","target19","target20","target21","target22","target23","target24","target25","target26","target27","target28","target29","target30","target31","target32"];
+#[cfg(feature="svg")] pub const PAINT:&[&str]=&["class=\"schematic-token\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"stroke:var(--schematic-vector,currentColor)\"","class=\"schematic-token schematic-node-fill\" fill=\"currentColor\" stroke=\"none\" style=\"fill:var(--schematic-vector,currentColor)\"","class=\"schematic-token schematic-token--blue schematic-node-fill\" fill=\"currentColor\"","class=\"schematic-token schematic-token--blue\""];
+#[cfg(feature="svg")] pub const STYLE:&[&str]=&["<style>.schematic-token{fill:none;stroke:var(--schematic-vector,var(--schematic-vector-fallback,currentColor));stroke-linecap:round;stroke-linejoin:round;stroke-width:var(--schematic-stroke-width,1.65);vector-effect:non-scaling-stroke}.schematic-marker-carrier{stroke-width:0!important}.schematic-node-fill{fill:var(--schematic-vector,var(--schematic-vector-fallback,currentColor))}.schematic-designator,.schematic-label,.schematic-gate-symbol,.schematic-quantum-detail,.schematic-pin-label,.schematic-uml-text,.schematic-connection-label{fill:currentColor}.schematic-designator,.schematic-label{stroke:none;font-size:12px}.schematic-designator:not([text-anchor]),.schematic-label:not([text-anchor]){text-anchor:middle}.schematic-uml-row{font-size:12px}.schematic-uml-stereotype{font-size:11px}.schematic-connection-label{font-size:11px;paint-order:stroke;stroke:var(--schematic-surface,#fff);stroke-width:4;stroke-linejoin:round}.schematic-surface{fill:var(--schematic-surface,transparent)}.schematic-grid-line{fill:none;stroke:var(--schematic-grid,currentColor);stroke-width:1;opacity:.12;vector-effect:non-scaling-stroke}.schematic-","port-hotspot{fill:transparent!important;stroke:transparent!important;stroke-width:8;vector-effect:non-scaling-stroke;pointer-events:all;outline:none}.schematic-port-hotspot:focus-visible{fill:var(--schematic-vector,var(--schematic-vector-fallback,currentColor))!important;fill-opacity:.22!important;stroke:var(--schematic-vector,var(--schematic-vector-fallback,currentColor))!important;stroke-width:2}.schematic-","component,.schematic-wire{outline:none;transition:opacity .2s ease,filter .2s ease}.schematic-component .schematic-token,.schematic-wire .schematic-token{transition:stroke .2s ease,fill .2s ease,color .2s ease,opacity .2s ease,stroke-width .2s ease}.schematic-glow-layer{opacity:0;pointer-events:none;transition:opacity .2s ease}.schematic-component:hover>.schematic-glow-layer,.schematic-component:focus>.schematic-glow-layer,.schematic-component:focus-within>.schematic-glow-layer,.schematic-component.is-hovered>.schematic-glow-layer,.schematic-component.is-active>.schematic-glow-layer,.schematic-component.is-selected>.schematic-glow-layer,.schematic-wire:hover>.schematic-glow-layer,.schematic-wire:focus>.schematic-glow-layer,.schematic-wire.is-hovered>.schematic-glow-layer,.schematic-wire.is-active>.schematic-glow-layer,.schematic-wire.is-selected>.schematic-glow-layer{opacity:1}.schematic-component.is-degraded,.schematic-wire.is-degraded{opacity:.45}.schematic-component.is-degraded>.schematic-glow-layer,.schematic-wire.is-degraded>.schematic-glow-layer{opacity:0}.schematic-component:hover .schematic-token,.schematic-component:focus .schematic-token,.schematic-component:focus-within .schematic-token,.schematic-component.is-hovered .schematic-token,.schematic-component.is-active .schematic-token,.schematic-component.is-selected .schematic-token,.schematic-wire:hover .schematic-token,.schematic-wire:focus .schematic-token,.schematic-wire.is-hovered .schematic-token,.schematic-wire.is-active .schematic-token,.schematic-wire.is-selected .schematic-token{stroke-width:var(--schematic-interactive-stroke-width,2.25)}.schematic-port-hotspot{fill:var(--schematic-vector,var(--schematic-vector-fallback,currentColor))!important;fill-opacity:0;transition:fill-opacity .2s ease,opacity .2s ease}.schematic-port-hotspot:hover,.schematic-port-hotspot:focus,.schematic-port-hotspot.is-hovered,.schematic-port-hotspot.is-active,.schematic-port-hotspot.is-selected{fill-opacity:.2}.schematic-port-hotspot.is-degraded{opacity:.45}@media(prefers-reduced-motion:reduce){.schematic-component,.schematic-wire,.schematic-token,.schematic-glow-layer,.schematic-port-hotspot{transition:none}}</style><pattern id=\"PROBE-grid\" width=\"20\" height=\"20\" patternUnits=\"userSpaceOnUse\"><path class=\"schematic-grid-line\" d=\"M20 0H0V20\" /></pattern><filter id=\"PROBE-schematic-glow-filter\" x=\"-30%\" y=\"-30%\" width=\"160%\" height=\"160%\" color-interpolation-filters=\"sRGB\"><feGaussianBlur stdDeviation=\"2.2\" result=\"blur\" /><feMerge><feMergeNode in=\"blur\" /><feMergeNode in=\"SourceGraphic\" /></feMerge></filter>"];
+#[cfg(feature="svg")] pub const MARKUP:&[&str]=&["<marker id=\"PROBE-marker-arrow\" viewBox=\"0 0 8 8\" refX=\"8\" refY=\"4\" markerWidth=\"8\" markerHeight=\"8\" markerUnits=\"userSpaceOnUse\" orient=\"auto-start-reverse\" overflow=\"visible\"><path d=\"M0 0 8 4 0 8Z\" fill=\"context-stroke\" /></marker>","<marker id=\"PROBE-marker-open-arrow\" viewBox=\"0 0 9 10\" refX=\"9\" refY=\"5\" markerWidth=\"9\" markerHeight=\"10\" markerUnits=\"userSpaceOnUse\" orient=\"auto-start-reverse\" overflow=\"visible\"><path d=\"M0 0 9 5 0 10\" fill=\"none\" stroke=\"context-stroke\" stroke-width=\"1.5\" /></marker>","<marker id=\"PROBE-marker-dot\" viewBox=\"0 0 8 8\" refX=\"4\" refY=\"4\" markerWidth=\"8\" markerHeight=\"8\" markerUnits=\"userSpaceOnUse\"><circle cx=\"4\" cy=\"4\" r=\"3\" fill=\"context-stroke\" /></marker>","<marker id=\"PROBE-marker-triangle\" viewBox=\"0 0 12 12\" refX=\"11\" refY=\"6\" markerWidth=\"12\" markerHeight=\"12\" markerUnits=\"userSpaceOnUse\" orient=\"auto-start-reverse\" overflow=\"visible\"><path d=\"M0 1 11 6 0 11Z\" fill=\"none\" stroke=\"context-stroke\" stroke-width=\"1.5\" /></marker>","<marker id=\"PROBE-marker-diamond\" viewBox=\"0 0 13 12\" refX=\"12\" refY=\"6\" markerWidth=\"13\" markerHeight=\"12\" markerUnits=\"userSpaceOnUse\" orient=\"auto-start-reverse\" overflow=\"visible\"><path d=\"M0 6 6 1 12 6 6 11Z\" fill=\"none\" stroke=\"context-stroke\" stroke-width=\"1.5\" /></marker>","<marker id=\"PROBE-marker-diamond-filled\" viewBox=\"0 0 13 12\" refX=\"12\" refY=\"6\" markerWidth=\"13\" markerHeight=\"12\" markerUnits=\"userSpaceOnUse\" orient=\"auto-start-reverse\" overflow=\"visible\"><path d=\"M0 6 6 1 12 6 6 11Z\" fill=\"context-stroke\" stroke=\"context-stroke\" /></marker>"];
 const R0:(&str,Rule,&str)=("type",Rule::Enum(&["fixed","variable","rheostat","potentiometer","thermistor","ldr"]),"fixed");
 const R1:(&str,Rule,&str)=("standard",Rule::Enum(&["ieee","iec"]),"ieee");
 const R2:(&str,Rule,&str)=("orientation",Rule::Enum(&["right","down","left","up"]),"right");
 const R3:(&str,Rule,&str)=("labels",Rule::Enum(&["both","value","id","none"]),"both");
 const R4:(&str,Rule,&str)=("label-pos",Rule::Enum(&["auto","top","bottom","left","right"]),"auto");
-const O5:&[(&str,Rule,&str)]=&[R0,R1,R2,R3,R4];
-const R6:(&str,Rule,&str)=("type",Rule::Enum(&["fixed","variable","polarized"]),"fixed");
-const O7:&[(&str,Rule,&str)]=&[R6,R2,R3,R4];
-const R8:(&str,Rule,&str)=("type",Rule::Enum(&["fixed","coupled","transformer"]),"fixed");
-const O9:&[(&str,Rule,&str)]=&[R8,R1,R2,R3,R4];
-const R10:(&str,Rule,&str)=("type",Rule::Enum(&["standard","schottky","zener","led","photodiode","varactor","scr","triac"]),"standard");
-const O11:&[(&str,Rule,&str)]=&[R10,R2,R3,R4];
-const R12:(&str,Rule,&str)=("type",Rule::Enum(&["npn","pnp","nmos","pmos","njfet","pjfet","nigbt","pigbt"]),"npn");
-const O13:&[(&str,Rule,&str)]=&[R12,R2,R3,R4];
-const R14:(&str,Rule,&str)=("width",Rule::Range(1,256,true),"1");
-const O15:&[(&str,Rule,&str)]=&[R14,R2,R3,R4];
-const R16:(&str,Rule,&str)=("style",Rule::Enum(&["chassis","earth","signal"]),"signal");
-const O17:&[(&str,Rule,&str)]=&[R16,R2,R3,R4];
-const R18:(&str,Rule,&str)=("type",Rule::Enum(&["voltage-dc","voltage-ac","voltage-pulse","current-dc","current-ac","battery","vcvs","vccs","ccvs","cccs"]),"voltage-dc");
-const O19:&[(&str,Rule,&str)]=&[R18,R2,R3,R4];
-const O20:&[(&str,Rule,&str)]=&[R3,R4];
-const O21:&[(&str,Rule,&str)]=&[R2,R3,R4];
-const R22:(&str,Rule,&str)=("type",Rule::Enum(&["vcc","vdd","vss","positive","negative"]),"vcc");
+const P5:&[Pin<'static>]=&[Pin("in",-42000,0,-1,0),Pin("out",42000,0,1,0)];
+const A6:&[(&str,&str)]=&[("left","in"),("right","out"),("l","in"),("r","out")];
+const O7:&[(&str,Rule,&str)]=&[R0,R1,R2,R3,R4];
+const R8:(&str,Rule,&str)=("type",Rule::Enum(&["fixed","variable","polarized"]),"fixed");
+const O9:&[(&str,Rule,&str)]=&[R8,R2,R3,R4];
+const R10:(&str,Rule,&str)=("type",Rule::Enum(&["fixed","coupled","transformer"]),"fixed");
+const O11:&[(&str,Rule,&str)]=&[R10,R1,R2,R3,R4];
+const R12:(&str,Rule,&str)=("type",Rule::Enum(&["standard","schottky","zener","led","photodiode","varactor","scr","triac"]),"standard");
+const P13:&[Pin<'static>]=&[Pin("anode",-42000,0,-1,0),Pin("cathode",42000,0,1,0)];
+const A14:&[(&str,&str)]=&[("a","anode"),("k","cathode"),("c","cathode")];
+const O15:&[(&str,Rule,&str)]=&[R12,R2,R3,R4];
+const R16:(&str,Rule,&str)=("type",Rule::Enum(&["npn","pnp","nmos","pmos","njfet","pjfet","nigbt","pigbt"]),"npn");
+const P17:&[Pin<'static>]=&[Pin("base",-42000,0,-1,0),Pin("collector",42000,-22000,1,0),Pin("emitter",42000,22000,1,0)];
+const A18:&[(&str,&str)]=&[("c","collector"),("b","base"),("d","collector"),("e","emitter"),("g","base"),("s","emitter"),("gate","base"),("drain","collector"),("source","emitter")];
+const P19:&[Pin<'static>]=&[Pin("gate",-42000,0,-1,0),Pin("drain",42000,-22000,1,0),Pin("source",42000,22000,1,0)];
+const A20:&[(&str,&str)]=&[("c","drain"),("b","gate"),("d","drain"),("e","source"),("g","gate"),("s","source"),("base","gate"),("collector","drain"),("emitter","source")];
+const O21:&[(&str,Rule,&str)]=&[R16,R2,R3,R4];
+const R22:(&str,Rule,&str)=("width",Rule::Range(1,256,true),"1");
 const O23:&[(&str,Rule,&str)]=&[R22,R2,R3,R4];
-const R24:(&str,Rule,&str)=("type",Rule::Enum(&["spst","spst-closed","spdt","pushbutton","pushbutton-nc","relay"]),"spst");
-const O25:&[(&str,Rule,&str)]=&[R24,R2,R3,R4];
-const R26:(&str,Rule,&str)=("type",Rule::Enum(&["fuse","breaker"]),"fuse");
-const O27:&[(&str,Rule,&str)]=&[R26,R2,R3,R4];
-const R28:(&str,Rule,&str)=("type",Rule::Enum(&["opamp","comparator","instrumentation"]),"opamp");
-const O29:&[(&str,Rule,&str)]=&[R28,R2,R3,R4];
-const R30:(&str,Rule,&str)=("type",Rule::Enum(&["crystal","ceramic"]),"crystal");
-const O31:&[(&str,Rule,&str)]=&[R30,R2,R3,R4];
-const R32:(&str,Rule,&str)=("type",Rule::Enum(&["voltmeter","ammeter"]),"voltmeter");
-const O33:&[(&str,Rule,&str)]=&[R32,R2,R3,R4];
-const R34:(&str,Rule,&str)=("type",Rule::Enum(&["lamp","motor","speaker","buzzer"]),"lamp");
-const O35:&[(&str,Rule,&str)]=&[R34,R2,R3,R4];
-const R36:(&str,Rule,&str)=("inputs",Rule::Range(1,32,true),"2");
-const R37:(&str,Rule,&str)=("outputs",Rule::Range(1,32,true),"1");
-const O38:&[(&str,Rule,&str)]=&[R36,R37,R1,R2,R3,R4];
-const R39:(&str,Rule,&str)=("inputs",Rule::Range(1,32,true),"1");
-const O40:&[(&str,Rule,&str)]=&[R39,R37,R1,R2,R3,R4];
-const R41:(&str,Rule,&str)=("type",Rule::Enum(&["plain","tristate","tristate-inverter","schmitt","schmitt-inverter"]),"plain");
-const R42:(&str,Rule,&str)=("inputs",Rule::Range(1,1,true),"1");
-const R43:(&str,Rule,&str)=("outputs",Rule::Range(1,1,true),"1");
-const O44:&[(&str,Rule,&str)]=&[R41,R42,R43,R2,R3,R4];
-const R45:(&str,Rule,&str)=("type",Rule::Enum(&["high","low","unknown","high-z"]),"low");
-const O46:&[(&str,Rule,&str)]=&[R45,R43,R2,R3,R4];
-const O47:&[(&str,Rule,&str)]=&[R43,R2,R3,R4];
-const R48:(&str,Rule,&str)=("type",Rule::Enum(&["sr-latch","d-latch","d","jk","t"]),"d");
-const R49:(&str,Rule,&str)=("inputs",Rule::Range(1,32,true),"3");
-const R50:(&str,Rule,&str)=("outputs",Rule::Range(1,32,true),"2");
-const R51:(&str,Rule,&str)=("fit",Rule::Enum(&["wires"]),"");
-const O52:&[(&str,Rule,&str)]=&[R48,R49,R50,R2,R51,R3,R4];
-const R53:(&str,Rule,&str)=("type",Rule::Enum(&["mux","demux"]),"mux");
-const O54:&[(&str,Rule,&str)]=&[R53,R36,R37,R2,R51,R3,R4];
-const R55:(&str,Rule,&str)=("inputs",Rule::Range(1,32,true),"4");
-const O56:&[(&str,Rule,&str)]=&[R55,R50,R2,R51,R3,R4];
-const R57:(&str,Rule,&str)=("outputs",Rule::Range(1,32,true),"4");
-const O58:&[(&str,Rule,&str)]=&[R36,R57,R2,R51,R3,R4];
-const R59:(&str,Rule,&str)=("width",Rule::Range(1,256,true),"8");
-const O60:&[(&str,Rule,&str)]=&[R49,R50,R2,R51,R59,R3,R4];
-const O61:&[(&str,Rule,&str)]=&[R49,R50,R2,R51,R3,R4];
-const R62:(&str,Rule,&str)=("type",Rule::Enum(&["half","full"]),"half");
-const O63:&[(&str,Rule,&str)]=&[R62,R36,R50,R2,R51,R3,R4];
-const R64:(&str,Rule,&str)=("outputs",Rule::Range(1,32,true),"3");
-const O65:&[(&str,Rule,&str)]=&[R36,R64,R2,R51,R3,R4];
-const R66:(&str,Rule,&str)=("type",Rule::Enum(&["tap","splitter","joiner"]),"splitter");
-const R67:(&str,Rule,&str)=("width",Rule::Range(2,256,true),"8");
-const O68:&[(&str,Rule,&str)]=&[R66,R39,R50,R2,R51,R67,R3,R4];
-const O69:&[(&str,Rule,&str)]=&[R2,R51,R3,R4];
-const R70:(&str,Rule,&str)=("parameter",Rule::Text(0,usize::MAX),"");
-const R71:(&str,Rule,&str)=("phase",Rule::Text(0,usize::MAX),"");
-const R72:(&str,Rule,&str)=("matrix",Rule::Text(0,usize::MAX),"");
-const O73:&[(&str,Rule,&str)]=&[R70,R71,R72,R2,R3,R4];
-const R74:(&str,Rule,&str)=("controls",Rule::Range(1,32,true),"0");
-const R75:(&str,Rule,&str)=("targets",Rule::Range(1,32,true),"2");
-const O76:&[(&str,Rule,&str)]=&[R74,R75,R2,R51,R3,R4];
-const R77:(&str,Rule,&str)=("control",Rule::Enum(&["positive","negative","classical"]),"positive");
-const O78:&[(&str,Rule,&str)]=&[R77,R2,R3,R4];
-const R79:(&str,Rule,&str)=("controls",Rule::Range(1,32,true),"1");
-const R80:(&str,Rule,&str)=("targets",Rule::Range(1,32,true),"1");
-const O81:&[(&str,Rule,&str)]=&[R79,R80,R2,R51,R3,R4];
-const R82:(&str,Rule,&str)=("controls",Rule::Range(1,32,true),"2");
-const O83:&[(&str,Rule,&str)]=&[R82,R80,R2,R51,R3,R4];
-const R84:(&str,Rule,&str)=("operator",Rule::Text(0,usize::MAX),"");
-const O85:&[(&str,Rule,&str)]=&[R77,R84,R79,R80,R2,R51,R3,R4];
-const R86:(&str,Rule,&str)=("wires",Rule::Range(1,32,true),"2");
-const O87:&[(&str,Rule,&str)]=&[R86,R2,R51,R3,R4];
-const O88:&[(&str,Rule,&str)]=&[R67,R2,R3,R4];
-const R89:(&str,Rule,&str)=("attributes",Rule::Rows(64,256),"");
-const R90:(&str,Rule,&str)=("operations",Rule::Rows(64,256),"");
-const R91:(&str,Rule,&str)=("stereotype",Rule::Text(1,128),"");
-const R92:(&str,Rule,&str)=("width",Rule::Range(24,2048,false),"");
-const O93:&[(&str,Rule,&str)]=&[R89,R90,R91,R92];
-const R94:(&str,Rule,&str)=("height",Rule::Range(24,2048,false),"");
-const O95:&[(&str,Rule,&str)]=&[R92,R94];
-const R96:(&str,Rule,&str)=("details",Rule::Rows(64,256),"");
-const O97:&[(&str,Rule,&str)]=&[R96,R92];
-const R98:(&str,Rule,&str)=("type",Rule::Enum(&["shallow","deep"]),"shallow");
-const O99:&[(&str,Rule,&str)]=&[R98];
-const R100:(&str,Rule,&str)=("left",Rule::Pins(64),"");
-const R101:(&str,Rule,&str)=("right",Rule::Pins(64),"");
-const R102:(&str,Rule,&str)=("top",Rule::Pins(64),"");
-const R103:(&str,Rule,&str)=("bottom",Rule::Pins(64),"");
-const O104:&[(&str,Rule,&str)]=&[R100,R101,R102,R103,R2,R51,R3,R4];
-const R105:(&str,Rule,&str)=("core",Rule::Enum(&["iron","air"]),"iron");
-const R106:(&str,Rule,&str)=("dots",Rule::Enum(&["none","same","opposite"]),"none");
-const O107:&[(&str,Rule,&str)]=&[R105,R106,R2,R3,R4];
+const R24:(&str,Rule,&str)=("style",Rule::Enum(&["chassis","earth","signal"]),"signal");
+const P25:&[Pin<'static>]=&[Pin("in",0,-42000,0,-1)];
+const O26:&[(&str,Rule,&str)]=&[R24,R2,R3,R4];
+const R27:(&str,Rule,&str)=("type",Rule::Enum(&["voltage-dc","voltage-ac","voltage-pulse","current-dc","current-ac","battery","vcvs","vccs","ccvs","cccs"]),"voltage-dc");
+const P28:&[Pin<'static>]=&[Pin("negative",-42000,0,-1,0),Pin("positive",42000,0,1,0)];
+const A29:&[(&str,&str)]=&[("in","negative"),("out","positive")];
+const P30:&[Pin<'static>]=&[Pin("negative",-42000,0,-1,0),Pin("positive",42000,0,1,0),Pin("control-positive",0,-34000,0,-1),Pin("control-negative",0,34000,0,1)];
+const O31:&[(&str,Rule,&str)]=&[R27,R2,R3,R4];
+const P32:&[Pin<'static>]=&[Pin("node",0,0,-1,0)];
+const A33:&[(&str,&str)]=&[("in","node"),("out","node")];
+const O34:&[(&str,Rule,&str)]=&[R3,R4];
+const P35:&[Pin<'static>]=&[Pin("in",-32000,0,-1,0),Pin("out",32000,0,1,0)];
+const O36:&[(&str,Rule,&str)]=&[R2,R3,R4];
+const R37:(&str,Rule,&str)=("type",Rule::Enum(&["vcc","vdd","vss","positive","negative"]),"vcc");
+const P38:&[Pin<'static>]=&[Pin("in",-32000,0,-1,0)];
+const O39:&[(&str,Rule,&str)]=&[R37,R2,R3,R4];
+const R40:(&str,Rule,&str)=("type",Rule::Enum(&["spst","spst-closed","spdt","pushbutton","pushbutton-nc","relay"]),"spst");
+const P41:&[Pin<'static>]=&[Pin("common",-42000,0,-1,0),Pin("normally-open",42000,-12000,1,0),Pin("normally-closed",42000,12000,1,0)];
+const A42:&[(&str,&str)]=&[("in","common")];
+const P43:&[Pin<'static>]=&[Pin("in",-42000,0,-1,0),Pin("out",42000,0,1,0),Pin("coil1",-12000,34000,0,1),Pin("coil2",12000,34000,0,1)];
+const O44:&[(&str,Rule,&str)]=&[R40,R2,R3,R4];
+const R45:(&str,Rule,&str)=("type",Rule::Enum(&["fuse","breaker"]),"fuse");
+const O46:&[(&str,Rule,&str)]=&[R45,R2,R3,R4];
+const R47:(&str,Rule,&str)=("type",Rule::Enum(&["opamp","comparator","instrumentation"]),"opamp");
+const P48:&[Pin<'static>]=&[Pin("positive",-48000,-13000,-1,0),Pin("negative",-48000,13000,-1,0),Pin("out",48000,0,1,0),Pin("v+",0,-36000,0,-1),Pin("v-",0,36000,0,1)];
+const A49:&[(&str,&str)]=&[("in","positive")];
+const O50:&[(&str,Rule,&str)]=&[R47,R2,R3,R4];
+const R51:(&str,Rule,&str)=("type",Rule::Enum(&["crystal","ceramic"]),"crystal");
+const O52:&[(&str,Rule,&str)]=&[R51,R2,R3,R4];
+const R53:(&str,Rule,&str)=("type",Rule::Enum(&["voltmeter","ammeter"]),"voltmeter");
+const O54:&[(&str,Rule,&str)]=&[R53,R2,R3,R4];
+const R55:(&str,Rule,&str)=("type",Rule::Enum(&["lamp","motor","speaker","buzzer"]),"lamp");
+const O56:&[(&str,Rule,&str)]=&[R55,R2,R3,R4];
+const R57:(&str,Rule,&str)=("inputs",Rule::Range(1,32,true),"2");
+const R58:(&str,Rule,&str)=("outputs",Rule::Range(1,32,true),"1");
+const P59:&[Pin<'static>]=&[Pin("in1",-48000,-8000,-1,0),Pin("in2",-48000,8000,-1,0),Pin("out1",48000,0,1,0)];
+const A60:&[(&str,&str)]=&[("in","in1"),("out","out1")];
+const O61:&[(&str,Rule,&str)]=&[R57,R58,R1,R2,R3,R4];
+const R62:(&str,Rule,&str)=("inputs",Rule::Range(1,32,true),"1");
+const P63:&[Pin<'static>]=&[Pin("in1",-48000,0,-1,0),Pin("out1",48000,0,1,0)];
+const O64:&[(&str,Rule,&str)]=&[R62,R58,R1,R2,R3,R4];
+const R65:(&str,Rule,&str)=("type",Rule::Enum(&["plain","tristate","tristate-inverter","schmitt","schmitt-inverter"]),"plain");
+const R66:(&str,Rule,&str)=("inputs",Rule::Range(1,1,true),"1");
+const R67:(&str,Rule,&str)=("outputs",Rule::Range(1,1,true),"1");
+const P68:&[Pin<'static>]=&[Pin("in1",-44000,0,-1,0),Pin("out1",44000,0,1,0)];
+const P69:&[Pin<'static>]=&[Pin("in1",-44000,0,-1,0),Pin("out1",44000,0,1,0),Pin("enable",0,42000,0,1)];
+const O70:&[(&str,Rule,&str)]=&[R65,R66,R67,R2,R3,R4];
+const R71:(&str,Rule,&str)=("type",Rule::Enum(&["high","low","unknown","high-z"]),"low");
+const P72:&[Pin<'static>]=&[Pin("out",44000,0,1,0)];
+const A73:&[(&str,&str)]=&[("out1","out")];
+const O74:&[(&str,Rule,&str)]=&[R71,R67,R2,R3,R4];
+const O75:&[(&str,Rule,&str)]=&[R67,R2,R3,R4];
+const R76:(&str,Rule,&str)=("type",Rule::Enum(&["sr-latch","d-latch","d","jk","t"]),"d");
+const R77:(&str,Rule,&str)=("inputs",Rule::Range(1,32,true),"3");
+const R78:(&str,Rule,&str)=("outputs",Rule::Range(1,32,true),"2");
+const R79:(&str,Rule,&str)=("fit",Rule::Enum(&["wires"]),"");
+const P80:&[Pin<'static>]=&[Pin("s",-58000,-11333,-1,0),Pin("r",-58000,11333,-1,0),Pin("q",58000,-11333,1,0),Pin("nq",58000,11333,1,0),Pin("enable",0,50000,0,1),Pin("preset",0,-50000,0,-1)];
+const A81:&[(&str,&str)]=&[("in","s"),("out","q"),("in1","s"),("in2","r"),("out1","q"),("out2","nq")];
+const P82:&[Pin<'static>]=&[Pin("d",-58000,0,-1,0),Pin("q",58000,-11333,1,0),Pin("nq",58000,11333,1,0),Pin("clock",0,50000,0,1),Pin("preset",0,-50000,0,-1)];
+const A83:&[(&str,&str)]=&[("in","d"),("out","q"),("in1","d"),("out1","q"),("out2","nq")];
+const P84:&[Pin<'static>]=&[Pin("d",-58000,0,-1,0),Pin("q",58000,-11333,1,0),Pin("nq",58000,11333,1,0),Pin("clock",0,50000,0,1),Pin("preset",-14000,-50000,0,-1),Pin("clear",14000,-50000,0,-1)];
+const P85:&[Pin<'static>]=&[Pin("j",-58000,-11333,-1,0),Pin("k",-58000,11333,-1,0),Pin("q",58000,-11333,1,0),Pin("nq",58000,11333,1,0),Pin("clock",0,50000,0,1),Pin("preset",0,-50000,0,-1)];
+const A86:&[(&str,&str)]=&[("in","j"),("out","q"),("in1","j"),("in2","k"),("out1","q"),("out2","nq")];
+const P87:&[Pin<'static>]=&[Pin("t",-58000,0,-1,0),Pin("q",58000,-11333,1,0),Pin("nq",58000,11333,1,0),Pin("clock",0,50000,0,1),Pin("preset",-14000,-50000,0,-1),Pin("clear",14000,-50000,0,-1)];
+const A88:&[(&str,&str)]=&[("in","t"),("out","q"),("in1","t"),("out1","q"),("out2","nq")];
+const O89:&[(&str,Rule,&str)]=&[R76,R77,R78,R2,R79,R3,R4];
+const R90:(&str,Rule,&str)=("type",Rule::Enum(&["mux","demux"]),"mux");
+const P91:&[Pin<'static>]=&[Pin("in1",-58000,-8667,-1,0),Pin("in2",-58000,8667,-1,0),Pin("out1",58000,0,1,0),Pin("select",-14000,42000,0,1),Pin("enable",14000,42000,0,1)];
+const P92:&[Pin<'static>]=&[Pin("in1",-58000,0,-1,0),Pin("out1",58000,-8667,1,0),Pin("out2",58000,8667,1,0),Pin("select",-14000,42000,0,1),Pin("enable",14000,42000,0,1)];
+const O93:&[(&str,Rule,&str)]=&[R90,R57,R58,R2,R79,R3,R4];
+const R94:(&str,Rule,&str)=("inputs",Rule::Range(1,32,true),"4");
+const P95:&[Pin<'static>]=&[Pin("in1",-58000,-25200,-1,0),Pin("in2",-58000,-8400,-1,0),Pin("in3",-58000,8400,-1,0),Pin("in4",-58000,25200,-1,0),Pin("out1",58000,-14000,1,0),Pin("out2",58000,14000,1,0)];
+const O96:&[(&str,Rule,&str)]=&[R94,R78,R2,R79,R3,R4];
+const R97:(&str,Rule,&str)=("outputs",Rule::Range(1,32,true),"4");
+const P98:&[Pin<'static>]=&[Pin("in1",-58000,-14000,-1,0),Pin("in2",-58000,14000,-1,0),Pin("out1",58000,-25200,1,0),Pin("out2",58000,-8400,1,0),Pin("out3",58000,8400,1,0),Pin("out4",58000,25200,1,0)];
+const O99:&[(&str,Rule,&str)]=&[R57,R97,R2,R79,R3,R4];
+const R100:(&str,Rule,&str)=("width",Rule::Range(1,256,true),"8");
+const P101:&[Pin<'static>]=&[Pin("in",-58000,-17000,-1,0),Pin("in2",-58000,0,-1,0),Pin("in3",-58000,17000,-1,0),Pin("out",58000,-11333,1,0),Pin("out2",58000,11333,1,0),Pin("clock",-14000,50000,0,1),Pin("enable",14000,50000,0,1),Pin("clear",0,-50000,0,-1)];
+const A102:&[(&str,&str)]=&[("in1","in"),("out1","out")];
+const O103:&[(&str,Rule,&str)]=&[R77,R78,R2,R79,R100,R3,R4];
+const P104:&[Pin<'static>]=&[Pin("in1",-58000,-17000,-1,0),Pin("in2",-58000,0,-1,0),Pin("in3",-58000,17000,-1,0),Pin("out1",58000,-11333,1,0),Pin("out2",58000,11333,1,0),Pin("clock",-14000,50000,0,1),Pin("enable",14000,50000,0,1),Pin("clear",0,-50000,0,-1)];
+const O105:&[(&str,Rule,&str)]=&[R77,R78,R2,R79,R3,R4];
+const R106:(&str,Rule,&str)=("type",Rule::Enum(&["half","full"]),"half");
+const P107:&[Pin<'static>]=&[Pin("in1",-58000,-8667,-1,0),Pin("in2",-58000,8667,-1,0),Pin("out1",58000,-8667,1,0),Pin("out2",58000,8667,1,0)];
+const P108:&[Pin<'static>]=&[Pin("in1",-58000,-17000,-1,0),Pin("in2",-58000,0,-1,0),Pin("in3",-58000,17000,-1,0),Pin("out1",58000,-11333,1,0),Pin("out2",58000,11333,1,0)];
+const O109:&[(&str,Rule,&str)]=&[R106,R57,R78,R2,R79,R3,R4];
+const R110:(&str,Rule,&str)=("outputs",Rule::Range(1,32,true),"3");
+const P111:&[Pin<'static>]=&[Pin("in1",-58000,-11333,-1,0),Pin("in2",-58000,11333,-1,0),Pin("gt",58000,-17000,1,0),Pin("eq",58000,0,1,0),Pin("lt",58000,17000,1,0)];
+const A112:&[(&str,&str)]=&[("in","in1"),("out","gt"),("out1","gt"),("out2","eq"),("out3","lt")];
+const O113:&[(&str,Rule,&str)]=&[R57,R110,R2,R79,R3,R4];
+const R114:(&str,Rule,&str)=("type",Rule::Enum(&["tap","splitter","joiner"]),"splitter");
+const R115:(&str,Rule,&str)=("width",Rule::Range(2,256,true),"8");
+const P116:&[Pin<'static>]=&[Pin("bus",-58000,0,-1,0),Pin("tap",58000,0,1,0)];
+const A117:&[(&str,&str)]=&[("in","bus"),("out","tap"),("in1","bus"),("out1","tap")];
+const P118:&[Pin<'static>]=&[Pin("bus",-58000,0,-1,0),Pin("out1",58000,-8667,1,0),Pin("out2",58000,8667,1,0)];
+const A119:&[(&str,&str)]=&[("in","bus"),("out","out1"),("tap","out1"),("in1","bus")];
+const P120:&[Pin<'static>]=&[Pin("in1",-58000,0,-1,0),Pin("bus",58000,0,1,0)];
+const A121:&[(&str,&str)]=&[("in","in1"),("out","bus"),("tap","bus"),("out1","bus")];
+const O122:&[(&str,Rule,&str)]=&[R114,R62,R78,R2,R79,R115,R3,R4];
+const P123:&[Pin<'static>]=&[Pin("in",-48000,0,-1,0),Pin("out",48000,0,1,0)];
+const P124:&[Pin<'static>]=&[Pin("in1",-42000,-9000,-1,0),Pin("in2",-42000,9000,-1,0),Pin("out1",42000,-9000,1,0),Pin("out2",42000,9000,1,0),Pin("control",0,-9000,0,-1),Pin("target",0,9000,0,1)];
+const O125:&[(&str,Rule,&str)]=&[R2,R79,R3,R4];
+const R126:(&str,Rule,&str)=("parameter",Rule::Text(0,usize::MAX),"");
+const R127:(&str,Rule,&str)=("phase",Rule::Text(0,usize::MAX),"");
+const R128:(&str,Rule,&str)=("matrix",Rule::Text(0,usize::MAX),"");
+const O129:&[(&str,Rule,&str)]=&[R126,R127,R128,R2,R3,R4];
+const P130:&[Pin<'static>]=&[Pin("in",-40000,0,-1,0),Pin("out",40000,0,1,0),Pin("classical",0,34000,0,1)];
+const P131:&[Pin<'static>]=&[Pin("in",-40000,0,-1,0),Pin("out",40000,0,1,0)];
+const P132:&[Pin<'static>]=&[Pin("out",40000,0,1,0)];
+const R133:(&str,Rule,&str)=("controls",Rule::Range(1,32,true),"0");
+const R134:(&str,Rule,&str)=("targets",Rule::Range(1,32,true),"2");
+const P135:&[Pin<'static>]=&[Pin("in1",-42000,-9000,-1,0),Pin("in2",-42000,9000,-1,0),Pin("out1",42000,-9000,1,0),Pin("out2",42000,9000,1,0),Pin("target1",0,-9000,0,-1),Pin("target2",0,9000,0,1)];
+const O136:&[(&str,Rule,&str)]=&[R133,R134,R2,R79,R3,R4];
+const R137:(&str,Rule,&str)=("control",Rule::Enum(&["positive","negative","classical"]),"positive");
+const P138:&[Pin<'static>]=&[Pin("in",-42000,0,-1,0),Pin("out",42000,0,1,0),Pin("control",0,0,0,-1)];
+const O139:&[(&str,Rule,&str)]=&[R137,R2,R3,R4];
+const R140:(&str,Rule,&str)=("controls",Rule::Range(1,32,true),"1");
+const R141:(&str,Rule,&str)=("targets",Rule::Range(1,32,true),"1");
+const P142:&[Pin<'static>]=&[Pin("in1",-42000,-9000,-1,0),Pin("in2",-42000,9000,-1,0),Pin("out1",42000,-9000,1,0),Pin("out2",42000,9000,1,0),Pin("control1",0,-9000,0,-1),Pin("target1",0,9000,0,1)];
+const O143:&[(&str,Rule,&str)]=&[R140,R141,R2,R79,R3,R4];
+const R144:(&str,Rule,&str)=("controls",Rule::Range(1,32,true),"2");
+const P145:&[Pin<'static>]=&[Pin("in1",-42000,-18000,-1,0),Pin("in2",-42000,0,-1,0),Pin("in3",-42000,18000,-1,0),Pin("out1",42000,-18000,1,0),Pin("out2",42000,0,1,0),Pin("out3",42000,18000,1,0),Pin("control1",0,-18000,0,-1),Pin("control2",0,0,0,-1),Pin("target1",0,18000,0,1)];
+const O146:&[(&str,Rule,&str)]=&[R144,R141,R2,R79,R3,R4];
+const R147:(&str,Rule,&str)=("operator",Rule::Text(0,usize::MAX),"");
+const O148:&[(&str,Rule,&str)]=&[R137,R147,R140,R141,R2,R79,R3,R4];
+const R149:(&str,Rule,&str)=("wires",Rule::Range(1,32,true),"2");
+const P150:&[Pin<'static>]=&[Pin("in1",-42000,-9000,-1,0),Pin("in2",-42000,9000,-1,0),Pin("out1",42000,-9000,1,0),Pin("out2",42000,9000,1,0)];
+const O151:&[(&str,Rule,&str)]=&[R149,R2,R79,R3,R4];
+const O152:&[(&str,Rule,&str)]=&[R115,R2,R3,R4];
+const R153:(&str,Rule,&str)=("attributes",Rule::Rows(64,256),"");
+const R154:(&str,Rule,&str)=("operations",Rule::Rows(64,256),"");
+const R155:(&str,Rule,&str)=("stereotype",Rule::Text(1,128),"");
+const R156:(&str,Rule,&str)=("width",Rule::Range(24,2048,false),"");
+const P157:&[Pin<'static>]=&[Pin("left",-60000,0,-1,0),Pin("right",60000,0,1,0),Pin("top",0,-42000,0,-1),Pin("bottom",0,42000,0,1)];
+const A158:&[(&str,&str)]=&[("in","left"),("out","right")];
+const O159:&[(&str,Rule,&str)]=&[R153,R154,R155,R156];
+const P160:&[Pin<'static>]=&[Pin("left",-60000,0,-1,0),Pin("right",60000,0,1,0),Pin("top",0,-49000,0,-1),Pin("bottom",0,49000,0,1)];
+const P161:&[Pin<'static>]=&[Pin("left",-12000,0,-1,0),Pin("right",12000,0,1,0),Pin("top",0,-12000,0,-1),Pin("bottom",0,12000,0,1)];
+const R162:(&str,Rule,&str)=("height",Rule::Range(24,2048,false),"");
+const P163:&[Pin<'static>]=&[Pin("left",-48000,0,-1,0),Pin("right",48000,0,1,0),Pin("top",0,-32000,0,-1),Pin("bottom",0,32000,0,1)];
+const O164:&[(&str,Rule,&str)]=&[R156,R162];
+const P165:&[Pin<'static>]=&[Pin("left",-24000,0,-1,0),Pin("right",24000,0,1,0),Pin("top",0,-50000,0,-1),Pin("bottom",0,50000,0,1)];
+const P166:&[Pin<'static>]=&[Pin("left",-56000,0,-1,0),Pin("right",56000,0,1,0),Pin("top",0,-28000,0,-1),Pin("bottom",0,28000,0,1)];
+const R167:(&str,Rule,&str)=("details",Rule::Rows(64,256),"");
+const P168:&[Pin<'static>]=&[Pin("left",-56000,0,-1,0),Pin("right",56000,0,1,0),Pin("top",0,-20000,0,-1),Pin("bottom",0,20000,0,1)];
+const O169:&[(&str,Rule,&str)]=&[R167,R156];
+const P170:&[Pin<'static>]=&[Pin("left",-48000,0,-1,0),Pin("right",48000,0,1,0),Pin("top",0,-90000,0,-1),Pin("bottom",0,90000,0,1)];
+const P171:&[Pin<'static>]=&[Pin("left",-18000,0,-1,0),Pin("right",18000,0,1,0),Pin("top",0,-18000,0,-1),Pin("bottom",0,18000,0,1)];
+const P172:&[Pin<'static>]=&[Pin("left",-38000,0,-1,0),Pin("right",38000,0,1,0),Pin("top",0,-5000,0,-1),Pin("bottom",0,5000,0,1)];
+const P173:&[Pin<'static>]=&[Pin("left",-22000,0,-1,0),Pin("right",22000,0,1,0),Pin("top",0,-15000,0,-1),Pin("bottom",0,15000,0,1)];
+const P174:&[Pin<'static>]=&[Pin("left",-48000,0,-1,0),Pin("right",48000,0,1,0),Pin("top",0,-48000,0,-1),Pin("bottom",0,48000,0,1)];
+const R175:(&str,Rule,&str)=("type",Rule::Enum(&["shallow","deep"]),"shallow");
+const O176:&[(&str,Rule,&str)]=&[R175];
+const R177:(&str,Rule,&str)=("left",Rule::Pins(64),"");
+const R178:(&str,Rule,&str)=("right",Rule::Pins(64),"");
+const R179:(&str,Rule,&str)=("top",Rule::Pins(64),"");
+const R180:(&str,Rule,&str)=("bottom",Rule::Pins(64),"");
+const P181:&[Pin<'static>]=&[Pin("A",-60000,0,-1,0)];
+const A182:&[(&str,&str)]=&[("in","A")];
+const O183:&[(&str,Rule,&str)]=&[R177,R178,R179,R180,R2,R79,R3,R4];
+const R184:(&str,Rule,&str)=("core",Rule::Enum(&["iron","air"]),"iron");
+const R185:(&str,Rule,&str)=("dots",Rule::Enum(&["none","same","opposite"]),"none");
+const P186:&[Pin<'static>]=&[Pin("primary-in",-42000,-18000,-1,0),Pin("primary-out",-42000,18000,-1,0),Pin("secondary-in",42000,-18000,1,0),Pin("secondary-out",42000,18000,1,0)];
+const O187:&[(&str,Rule,&str)]=&[R184,R185,R2,R3,R4];
 /// Look up static [`Schema`] metadata for a canonical component kind name.
 #[must_use]
 pub fn schema(kind:&str)->Option<Schema>{use Family::*;let(kind,family,options,start,end):(_,_,&[(&str,Rule,&str)],_,_)=match kind{
-"resistor"=>("resistor",Electrical,O5,0,12),
-"capacitor"=>("capacitor",Electrical,O7,12,15),
-"inductor"=>("inductor",Electrical,O9,15,19),
-"diode"=>("diode",Electrical,O11,19,27),
-"transistor"=>("transistor",Electrical,O13,27,35),
-"port"=>("port",Electrical,O15,35,36),
-"ground"=>("ground",Electrical,O17,36,39),
-"source"=>("source",Electrical,O19,39,49),
-"junction"=>("junction",Electrical,O20,49,50),
-"testpoint"=>("testpoint",Electrical,O20,50,51),
-"connector"=>("connector",Electrical,O21,51,52),
-"power"=>("power",Electrical,O23,52,57),
-"switch"=>("switch",Electrical,O25,57,63),
-"protection"=>("protection",Electrical,O27,63,65),
-"amplifier"=>("amplifier",Electrical,O29,65,68),
-"resonator"=>("resonator",Electrical,O31,68,70),
-"meter"=>("meter",Electrical,O33,70,72),
-"load"=>("load",Electrical,O35,72,76),
-"nand"=>("nand",Digital,O38,76,78),
-"nor"=>("nor",Digital,O38,78,80),
-"xor"=>("xor",Digital,O38,80,82),
-"xnor"=>("xnor",Digital,O38,82,84),
-"and"=>("and",Digital,O38,84,86),
-"or"=>("or",Digital,O38,86,88),
-"not"=>("not",Digital,O40,88,90),
-"buffer"=>("buffer",Digital,O44,90,95),
-"logic"=>("logic",Digital,O46,95,99),
-"clock"=>("clock",Digital,O47,99,100),
-"flipflop"=>("flipflop",Digital,O52,100,105),
-"mux"=>("mux",Digital,O54,105,107),
-"encoder"=>("encoder",Digital,O56,107,108),
-"decoder"=>("decoder",Digital,O58,108,109),
-"register"=>("register",Digital,O60,109,110),
-"counter"=>("counter",Digital,O61,110,111),
-"adder"=>("adder",Digital,O63,111,113),
-"comparator"=>("comparator",Digital,O65,113,114),
-"bus"=>("bus",Digital,O68,114,117),
-"hadamard"=>("hadamard",Quantum,O21,117,118),
-"cnot"=>("cnot",Quantum,O69,118,119),
-"qgate"=>("qgate",Quantum,O73,119,120),
-"xgate"=>("xgate",Quantum,O73,120,121),
-"ygate"=>("ygate",Quantum,O73,121,122),
-"zgate"=>("zgate",Quantum,O73,122,123),
-"sgate"=>("sgate",Quantum,O73,123,124),
-"sdg"=>("sdg",Quantum,O73,124,125),
-"tgate"=>("tgate",Quantum,O73,125,126),
-"tdg"=>("tdg",Quantum,O73,126,127),
-"sx"=>("sx",Quantum,O73,127,128),
-"phase"=>("phase",Quantum,O73,128,129),
-"rx"=>("rx",Quantum,O73,129,130),
-"ry"=>("ry",Quantum,O73,130,131),
-"rz"=>("rz",Quantum,O73,131,132),
-"ugate"=>("ugate",Quantum,O73,132,133),
-"measure"=>("measure",Quantum,O21,133,134),
-"reset"=>("reset",Quantum,O21,134,135),
-"prepare"=>("prepare",Quantum,O21,135,136),
-"swap"=>("swap",Quantum,O76,136,137),
-"control"=>("control",Quantum,O78,137,140),
-"cz"=>("cz",Quantum,O81,140,141),
-"cphase"=>("cphase",Quantum,O81,141,142),
-"toffoli"=>("toffoli",Quantum,O83,142,143),
-"controlled"=>("controlled",Quantum,O85,143,146),
-"barrier"=>("barrier",Quantum,O87,146,147),
-"delay"=>("delay",Quantum,O87,147,148),
-"classical-bit"=>("classical-bit",Quantum,O21,148,149),
-"classical-register"=>("classical-register",Quantum,O88,149,150),
-"class"=>("class",Uml,O93,150,151),
-"interface"=>("interface",Uml,O93,151,152),
+"resistor"=>("resistor",Electrical,O7,0,12),
+"capacitor"=>("capacitor",Electrical,O9,12,15),
+"inductor"=>("inductor",Electrical,O11,15,19),
+"diode"=>("diode",Electrical,O15,19,27),
+"transistor"=>("transistor",Electrical,O21,27,35),
+"port"=>("port",Electrical,O23,35,36),
+"ground"=>("ground",Electrical,O26,36,39),
+"source"=>("source",Electrical,O31,39,49),
+"junction"=>("junction",Electrical,O34,49,50),
+"testpoint"=>("testpoint",Electrical,O34,50,51),
+"connector"=>("connector",Electrical,O36,51,52),
+"power"=>("power",Electrical,O39,52,57),
+"switch"=>("switch",Electrical,O44,57,63),
+"protection"=>("protection",Electrical,O46,63,65),
+"amplifier"=>("amplifier",Electrical,O50,65,68),
+"resonator"=>("resonator",Electrical,O52,68,70),
+"meter"=>("meter",Electrical,O54,70,72),
+"load"=>("load",Electrical,O56,72,76),
+"nand"=>("nand",Digital,O61,76,78),
+"nor"=>("nor",Digital,O61,78,80),
+"xor"=>("xor",Digital,O61,80,82),
+"xnor"=>("xnor",Digital,O61,82,84),
+"and"=>("and",Digital,O61,84,86),
+"or"=>("or",Digital,O61,86,88),
+"not"=>("not",Digital,O64,88,90),
+"buffer"=>("buffer",Digital,O70,90,95),
+"logic"=>("logic",Digital,O74,95,99),
+"clock"=>("clock",Digital,O75,99,100),
+"flipflop"=>("flipflop",Digital,O89,100,105),
+"mux"=>("mux",Digital,O93,105,107),
+"encoder"=>("encoder",Digital,O96,107,108),
+"decoder"=>("decoder",Digital,O99,108,109),
+"register"=>("register",Digital,O103,109,110),
+"counter"=>("counter",Digital,O105,110,111),
+"adder"=>("adder",Digital,O109,111,113),
+"comparator"=>("comparator",Digital,O113,113,114),
+"bus"=>("bus",Digital,O122,114,117),
+"hadamard"=>("hadamard",Quantum,O36,117,118),
+"cnot"=>("cnot",Quantum,O125,118,119),
+"qgate"=>("qgate",Quantum,O129,119,120),
+"xgate"=>("xgate",Quantum,O129,120,121),
+"ygate"=>("ygate",Quantum,O129,121,122),
+"zgate"=>("zgate",Quantum,O129,122,123),
+"sgate"=>("sgate",Quantum,O129,123,124),
+"sdg"=>("sdg",Quantum,O129,124,125),
+"tgate"=>("tgate",Quantum,O129,125,126),
+"tdg"=>("tdg",Quantum,O129,126,127),
+"sx"=>("sx",Quantum,O129,127,128),
+"phase"=>("phase",Quantum,O129,128,129),
+"rx"=>("rx",Quantum,O129,129,130),
+"ry"=>("ry",Quantum,O129,130,131),
+"rz"=>("rz",Quantum,O129,131,132),
+"ugate"=>("ugate",Quantum,O129,132,133),
+"measure"=>("measure",Quantum,O36,133,134),
+"reset"=>("reset",Quantum,O36,134,135),
+"prepare"=>("prepare",Quantum,O36,135,136),
+"swap"=>("swap",Quantum,O136,136,137),
+"control"=>("control",Quantum,O139,137,140),
+"cz"=>("cz",Quantum,O143,140,141),
+"cphase"=>("cphase",Quantum,O143,141,142),
+"toffoli"=>("toffoli",Quantum,O146,142,143),
+"controlled"=>("controlled",Quantum,O148,143,146),
+"barrier"=>("barrier",Quantum,O151,146,147),
+"delay"=>("delay",Quantum,O151,147,148),
+"classical-bit"=>("classical-bit",Quantum,O36,148,149),
+"classical-register"=>("classical-register",Quantum,O152,149,150),
+"class"=>("class",Uml,O159,150,151),
+"interface"=>("interface",Uml,O159,151,152),
 "provided-interface"=>("provided-interface",Uml,&[],152,153),
 "required-interface"=>("required-interface",Uml,&[],153,154),
-"enumeration"=>("enumeration",Uml,O93,154,155),
-"datatype"=>("datatype",Uml,O93,155,156),
-"object"=>("object",Uml,O93,156,157),
-"component"=>("component",Uml,O95,157,158),
+"enumeration"=>("enumeration",Uml,O159,154,155),
+"datatype"=>("datatype",Uml,O159,155,156),
+"object"=>("object",Uml,O159,156,157),
+"component"=>("component",Uml,O164,157,158),
 "component-port"=>("component-port",Uml,&[],158,159),
-"artifact"=>("artifact",Uml,O95,159,160),
-"node"=>("node",Uml,O95,160,161),
-"device"=>("device",Uml,O95,161,162),
-"execution"=>("execution",Uml,O95,162,163),
-"system"=>("system",Uml,O95,163,164),
+"artifact"=>("artifact",Uml,O164,159,160),
+"node"=>("node",Uml,O164,160,161),
+"device"=>("device",Uml,O164,161,162),
+"execution"=>("execution",Uml,O164,162,163),
+"system"=>("system",Uml,O164,163,164),
 "actor"=>("actor",Uml,&[],164,165),
-"usecase"=>("usecase",Uml,O95,165,166),
-"state"=>("state",Uml,O97,166,167),
-"lifeline"=>("lifeline",Uml,O95,167,168),
-"action"=>("action",Uml,O95,168,169),
+"usecase"=>("usecase",Uml,O164,165,166),
+"state"=>("state",Uml,O169,166,167),
+"lifeline"=>("lifeline",Uml,O164,167,168),
+"action"=>("action",Uml,O164,168,169),
 "decision"=>("decision",Uml,&[],169,170),
 "merge"=>("merge",Uml,&[],170,171),
 "fork"=>("fork",Uml,&[],171,172),
 "join"=>("join",Uml,&[],172,173),
 "activity-final"=>("activity-final",Uml,&[],173,174),
 "flow-final"=>("flow-final",Uml,&[],174,175),
-"object-node"=>("object-node",Uml,O95,175,176),
+"object-node"=>("object-node",Uml,O164,175,176),
 "send-signal"=>("send-signal",Uml,&[],176,177),
 "receive-signal"=>("receive-signal",Uml,&[],177,178),
-"partition"=>("partition",Uml,O95,178,179),
-"activation"=>("activation",Uml,O95,179,180),
+"partition"=>("partition",Uml,O164,178,179),
+"activation"=>("activation",Uml,O164,179,180),
 "destruction"=>("destruction",Uml,&[],180,181),
-"fragment"=>("fragment",Uml,O95,181,182),
-"interaction"=>("interaction",Uml,O95,182,183),
+"fragment"=>("fragment",Uml,O164,181,182),
+"interaction"=>("interaction",Uml,O164,182,183),
 "gate"=>("gate",Uml,&[],183,184),
 "found"=>("found",Uml,&[],184,185),
 "lost"=>("lost",Uml,&[],185,186),
 "choice"=>("choice",Uml,&[],186,187),
 "state-junction"=>("state-junction",Uml,&[],187,188),
-"history"=>("history",Uml,O99,188,190),
+"history"=>("history",Uml,O176,188,190),
 "entry"=>("entry",Uml,&[],190,191),
 "exit"=>("exit",Uml,&[],191,192),
 "terminate"=>("terminate",Uml,&[],192,193),
-"region"=>("region",Uml,O95,193,194),
-"note"=>("note",Uml,O95,194,195),
-"package"=>("package",Uml,O95,195,196),
+"region"=>("region",Uml,O164,193,194),
+"note"=>("note",Uml,O164,194,195),
+"package"=>("package",Uml,O164,195,196),
 "initial"=>("initial",Uml,&[],196,197),
 "final"=>("final",Uml,&[],197,198),
-"ic"=>("ic",Electrical,O104,198,199),
-"transformer"=>("transformer",Electrical,O107,199,205),
+"ic"=>("ic",Electrical,O183,198,199),
+"transformer"=>("transformer",Electrical,O187,199,205),
 _=>return None};Some(Schema{kind,family,options,start,end})}
-include!(concat!(env!("OUT_DIR"),"/registry.rs"));
+pub static VARIANTS:&[Variant]=&[
+variant(&[("type","fixed"),("standard","ieee")],(42000,18000),P5,A6,&[]),
+variant(&[("type","fixed"),("standard","iec")],(42000,18000),P5,A6,&[]),
+variant(&[("type","variable"),("standard","ieee")],(42000,20000),P5,A6,&[]),
+variant(&[("type","variable"),("standard","iec")],(42000,20000),P5,A6,&[]),
+variant(&[("type","rheostat"),("standard","ieee")],(42000,20000),P5,A6,&[]),
+variant(&[("type","rheostat"),("standard","iec")],(42000,20000),P5,A6,&[]),
+variant(&[("type","potentiometer"),("standard","ieee")],(42000,28000),P5,A6,&[]),
+variant(&[("type","potentiometer"),("standard","iec")],(42000,28000),P5,A6,&[]),
+variant(&[("type","thermistor"),("standard","ieee")],(42000,19000),P5,A6,&[]),
+variant(&[("type","thermistor"),("standard","iec")],(42000,19000),P5,A6,&[]),
+variant(&[("type","ldr"),("standard","ieee")],(42000,27000),P5,A6,&[]),
+variant(&[("type","ldr"),("standard","iec")],(42000,27000),P5,A6,&[]),
+variant(&[("type","fixed")],(42000,18000),P5,A6,&[]),
+variant(&[("type","variable")],(42000,20000),P5,A6,&[]),
+variant(&[("type","polarized")],(42000,18000),P5,A6,&[]),
+variant(&[("type","fixed"),("standard","ieee")],(42000,18000),P5,A6,&[]),
+variant(&[("type","fixed"),("standard","iec")],(42000,18000),P5,A6,&[]),
+variant(&[("type","coupled"),("standard","ieee")],(42000,24000),P5,A6,&[]),
+variant(&[("type","transformer"),("standard","ieee")],(42000,24000),P5,A6,&[]),
+variant(&[("type","standard")],(42000,20000),P13,A14,&[]),
+variant(&[("type","schottky")],(42000,20000),P13,A14,&[]),
+variant(&[("type","zener")],(42000,20000),P13,A14,&[]),
+variant(&[("type","led")],(42000,30000),P13,A14,&[]),
+variant(&[("type","photodiode")],(42000,30000),P13,A14,&[]),
+variant(&[("type","varactor")],(42000,20000),P13,A14,&[]),
+variant(&[("type","scr")],(42000,22000),P13,A14,&[]),
+variant(&[("type","triac")],(42000,25000),P13,A14,&[]),
+variant(&[("type","npn")],(42000,38000),P17,A18,&[]),
+variant(&[("type","pnp")],(42000,38000),P17,A18,&[]),
+variant(&[("type","nmos")],(42000,38000),P19,A20,&[]),
+variant(&[("type","pmos")],(42000,38000),P19,A20,&[]),
+variant(&[("type","njfet")],(42000,38000),P19,A20,&[]),
+variant(&[("type","pjfet")],(42000,38000),P19,A20,&[]),
+variant(&[("type","nigbt")],(42000,38000),P19,A20,&[]),
+variant(&[("type","pigbt")],(42000,38000),P19,A20,&[]),
+variant(&[],(42000,18000),P5,&[],&[]),
+variant(&[("style","chassis")],(22000,42000),P25,&[],&[]),
+variant(&[("style","earth")],(22000,42000),P25,&[],&[]),
+variant(&[("style","signal")],(22000,42000),P25,&[],&[]),
+variant(&[("type","voltage-dc")],(42000,34000),P28,A29,&[]),
+variant(&[("type","voltage-ac")],(42000,34000),P28,A29,&[]),
+variant(&[("type","voltage-pulse")],(42000,34000),P28,A29,&[]),
+variant(&[("type","current-dc")],(42000,34000),P28,A29,&[]),
+variant(&[("type","current-ac")],(42000,34000),P28,A29,&[]),
+variant(&[("type","battery")],(42000,34000),P28,A29,&[]),
+variant(&[("type","vcvs")],(42000,34000),P30,A29,&[]),
+variant(&[("type","vccs")],(42000,34000),P30,A29,&[]),
+variant(&[("type","ccvs")],(42000,34000),P30,A29,&[]),
+variant(&[("type","cccs")],(42000,34000),P30,A29,&[]),
+variant(&[],(5000,5000),P32,A33,&[]),
+variant(&[],(12000,12000),P32,A33,&[]),
+variant(&[],(32000,18000),P35,&[],&[]),
+variant(&[("type","vcc")],(32000,18000),P38,&[],&[]),
+variant(&[("type","vdd")],(32000,18000),P38,&[],&[]),
+variant(&[("type","vss")],(32000,18000),P38,&[],&[]),
+variant(&[("type","positive")],(32000,18000),P38,&[],&[]),
+variant(&[("type","negative")],(32000,18000),P38,&[],&[]),
+variant(&[("type","spst")],(42000,20000),P5,&[],&[]),
+variant(&[("type","spst-closed")],(42000,20000),P5,&[],&[]),
+variant(&[("type","spdt")],(42000,20000),P41,A42,&[Pin("out",42000,0,1,0)]),
+variant(&[("type","pushbutton")],(42000,20000),P5,&[],&[]),
+variant(&[("type","pushbutton-nc")],(42000,20000),P5,&[],&[]),
+variant(&[("type","relay")],(42000,34000),P43,&[],&[]),
+variant(&[("type","fuse")],(42000,24000),P5,&[],&[]),
+variant(&[("type","breaker")],(42000,24000),P5,&[],&[]),
+variant(&[("type","opamp")],(48000,36000),P48,A49,&[]),
+variant(&[("type","comparator")],(48000,36000),P48,A49,&[]),
+variant(&[("type","instrumentation")],(48000,36000),P48,A49,&[]),
+variant(&[("type","crystal")],(42000,24000),P5,&[],&[]),
+variant(&[("type","ceramic")],(42000,24000),P5,&[],&[]),
+variant(&[("type","voltmeter")],(42000,24000),P5,&[],&[]),
+variant(&[("type","ammeter")],(42000,24000),P5,&[],&[]),
+variant(&[("type","lamp")],(42000,24000),P5,&[],&[]),
+variant(&[("type","motor")],(42000,24000),P5,&[],&[]),
+variant(&[("type","speaker")],(42000,24000),P5,&[],&[]),
+variant(&[("type","buzzer")],(42000,24000),P5,&[],&[]),
+variant(&[("standard","ieee")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","iec")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","ieee")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","iec")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","ieee")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","iec")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","ieee")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","iec")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","ieee")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","iec")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","ieee")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","iec")],(48000,24000),P59,A60,&[]),
+variant(&[("standard","ieee")],(48000,24000),P63,A60,&[]),
+variant(&[("standard","iec")],(48000,24000),P63,A60,&[]),
+variant(&[("type","plain")],(44000,42000),P68,A60,&[]),
+variant(&[("type","tristate")],(44000,42000),P69,A60,&[]),
+variant(&[("type","tristate-inverter")],(44000,42000),P69,A60,&[]),
+variant(&[("type","schmitt")],(44000,42000),P68,A60,&[]),
+variant(&[("type","schmitt-inverter")],(44000,42000),P68,A60,&[]),
+variant(&[("type","high")],(44000,42000),P72,A73,&[]),
+variant(&[("type","low")],(44000,42000),P72,A73,&[]),
+variant(&[("type","unknown")],(44000,42000),P72,A73,&[]),
+variant(&[("type","high-z")],(44000,42000),P72,A73,&[]),
+variant(&[],(44000,42000),P72,A73,&[]),
+variant(&[("type","sr-latch")],(58000,50000),P80,A81,&[]),
+variant(&[("type","d-latch")],(58000,50000),P82,A83,&[]),
+variant(&[("type","d")],(58000,50000),P84,A83,&[]),
+variant(&[("type","jk")],(58000,50000),P85,A86,&[]),
+variant(&[("type","t")],(58000,50000),P87,A88,&[]),
+variant(&[("type","mux")],(58000,42000),P91,A60,&[]),
+variant(&[("type","demux")],(58000,42000),P92,A60,&[]),
+variant(&[],(58000,58000),P95,A60,&[]),
+variant(&[],(58000,58000),P98,A60,&[]),
+variant(&[],(58000,50000),P101,A102,&[]),
+variant(&[],(58000,50000),P104,A60,&[]),
+variant(&[("type","half")],(58000,42000),P107,A60,&[]),
+variant(&[("type","full")],(58000,50000),P108,A60,&[]),
+variant(&[],(58000,50000),P111,A112,&[]),
+variant(&[("type","tap")],(58000,42000),P116,A117,&[]),
+variant(&[("type","splitter")],(58000,42000),P118,A119,&[]),
+variant(&[("type","joiner")],(58000,42000),P120,A121,&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(42000,24000),P124,A60,&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(48000,25000),P123,&[],&[]),
+variant(&[],(42000,34000),P130,&[],&[]),
+variant(&[],(42000,24000),P131,A102,&[]),
+variant(&[],(42000,24000),P132,&[],&[]),
+variant(&[],(42000,24000),P135,A60,&[]),
+variant(&[("control","positive")],(42000,24000),P138,&[],&[]),
+variant(&[("control","negative")],(42000,24000),P138,&[],&[]),
+variant(&[("control","classical")],(42000,24000),P138,&[],&[]),
+variant(&[],(42000,24000),P142,A60,&[]),
+variant(&[],(42000,24000),P142,A60,&[]),
+variant(&[],(42000,32000),P145,A60,&[]),
+variant(&[("control","positive")],(42000,24000),P142,A60,&[]),
+variant(&[("control","negative")],(42000,24000),P142,A60,&[]),
+variant(&[("control","classical")],(42000,24000),P142,A60,&[]),
+variant(&[],(42000,24000),P150,A60,&[]),
+variant(&[],(42000,24000),P150,A60,&[]),
+variant(&[],(42000,24000),P131,&[],&[]),
+variant(&[],(42000,24000),P131,&[],&[]),
+variant(&[],(60000,42000),P157,A158,&[]),
+variant(&[],(60000,49000),P160,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(60000,49000),P160,A158,&[]),
+variant(&[],(60000,49000),P160,A158,&[]),
+variant(&[],(60000,42000),P157,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(24000,50000),P165,A158,&[]),
+variant(&[],(56000,28000),P166,A158,&[]),
+variant(&[],(56000,20000),P168,A158,&[]),
+variant(&[],(48000,90000),P170,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(18000,18000),P171,A158,&[]),
+variant(&[],(18000,18000),P171,A158,&[]),
+variant(&[],(38000,5000),P172,A158,&[]),
+variant(&[],(38000,5000),P172,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(22000,15000),P173,A158,&[]),
+variant(&[],(22000,15000),P173,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,48000),P174,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(18000,18000),P171,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[("type","shallow")],(12000,12000),P161,A158,&[]),
+variant(&[("type","deep")],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(48000,32000),P163,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(12000,12000),P161,A158,&[]),
+variant(&[],(60000,48000),P181,A182,&[]),
+variant(&[("core","iron"),("dots","none")],(42000,30000),P186,&[],&[]),
+variant(&[("core","iron"),("dots","same")],(42000,30000),P186,&[],&[]),
+variant(&[("core","iron"),("dots","opposite")],(42000,30000),P186,&[],&[]),
+variant(&[("core","air"),("dots","none")],(42000,30000),P186,&[],&[]),
+variant(&[("core","air"),("dots","same")],(42000,30000),P186,&[],&[]),
+variant(&[("core","air"),("dots","opposite")],(42000,30000),P186,&[],&[]),
+];
+#[cfg(feature="svg")] include!(concat!(env!("OUT_DIR"),"/art.rs"));
 #[cfg(feature="svg")] pub static GLYPH:&[u16]=&[
 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,150,156,157,158,159,159,159,160,161,162,163,164,165,166,166,167,167,168,169,160,170,171,172,173,174,175,176,177,177,178,166,179,180,181,152,182,183,184,185,186,187,168,188,189,190,191,192,193,194
 ];
