@@ -14,5 +14,5 @@ print(f"crate {package.stat().st_size:,} bytes compressed, {total:,} unpacked")
 print(f"CLI {Path('target/small/schemd').stat().st_size:,} bytes")
 if total >= 460 * 1024:
     raise SystemExit("unpacked crate reaches 460 KiB")
-if package.stat().st_size >= 120 * 1024:
-    raise SystemExit("compressed crate reaches 120 KiB")
+if package.stat().st_size >= 115 * 1024:
+    raise SystemExit("compressed crate reaches 115 KiB")

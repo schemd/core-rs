@@ -3,6 +3,46 @@
 use super::ast::*;
 use super::*;
 
+macro_rules! add_part {
+    ($name:ident, $kind:ident) => {
+        #[doc = concat!("Add a `", stringify!($name), "` component.")]
+        #[must_use]
+        pub fn $name(
+            self,
+            id: impl Into<String>,
+            build: impl FnOnce(ComponentBuilder) -> ComponentBuilder,
+        ) -> Self {
+            self.component(ComponentKind::$kind, id, build)
+        }
+    };
+}
+
+macro_rules! relative {
+    ($name:ident, $kind:ident, $dsl:literal) => {
+        #[doc = concat!("Place this component `", $dsl, "` `target` with an optional `gap`.")]
+        #[must_use]
+        pub fn $name(self, target: impl Into<String>, gap: Option<f64>) -> Self {
+            self.push_rel(PlacementRelation {
+                kind: PlacementKind::$kind,
+                target: target.into(),
+                port: None,
+                gap,
+                own_port: None,
+            })
+        }
+    };
+}
+
+macro_rules! option_setter {
+    ($name:ident, $ty:ty, $option:literal, $doc:literal) => {
+        #[doc = $doc]
+        #[must_use]
+        pub fn $name(self, value: $ty) -> Self {
+            self.option($option, value.as_str())
+        }
+    };
+}
+
 /// Fluent builder for constructing a typed [`SchematicAst`], DSL source,
 /// compiled [`Document`], or rendered SVG.
 #[derive(Debug, Clone, Default)]
@@ -73,125 +113,18 @@ impl SchematicBuilder {
         self
     }
 
-    /// Add a `resistor` component.
-    #[must_use]
-    pub fn resistor(
-        self,
-        id: impl Into<String>,
-        build: impl FnOnce(ComponentBuilder) -> ComponentBuilder,
-    ) -> Self {
-        self.component(ComponentKind::Resistor, id, build)
-    }
-
-    /// Add a `capacitor` component.
-    #[must_use]
-    pub fn capacitor(
-        self,
-        id: impl Into<String>,
-        build: impl FnOnce(ComponentBuilder) -> ComponentBuilder,
-    ) -> Self {
-        self.component(ComponentKind::Capacitor, id, build)
-    }
-
-    /// Add an `inductor` component.
-    #[must_use]
-    pub fn inductor(
-        self,
-        id: impl Into<String>,
-        build: impl FnOnce(ComponentBuilder) -> ComponentBuilder,
-    ) -> Self {
-        self.component(ComponentKind::Inductor, id, build)
-    }
-
-    /// Add a four-terminal `transformer` component.
-    #[must_use]
-    pub fn transformer(
-        self,
-        id: impl Into<String>,
-        build: impl FnOnce(ComponentBuilder) -> ComponentBuilder,
-    ) -> Self {
-        self.component(ComponentKind::Transformer, id, build)
-    }
-
-    /// Add a `source` component.
-    #[must_use]
-    pub fn source(
-        self,
-        id: impl Into<String>,
-        build: impl FnOnce(ComponentBuilder) -> ComponentBuilder,
-    ) -> Self {
-        self.component(ComponentKind::Source, id, build)
-    }
-
-    /// Add a `diode` component.
-    #[must_use]
-    pub fn diode(
-        self,
-        id: impl Into<String>,
-        build: impl FnOnce(ComponentBuilder) -> ComponentBuilder,
-    ) -> Self {
-        self.component(ComponentKind::Diode, id, build)
-    }
-
-    /// Add a `transistor` component.
-    #[must_use]
-    pub fn transistor(
-        self,
-        id: impl Into<String>,
-        build: impl FnOnce(ComponentBuilder) -> ComponentBuilder,
-    ) -> Self {
-        self.component(ComponentKind::Transistor, id, build)
-    }
-
-    /// Add a `switch` component.
-    #[must_use]
-    pub fn switch(
-        self,
-        id: impl Into<String>,
-        build: impl FnOnce(ComponentBuilder) -> ComponentBuilder,
-    ) -> Self {
-        self.component(ComponentKind::Switch, id, build)
-    }
-
-    /// Add a `ground` component.
-    #[must_use]
-    pub fn ground(
-        self,
-        id: impl Into<String>,
-        build: impl FnOnce(ComponentBuilder) -> ComponentBuilder,
-    ) -> Self {
-        self.component(ComponentKind::Ground, id, build)
-    }
-
-    /// Add a `junction` component.
-    #[must_use]
-    pub fn junction(
-        self,
-        id: impl Into<String>,
-        build: impl FnOnce(ComponentBuilder) -> ComponentBuilder,
-    ) -> Self {
-        self.component(ComponentKind::Junction, id, build)
-    }
-
-    /// Add a `port` component.
-    #[must_use]
-    pub fn port(
-        self,
-        id: impl Into<String>,
-        build: impl FnOnce(ComponentBuilder) -> ComponentBuilder,
-    ) -> Self {
-        self.component(ComponentKind::Port, id, build)
-    }
-
-    /// Add a custom-pin `ic` component.
-    #[must_use]
-    pub fn ic(
-        self,
-        id: impl Into<String>,
-        build: impl FnOnce(ComponentBuilder) -> ComponentBuilder,
-    ) -> Self {
-        self.component(ComponentKind::Ic, id, build)
-    }
+    add_part!(resistor, Resistor);
+    add_part!(capacitor, Capacitor);
+    add_part!(inductor, Inductor);
+    add_part!(transformer, Transformer);
+    add_part!(source, Source);
+    add_part!(diode, Diode);
+    add_part!(transistor, Transistor);
+    add_part!(switch, Switch);
+    add_part!(ground, Ground);
+    add_part!(junction, Junction);
+    add_part!(port, Port);
+    add_part!(ic, Ic);
 
     /// Add a wire or UML relation between two endpoints.
     #[must_use]
@@ -330,53 +263,10 @@ impl ComponentBuilder {
         self
     }
 
-    /// Place this component to the right of `target` with an optional `gap`.
-    #[must_use]
-    pub fn right_of(self, target: impl Into<String>, gap: Option<f64>) -> Self {
-        self.push_rel(PlacementRelation {
-            kind: PlacementKind::RightOf,
-            target: target.into(),
-            port: None,
-            gap,
-            own_port: None,
-        })
-    }
-
-    /// Place this component to the left of `target` with an optional `gap`.
-    #[must_use]
-    pub fn left_of(self, target: impl Into<String>, gap: Option<f64>) -> Self {
-        self.push_rel(PlacementRelation {
-            kind: PlacementKind::LeftOf,
-            target: target.into(),
-            port: None,
-            gap,
-            own_port: None,
-        })
-    }
-
-    /// Place this component above `target` with an optional `gap`.
-    #[must_use]
-    pub fn above(self, target: impl Into<String>, gap: Option<f64>) -> Self {
-        self.push_rel(PlacementRelation {
-            kind: PlacementKind::Above,
-            target: target.into(),
-            port: None,
-            gap,
-            own_port: None,
-        })
-    }
-
-    /// Place this component below `target` with an optional `gap`.
-    #[must_use]
-    pub fn below(self, target: impl Into<String>, gap: Option<f64>) -> Self {
-        self.push_rel(PlacementRelation {
-            kind: PlacementKind::Below,
-            target: target.into(),
-            port: None,
-            gap,
-            own_port: None,
-        })
-    }
+    relative!(right_of, RightOf, "right-of");
+    relative!(left_of, LeftOf, "left-of");
+    relative!(above, Above, "above");
+    relative!(below, Below, "below");
 
     /// Horizontally align this component (or `own_port`) with `target` (or `port`).
     #[must_use]
@@ -432,29 +322,30 @@ impl ComponentBuilder {
         self
     }
 
-    /// Set the component quarter-turn orientation.
-    #[must_use]
-    pub fn orientation(self, orientation: Orientation) -> Self {
-        self.option("orientation", orientation.as_str())
-    }
-
-    /// Override the drafting standard (`ieee` or `iec`) for this component.
-    #[must_use]
-    pub fn standard(self, standard: Standard) -> Self {
-        self.option("standard", standard.as_str())
-    }
-
-    /// Override label visibility for this component.
-    #[must_use]
-    pub fn labels(self, labels: Labels) -> Self {
-        self.option("labels", labels.as_str())
-    }
-
-    /// Override label anchor position around the component body.
-    #[must_use]
-    pub fn label_pos(self, pos: LabelPosition) -> Self {
-        self.option("label-pos", pos.as_str())
-    }
+    option_setter!(
+        orientation,
+        Orientation,
+        "orientation",
+        "Set the component quarter-turn orientation."
+    );
+    option_setter!(
+        standard,
+        Standard,
+        "standard",
+        "Override the drafting standard (`ieee` or `iec`) for this component."
+    );
+    option_setter!(
+        labels,
+        Labels,
+        "labels",
+        "Override label visibility for this component."
+    );
+    option_setter!(
+        label_pos,
+        LabelPosition,
+        "label-pos",
+        "Override label anchor position around the component body."
+    );
 
     /// Enable `fit=wires` resizing for container/IC parts.
     #[must_use]
@@ -462,71 +353,72 @@ impl ComponentBuilder {
         self.option("fit", "wires")
     }
 
-    /// Set `type=...` for a `resistor`.
-    #[must_use]
-    pub fn resistor_type(self, ty: ResistorType) -> Self {
-        self.option("type", ty.as_str())
-    }
-
-    /// Set `type=...` for a `capacitor`.
-    #[must_use]
-    pub fn capacitor_type(self, ty: CapacitorType) -> Self {
-        self.option("type", ty.as_str())
-    }
-
-    /// Set `type=...` for an `inductor`.
-    #[must_use]
-    pub fn inductor_type(self, ty: InductorType) -> Self {
-        self.option("type", ty.as_str())
-    }
-
-    /// Set `core=...` for a two-winding `transformer`.
-    #[must_use]
-    pub fn core(self, core: TransformerCore) -> Self {
-        self.option("core", core.as_str())
-    }
-
-    /// Set `dots=...` for a two-winding `transformer`.
-    #[must_use]
-    pub fn dots(self, dots: TransformerDots) -> Self {
-        self.option("dots", dots.as_str())
-    }
-
-    /// Set `type=...` for a `diode`.
-    #[must_use]
-    pub fn diode_type(self, ty: DiodeType) -> Self {
-        self.option("type", ty.as_str())
-    }
-
-    /// Set `type=...` for a `transistor`.
-    #[must_use]
-    pub fn transistor_type(self, ty: TransistorType) -> Self {
-        self.option("type", ty.as_str())
-    }
-
-    /// Set `type=...` for a `source`.
-    #[must_use]
-    pub fn source_type(self, ty: SourceType) -> Self {
-        self.option("type", ty.as_str())
-    }
-
-    /// Set `type=...` for a `switch`.
-    #[must_use]
-    pub fn switch_type(self, ty: SwitchType) -> Self {
-        self.option("type", ty.as_str())
-    }
-
-    /// Set `style=...` for a `ground` symbol.
-    #[must_use]
-    pub fn ground_style(self, style: GroundStyle) -> Self {
-        self.option("style", style.as_str())
-    }
-
-    /// Set `type=...` for an `amplifier`.
-    #[must_use]
-    pub fn amplifier_type(self, ty: AmplifierType) -> Self {
-        self.option("type", ty.as_str())
-    }
+    option_setter!(
+        resistor_type,
+        ResistorType,
+        "type",
+        "Set `type=...` for a `resistor`."
+    );
+    option_setter!(
+        capacitor_type,
+        CapacitorType,
+        "type",
+        "Set `type=...` for a `capacitor`."
+    );
+    option_setter!(
+        inductor_type,
+        InductorType,
+        "type",
+        "Set `type=...` for an `inductor`."
+    );
+    option_setter!(
+        core,
+        TransformerCore,
+        "core",
+        "Set `core=...` for a two-winding `transformer`."
+    );
+    option_setter!(
+        dots,
+        TransformerDots,
+        "dots",
+        "Set `dots=...` for a two-winding `transformer`."
+    );
+    option_setter!(
+        diode_type,
+        DiodeType,
+        "type",
+        "Set `type=...` for a `diode`."
+    );
+    option_setter!(
+        transistor_type,
+        TransistorType,
+        "type",
+        "Set `type=...` for a `transistor`."
+    );
+    option_setter!(
+        source_type,
+        SourceType,
+        "type",
+        "Set `type=...` for a `source`."
+    );
+    option_setter!(
+        switch_type,
+        SwitchType,
+        "type",
+        "Set `type=...` for a `switch`."
+    );
+    option_setter!(
+        ground_style,
+        GroundStyle,
+        "style",
+        "Set `style=...` for a `ground` symbol."
+    );
+    option_setter!(
+        amplifier_type,
+        AmplifierType,
+        "type",
+        "Set `type=...` for an `amplifier`."
+    );
 
     /// Set explicit width option (`width=...`).
     #[must_use]

@@ -184,7 +184,7 @@ for (const { kind, family, options, requiresOneOf, conflicts } of Object.values(
     if (!glyphs.has(art)) glyphs.set(art, glyphs.size);
     pictures.push(glyphs.get(art));
     variants.push(
-      `variant(&[${cond}],(${maxX * 1000},${maxY * 1000}),${intern("P", "Pin<'static>", ports.map(pin))},${intern("A", "(&str,&str)", aliases)},&[${extra.map(pin)}]),`,
+      `variant(&[${cond}],(${Math.round(maxX * 1000)},${Math.round(maxY * 1000)}),${intern("P", "Pin<'static>", ports.map(pin))},${intern("A", "(&str,&str)", aliases)},&[${extra.map(pin)}]),`,
     );
   }
   schemas.push(
