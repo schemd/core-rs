@@ -13,10 +13,16 @@ macro_rules! string_enum {
         $(#[$meta])*
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         $vis enum $name {
-            $($variant),+
+            $(
+                #[doc = concat!("The `", $str, "` variant.")]
+                $variant
+            ),+
         }
         impl $name {
+            /// All defined variants in canonical order.
             pub const ALL: &'static [Self] = &[$(Self::$variant),+];
+            /// Canonical schemd DSL string spelling.
+            #[must_use]
             pub const fn as_str(self) -> &'static str {
                 match self {
                     $(Self::$variant => $str),+
@@ -42,11 +48,18 @@ macro_rules! string_enum {
                 }
             }
         }
+        impl TryFrom<&str> for $name {
+            type Error = Error;
+            fn try_from(s: &str) -> Result<Self> {
+                Self::from_str(s)
+            }
+        }
     };
 }
 
 string_enum! {
     /// All 115 canonical `@schemd/core` component kinds.
+    #[non_exhaustive]
     pub enum ComponentKind {
         Resistor => "resistor",
         Capacitor => "capacitor",
@@ -168,11 +181,13 @@ string_enum! {
 
 impl ComponentKind {
     /// Return the schema metadata for this kind.
+    #[must_use]
     pub fn schema(self) -> Schema {
         schema(self.as_str()).expect("every ComponentKind has a generated schema")
     }
 
     /// Return the domain family of this component kind.
+    #[must_use]
     pub fn family(self) -> Family {
         self.schema().family
     }
@@ -201,6 +216,7 @@ string_enum! {
 
 string_enum! {
     /// Built-in semantic color tokens.
+    #[non_exhaustive]
     pub enum SemanticColor {
         Amber => "amber",
         Blue => "blue",
@@ -214,6 +230,7 @@ string_enum! {
 
 string_enum! {
     /// Wire stroke style.
+    #[non_exhaustive]
     pub enum Stroke {
         Solid => "solid",
         Dashed => "dashed",
@@ -222,6 +239,7 @@ string_enum! {
 
 string_enum! {
     /// Wire signal domain.
+    #[non_exhaustive]
     pub enum SignalKind {
         Electrical => "electrical",
         Digital => "digital",
@@ -232,6 +250,7 @@ string_enum! {
 
 string_enum! {
     /// Wire endpoint marker shape.
+    #[non_exhaustive]
     pub enum Marker {
         None => "none",
         Arrow => "arrow",
@@ -245,6 +264,7 @@ string_enum! {
 
 string_enum! {
     /// UML relationship kinds.
+    #[non_exhaustive]
     pub enum UmlRelation {
         Association => "association",
         Dependency => "dependency",
@@ -280,6 +300,7 @@ string_enum! {
 
 string_enum! {
     /// Resistor variants (`type=...`).
+    #[non_exhaustive]
     pub enum ResistorType {
         Fixed => "fixed",
         Variable => "variable",
@@ -292,6 +313,7 @@ string_enum! {
 
 string_enum! {
     /// Capacitor variants (`type=...`).
+    #[non_exhaustive]
     pub enum CapacitorType {
         Fixed => "fixed",
         Variable => "variable",
@@ -301,6 +323,7 @@ string_enum! {
 
 string_enum! {
     /// Inductor variants (`type=...`).
+    #[non_exhaustive]
     pub enum InductorType {
         Fixed => "fixed",
         Coupled => "coupled",
@@ -310,6 +333,7 @@ string_enum! {
 
 string_enum! {
     /// Two-winding `transformer` core style (`core=...`).
+    #[non_exhaustive]
     pub enum TransformerCore {
         Iron => "iron",
         Air => "air",
@@ -318,6 +342,7 @@ string_enum! {
 
 string_enum! {
     /// Two-winding `transformer` polarity dot arrangement (`dots=...`).
+    #[non_exhaustive]
     pub enum TransformerDots {
         None => "none",
         Same => "same",
@@ -327,6 +352,7 @@ string_enum! {
 
 string_enum! {
     /// Diode variants (`type=...`).
+    #[non_exhaustive]
     pub enum DiodeType {
         Standard => "standard",
         Schottky => "schottky",
@@ -341,6 +367,7 @@ string_enum! {
 
 string_enum! {
     /// Transistor variants (`type=...`).
+    #[non_exhaustive]
     pub enum TransistorType {
         Npn => "npn",
         Pnp => "pnp",
@@ -355,6 +382,7 @@ string_enum! {
 
 string_enum! {
     /// Source variants (`type=...`).
+    #[non_exhaustive]
     pub enum SourceType {
         VoltageDc => "voltage-dc",
         VoltageAc => "voltage-ac",
@@ -371,6 +399,7 @@ string_enum! {
 
 string_enum! {
     /// Switch variants (`type=...`).
+    #[non_exhaustive]
     pub enum SwitchType {
         Spst => "spst",
         SpstClosed => "spst-closed",
@@ -383,6 +412,7 @@ string_enum! {
 
 string_enum! {
     /// Ground symbol styles (`style=...`).
+    #[non_exhaustive]
     pub enum GroundStyle {
         Signal => "signal",
         Earth => "earth",
@@ -392,6 +422,7 @@ string_enum! {
 
 string_enum! {
     /// Amplifier variants (`type=...`).
+    #[non_exhaustive]
     pub enum AmplifierType {
         Opamp => "opamp",
         Comparator => "comparator",
@@ -402,8 +433,11 @@ string_enum! {
 /// A component or wire color value.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Color {
+    /// A built-in semantic color token (`#amber`, `#blue`, etc.).
     Semantic(SemanticColor),
+    /// A literal CSS color value (`#1d4ed8`, `rgb(...)`, etc.).
     Css(String),
+    /// A custom theme color alias (`#power-rail`).
     Alias(String),
 }
 
@@ -415,11 +449,13 @@ impl Default for Color {
 
 impl Color {
     /// Create a CSS color (e.g. `"#ff6600"`, `"rgb(10, 20, 30)"`).
+    #[must_use]
     pub fn css(value: impl Into<String>) -> Self {
         Self::Css(value.into())
     }
 
     /// Create a custom semantic alias (e.g. `"power-rail"` -> `#power-rail`).
+    #[must_use]
     pub fn alias(name: impl Into<String>) -> Self {
         let s = name.into();
         Self::Alias(s.trim_start_matches('#').to_owned())
@@ -444,6 +480,20 @@ impl Color {
     }
 }
 
+impl FromStr for Color {
+    type Err = Error;
+    fn from_str(s: &str) -> Result<Self> {
+        Self::parse_dsl(s)
+    }
+}
+
+impl TryFrom<&str> for Color {
+    type Error = Error;
+    fn try_from(s: &str) -> Result<Self> {
+        Self::parse_dsl(s)
+    }
+}
+
 impl From<SemanticColor> for Color {
     fn from(c: SemanticColor) -> Self {
         Self::Semantic(c)
@@ -463,11 +513,15 @@ impl fmt::Display for Color {
 /// A `component.port` endpoint in an AST connection or `expose` declaration.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Endpoint {
+    /// Component identifier.
     pub component: String,
+    /// Port name or alias on that component.
     pub port: String,
 }
 
 impl Endpoint {
+    /// Create a new `component.port` endpoint.
+    #[must_use]
     pub fn new(component: impl Into<String>, port: impl Into<String>) -> Self {
         Self {
             component: component.into(),
@@ -491,18 +545,26 @@ impl fmt::Display for Endpoint {
 /// One relative placement constraint in a typed AST.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlacementRelation {
+    /// Relation direction or alignment kind.
     pub kind: PlacementKind,
+    /// Target component identifier.
     pub target: String,
+    /// Optional anchor port on the target component.
     pub port: Option<String>,
+    /// Optional explicit spacing distance in user units (`by <gap>`).
     pub gap: Option<f64>,
+    /// Optional port on the placed component (`at <own_port>`).
     pub own_port: Option<String>,
 }
 
 /// Component placement specification in a typed AST.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub enum Placement {
+    /// Explicit center coordinate `at (x, y)`.
     At(Point),
+    /// One or more relative placement constraints.
     Relative(Vec<PlacementRelation>),
+    /// Automatic draft placement.
     #[default]
     Draft,
 }
@@ -543,11 +605,17 @@ impl Placement {
 /// Typed component declaration.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComponentDecl {
+    /// Component symbol kind.
     pub kind: ComponentKind,
+    /// Unique identifier within the schematic or subcircuit.
     pub id: String,
+    /// Optional display value/label (supports schemd micro-math syntax).
     pub label: Option<String>,
+    /// Placement strategy (`at`, relative, or draft).
     pub placement: Placement,
+    /// Semantic token, alias, or CSS color.
     pub color: Color,
+    /// Bracketed `key=value` options.
     pub options: Vec<(String, String)>,
 }
 
@@ -577,18 +645,31 @@ impl ComponentDecl {
 /// Typed wire / UML relation declaration.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConnectionDecl {
+    /// Starting `component.port` endpoint.
     pub from: Endpoint,
+    /// Ending `component.port` endpoint.
     pub to: Endpoint,
+    /// Wire stroke color.
     pub color: Color,
+    /// Routing curve (`line`, `ortho`, or `bezier`).
     pub curve: Curve,
+    /// Optional stroke style (`solid` or `dashed`).
     pub stroke: Option<Stroke>,
+    /// Optional signal domain (`electrical`, `digital`, `quantum`, `classical`).
     pub signal: Option<SignalKind>,
+    /// Optional UML relationship stereotype.
     pub relation: Option<UmlRelation>,
+    /// Optional start-endpoint marker.
     pub marker_start: Option<Marker>,
+    /// Optional end-endpoint marker.
     pub marker_end: Option<Marker>,
+    /// Optional explicit net name.
     pub net: Option<String>,
+    /// Optional bus width.
     pub width: Option<u16>,
+    /// Whether this wire branches from/into an existing trunk on the same net.
     pub trunk: bool,
+    /// Optional wire callout label.
     pub label: Option<String>,
 }
 
@@ -648,9 +729,13 @@ impl ConnectionDecl {
 /// Typed subcircuit instantiation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SubcircuitInstance {
+    /// Name of the referenced `subcircuit` block.
     pub subcircuit: String,
+    /// Instance identifier prefix.
     pub id: String,
+    /// Instance placement specification.
     pub placement: Placement,
+    /// Parameter overrides passed in brackets.
     pub params: Vec<(String, String)>,
 }
 
@@ -674,11 +759,17 @@ impl SubcircuitInstance {
 /// Typed reusable `subcircuit` block declaration.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SubcircuitDecl {
+    /// Subcircuit block name.
     pub name: String,
+    /// Parameter declarations `(name, optional_default)`.
     pub params: Vec<(String, Option<String>)>,
+    /// Components declared inside the block.
     pub components: Vec<ComponentDecl>,
+    /// Nested subcircuit instances inside the block.
     pub instances: Vec<SubcircuitInstance>,
+    /// Internal connections inside the block.
     pub connections: Vec<ConnectionDecl>,
+    /// External ports exposed as `(public_port, internal_endpoint)`.
     pub exposes: Vec<(String, Endpoint)>,
 }
 
@@ -724,13 +815,21 @@ impl SubcircuitDecl {
 /// Complete typed AST for a schemd schematic document.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SchematicAst {
+    /// Accessible title emitted in `<title>`.
     pub title: String,
+    /// Optional fixed sheet dimensions `(width, height)`.
     pub bounds: Option<(u32, u32)>,
+    /// Symbol drafting standard (`ieee` or `iec`).
     pub standard: Standard,
+    /// Label visibility policy.
     pub labels: Labels,
+    /// Reusable `subcircuit` block definitions.
     pub subcircuits: Vec<SubcircuitDecl>,
+    /// Top-level component declarations.
     pub components: Vec<ComponentDecl>,
+    /// Top-level subcircuit instances.
     pub instances: Vec<SubcircuitInstance>,
+    /// Top-level connections.
     pub connections: Vec<ConnectionDecl>,
 }
 
@@ -751,6 +850,7 @@ impl Default for SchematicAst {
 
 impl SchematicAst {
     /// Serialize this typed AST to canonical schemd DSL source text.
+    #[must_use]
     pub fn to_dsl(&self) -> String {
         let mut out = String::new();
         for sc in &self.subcircuits {
@@ -778,6 +878,7 @@ impl SchematicAst {
     }
 
     /// Format the matching Markdown fence info string (without backticks).
+    #[must_use]
     pub fn fence(&self) -> String {
         let mut out = String::from("schemd");
         match self.bounds {
@@ -800,6 +901,7 @@ impl SchematicAst {
     }
 
     /// Build `Options` referencing this AST's header fields.
+    #[must_use]
     pub fn options(&self, limits: Limits) -> Options<'_> {
         Options {
             title: &self.title,
@@ -813,6 +915,7 @@ impl SchematicAst {
 
 impl Component<'_> {
     /// Return the strongly typed [`ComponentKind`] for this component.
+    #[must_use]
     pub fn typed_kind(&self) -> ComponentKind {
         ComponentKind::from_str(self.kind).expect("compiled component kind is always valid")
     }
@@ -820,6 +923,7 @@ impl Component<'_> {
 
 impl Document<'_> {
     /// Convert this validated, compiled document into a strongly typed [`SchematicAst`].
+    #[must_use]
     pub fn to_ast(&self) -> SchematicAst {
         let components = self
             .components

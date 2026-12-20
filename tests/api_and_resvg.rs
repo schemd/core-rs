@@ -393,3 +393,65 @@ resistor:R2 \"VeryLongLabelName\" at (200, 240) #amber";
     assert!(!overlaps.is_empty());
     assert!(overlaps.iter().any(|o| o.suggested_label_pos.is_some()));
 }
+
+#[test]
+fn from_str_and_try_from_traits_roundtrip() {
+    assert_eq!(Standard::try_from("iec").unwrap(), Standard::Iec);
+    assert_eq!(Standard::try_from("ieee").unwrap(), Standard::Ieee);
+    assert!(Standard::try_from("ansi").is_err());
+
+    assert_eq!(Labels::try_from("both").unwrap(), Labels::Both);
+    assert_eq!(Labels::try_from("id").unwrap(), Labels::Id);
+    assert_eq!(Labels::try_from("value").unwrap(), Labels::Value);
+    assert_eq!(Labels::try_from("none").unwrap(), Labels::None);
+    assert!(Labels::try_from("all").is_err());
+
+    assert_eq!(Curve::try_from("ortho").unwrap(), Curve::Ortho);
+    assert_eq!(Curve::try_from("bezier").unwrap(), Curve::Bezier);
+    assert_eq!(Curve::try_from("line").unwrap(), Curve::Line);
+    assert!(Curve::try_from("spline").is_err());
+
+    assert_eq!(
+        Color::try_from("#amber").unwrap(),
+        Color::Semantic(SemanticColor::Amber)
+    );
+    assert_eq!(
+        Color::try_from("#1d4ed8").unwrap(),
+        Color::Css("#1d4ed8".to_owned())
+    );
+    assert_eq!(
+        ComponentKind::try_from("transformer").unwrap(),
+        ComponentKind::Transformer
+    );
+}
+
+#[test]
+fn adversarial_inputs_never_panic() {
+    let corpus = [
+        "",
+        "   \n\t\r\n",
+        "// only comment",
+        "resistor:R1 \"unterminated",
+        "subcircuit A {\n  A:X at (0,0)\n}\nA:Y at (0,0)",
+        "subcircuit A [x=1] {\n  resistor:R1 \"{{x}}\" at (0,0) #amber\n}\nA:U1 at (1e308, -1e308)",
+        "resistor:R1 at (NaN, inf) #amber",
+        "resistor:R1 right-of R2 by -50 #amber\nresistor:R2 right-of R1 #amber",
+        "R1.out -> -> -> #blue [width=99999999999999999999999]",
+        "ic:U1 at (100,100) #cyan [left=,,,,,,,,,,,,,,,,,,,,]",
+        "resistor:R1 \"\\Omega_{a^{b_{c}}}\" at (100,100) #rgb(999,999,999)",
+        "resistor:R1 at (100,100) #amber [type=fixed type=variable]",
+    ];
+    let mut compiler = Compiler::default();
+    for &sample in &corpus {
+        let _ = compile(sample);
+        let _ = compiler.compile(sample);
+        let errs = compiler.diagnose(sample, Options::default());
+        let _ = render_diagnostics(sample, &errs);
+        let _ = parse_fence(sample);
+        let _ = patch_source(sample, &[]);
+        #[cfg(feature = "svg")]
+        {
+            let _ = parse_schematic_svg(sample);
+        }
+    }
+}

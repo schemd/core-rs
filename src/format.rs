@@ -1,6 +1,9 @@
 use super::*;
 use std::fmt::Write;
+/// Geometry snapshot format version emitted by [`Document::snapshot`].
 pub const SNAPSHOT_VERSION: u8 = 1;
+/// Format a numeric coordinate matching `@schemd/core`'s canonical 3-decimal rounding.
+#[must_use]
 pub fn format_number(n: f64) -> String {
     (((n * 1000. + 0.5).floor() / 1000.) + 0.).to_string()
 }
@@ -34,6 +37,7 @@ pub(crate) fn color(s: &str) -> (&'static str, String) {
         v,
     )
 }
+/// Validate and classify a color token as `("token" | "alias" | "css", canonical_value)`.
 pub fn parse_color(s: &str) -> Result<(&'static str, String)> {
     if !parse::valid_color(s.trim()) {
         return Err(err(Code::Option, 1, "invalid color"));
@@ -59,6 +63,8 @@ pub(crate) fn bracket(options: &[String]) -> String {
     }
 }
 impl Wire<'_> {
+    /// Anchor point for this wire's callout label.
+    #[must_use]
     pub fn label_point(&self) -> Point {
         if let [a, b, c, d] = self.points.as_slice() {
             if self.curve == Curve::Bezier {
@@ -82,6 +88,8 @@ impl Wire<'_> {
         }
         self.points.last().copied().unwrap_or_default()
     }
+    /// Bounding rectangle of this wire's callout label, if present.
+    #[must_use]
     pub fn label_rect(&self) -> Option<Rect> {
         let half = milli(text_width(self.label()?, 11., false) / 2. + 3.);
         let p = self.label_point();
@@ -92,6 +100,8 @@ impl Wire<'_> {
             b: p.y,
         })
     }
+    /// Routed polyline vertices including expanded bridge arc points.
+    #[must_use]
     pub fn vertices(&self) -> Cow<'_, [Point]> {
         if self.bridges.is_empty() {
             return Cow::Borrowed(&self.points);
@@ -108,6 +118,8 @@ impl Wire<'_> {
         }
         Cow::Owned(out)
     }
+    /// Resolved `(start_marker, end_marker)` names for this wire.
+    #[must_use]
     pub fn markers(&self) -> (&str, &str) {
         let rel = self.option("relation").unwrap_or("");
         (
@@ -131,10 +143,14 @@ impl Wire<'_> {
             Some("dependency" | "realization" | "return" | "include" | "extend")
         )
     }
+    /// Whether this wire should be rendered with a dashed stroke.
+    #[must_use]
     pub fn dashed(&self) -> bool {
         self.option("stroke")
             .map_or_else(|| self.default_dash(), |s| s == "dashed")
     }
+    /// Effective callout label text (explicit `label=...` or UML stereotype).
+    #[must_use]
     pub fn label(&self) -> Option<&str> {
         self.option("label").or(match self.option("relation") {
             Some("include") => Some("«include»"),
@@ -142,6 +158,8 @@ impl Wire<'_> {
             _ => None,
         })
     }
+    /// Canonical curve name (`"line"`, `"ortho"`, or `"bezier"`).
+    #[must_use]
     pub fn curve_name(&self) -> &'static str {
         match self.curve {
             Curve::Line => "line",
@@ -151,6 +169,8 @@ impl Wire<'_> {
     }
 }
 impl Component<'_> {
+    /// Format this component as a canonical single-line schemd declaration.
+    #[must_use]
     pub fn declaration(&self, standard: Standard) -> String {
         let mut opts = vec![];
         let ty = self.option("type");
@@ -252,12 +272,18 @@ impl Component<'_> {
     }
 }
 impl Document<'_> {
+    /// Format a [`Terminal`] as `"<component_id>.<port>"`.
+    #[must_use]
     pub fn endpoint(&self, t: Terminal<'_>) -> String {
         format!("{}.{}", self.components[t.component].id, t.port)
     }
+    /// Format the entire document as canonical schemd DSL source using its own drafting standard.
+    #[must_use]
     pub fn format(&self) -> String {
         self.format_with(self.options.standard)
     }
+    /// Format the entire document as canonical schemd DSL source using `standard`.
+    #[must_use]
     pub fn format_with(&self, standard: Standard) -> String {
         let mut out = String::new();
         for c in &self.components {
@@ -329,6 +355,8 @@ impl Document<'_> {
         }
         ids
     }
+    /// Emit the canonical deterministic geometry snapshot matching `@schemd/core/snapshot`.
+    #[must_use]
     pub fn snapshot(&self) -> String {
         let Sheet {
             x,

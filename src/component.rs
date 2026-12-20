@@ -383,6 +383,7 @@ impl<'a> Component<'a> {
             .rotate(self.turn),
         }
     }
+    /// Iterate over all canonical [`Port`]s of this component in sheet coordinates.
     pub fn ports(&self) -> impl ExactSizeIterator<Item = Port<'a>> + '_ {
         self.pins.iter().map(|&pin| self.place(pin))
     }

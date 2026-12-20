@@ -1,1 +1,9 @@
 /target
+tools/*/target
+tools/*/Cargo.lock
+fuzz/target
+fuzz/Cargo.lock
+fuzz/artifacts
+fuzz/corpus
+integrations/*/target
+integrations/*/Cargo.lock

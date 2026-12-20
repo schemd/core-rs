@@ -15,9 +15,11 @@ pub struct Compiler {
 }
 
 impl Compiler {
+    /// Compile schemd source (including `subcircuit` definitions) with default [`Options`].
     pub fn compile<'a>(&'a mut self, source: &'a str) -> Result<Document<'a>> {
         self.compile_with(source, Options::default())
     }
+    /// Compile schemd source (including `subcircuit` definitions) with explicit [`Options`].
     pub fn compile_with<'a>(
         &'a mut self,
         source: &'a str,

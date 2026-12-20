@@ -1,0 +1,22 @@
+[workspace]
+
+[package]
+name = "schemd-typst-plugin"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+schemd-core = { path = "../.." }
+wasm-minimal-protocol = "0.2"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

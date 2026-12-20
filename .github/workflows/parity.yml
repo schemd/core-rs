@@ -1,0 +1,46 @@
+name: Core Parity
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: core-rs
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: schemd/core
+          path: core
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: schemd/web
+          path: web
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build @schemd/core
+        working-directory: core
+        run: npm ci && npm run build
+      - name: Run full docs parity against @schemd/core
+        working-directory: core-rs
+        run: node tools/compare.mjs
+      - name: Verify schemd-core.json matches latest core version
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const corePkg = JSON.parse(fs.readFileSync("core/package.json", "utf8"));
+            const manifest = JSON.parse(fs.readFileSync("core-rs/schemd-core.json", "utf8"));
+            if (manifest.core !== corePkg.version) {
+              console.error(`Parity drift: schemd-core.json targets ${manifest.core}, but schemd/core is ${corePkg.version}`);
+              process.exit(1);
+            }
+            console.log(`Parity verified against @schemd/core@${corePkg.version}`);
+          '

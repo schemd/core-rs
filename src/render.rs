@@ -7,22 +7,35 @@ use std::{
     collections::{HashMap, HashSet},
     fmt::Write,
 };
-#[derive(Clone, Copy, PartialEq, Default)]
+/// Output mode matching `@schemd/core`'s SVG renderer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Mode {
+    /// Minimal static `<figure>` / `<svg>` relying on external theme tokens.
     #[default]
     Static,
+    /// Includes an embedded `<style>` block defining default theme variables.
     EmbeddedCss,
+    /// Full semantic mode with `data-*` attributes and embedded source metadata for recovery.
     Full,
 }
-#[derive(Clone, Copy)]
+/// Options controlling `@schemd/core`-compatible SVG figure rendering.
+#[derive(Debug, Clone, Copy)]
 pub struct RenderOptions<'a> {
+    /// Output rendering mode (`Static`, `EmbeddedCss`, or `Full`).
     pub mode: Mode,
+    /// Emit a bare `<svg>` root instead of wrapping it in a `<figure>` container.
     pub standalone: bool,
+    /// Optional prefix prepended to generated marker/title IDs.
     pub id_prefix: &'a str,
+    /// Optional accessible `<desc>` override.
     pub description: Option<&'a str>,
+    /// Emit `data-node-*` hooks in [`Mode::Full`].
     pub nodes: bool,
+    /// Emit `data-port-*` hooks in [`Mode::Full`].
     pub ports: bool,
+    /// Emit `data-wire-*` hooks in [`Mode::Full`].
     pub wires: bool,
+    /// Optional explicit concrete palette override.
     pub palette: Option<Palette<'a>>,
 }
 impl Default for RenderOptions<'_> {

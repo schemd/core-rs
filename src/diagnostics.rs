@@ -5,48 +5,86 @@ use super::*;
 use std::fmt::Write;
 
 /// Stable fine-grained diagnostic sub-codes matching `@schemd/core/diagnostics`.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Subcode {
+    /// Two component bodies overlap.
     Overlap,
+    /// A wire passes too close to or through a component body.
     WireAgainstBody,
+    /// A wire passes too close to an unconnected component pin.
     WireAgainstFreePin,
+    /// No orthogonal route could be found between endpoints.
     WireNoRoute,
+    /// A wire violates clearance constraints.
     WireTooClose,
+    /// Two separate-net wires intersect illegally.
     WireRouteIntersects,
+    /// A wire endpoint marker intersects another element.
     WireMarkerIntersects,
+    /// Too many bridges are packed into one segment span.
     WireBridgeCrowded,
+    /// Orthogonal wire crossing limit exceeded.
     WireCrossingLimit,
+    /// Router work budget exceeded.
     WireComplexityLimit,
+    /// A routed wire extends outside explicit sheet bounds.
     WireOutOfBounds,
+    /// A component extends outside explicit sheet bounds.
     ComponentOutOfBounds,
+    /// Sheet bounds exceed the allowed maximum dimensions.
     SheetTooLarge,
+    /// Unknown component kind identifier.
     UnknownKind,
+    /// Reference to an undeclared component identifier.
     UnknownComponent,
+    /// Reference to a port that does not exist on the component.
     InvalidPort,
+    /// A wire connects a component directly to itself on the same pin or illegal loop.
     SelfConnection,
+    /// Duplicate component identifier.
     DuplicateId,
+    /// Duplicate option key in a bracketed attribute list.
     DuplicateOption,
+    /// Invalid or unrecognized option value.
     MalformedOption,
+    /// Invalid color token or CSS color literal.
     InvalidColor,
+    /// Missing required color token.
     MissingColor,
+    /// Bus net requires an explicit `width=...` attribute.
     BusWidthRequired,
+    /// Conflicting bus widths on connected wires.
     BusWidthMismatch,
+    /// Circular dependency between relative placements.
     PlacementCycle,
+    /// Relative placement chain exceeds maximum depth.
     PlacementDepthLimit,
+    /// Relative placement references an unknown component.
     PlacementUnknownRef,
+    /// Relative placement references an invalid port.
     PlacementInvalidPort,
+    /// Component placement references itself.
     PlacementSelfRef,
+    /// Relative placement specifies a negative gap.
     PlacementNegativeGap,
+    /// Invalid subcircuit definition, expansion, or unsupported usage.
     SubcircuitError,
+    /// Source document declares no components.
     EmptyDocument,
+    /// Malformed declaration or statement syntax.
     InvalidSource,
+    /// Invalid sheet or fence options.
     InvalidOptions,
+    /// Serialized SVG exceeded `Limits::svg_output_bytes`.
     SvgByteLimit,
+    /// Uncategorized diagnostic.
     Other,
 }
 
 impl Subcode {
     /// Kebab-case identifier matching `@schemd/core/diagnostics`.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Overlap => "overlap",
@@ -97,6 +135,7 @@ impl fmt::Display for Subcode {
 
 impl Code {
     /// Lowercase category name matching the `@schemd/core` semantic contract.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Syntax => "syntax",
@@ -120,6 +159,7 @@ impl fmt::Display for Code {
 
 impl Error {
     /// Construct a new diagnostic error.
+    #[must_use]
     pub fn new(code: Code, line: usize, message: impl Into<Cow<'static, str>>) -> Self {
         Self {
             code,
@@ -133,12 +173,14 @@ impl Error {
     }
 
     /// Attach a fine-grained diagnostic sub-code.
+    #[must_use]
     pub fn with_subcode(mut self, subcode: Subcode) -> Self {
         self.subcode = subcode;
         self
     }
 
     /// Attach a 1-based column span (`column..end_column`).
+    #[must_use]
     pub fn with_span(mut self, column: usize, end_column: usize) -> Self {
         self.column = Some(column);
         self.end_column = Some(end_column.max(column + 1));
@@ -146,6 +188,7 @@ impl Error {
     }
 
     /// Attach an actionable repair hint.
+    #[must_use]
     pub fn with_hint(mut self, hint: impl Into<Cow<'static, str>>) -> Self {
         self.hint = Some(hint.into());
         self
@@ -153,6 +196,7 @@ impl Error {
 
     /// Render a human-friendly diagnostic report with source snippet, gutter,
     /// caret underline, and optional repair hint.
+    #[must_use]
     pub fn render_report(&self, source: &str) -> String {
         let mut out = String::with_capacity(160);
         let _ = writeln!(
@@ -194,6 +238,7 @@ impl Error {
 }
 
 /// Render multiple diagnostics against `source` into a single human-readable report.
+#[must_use]
 pub fn render_diagnostics(source: &str, errors: &[Error]) -> String {
     let mut out = String::new();
     for (i, err) in errors.iter().enumerate() {
@@ -336,6 +381,7 @@ fn segment_hits_rect(a: Point, b: Point, r: Rect) -> bool {
 impl Document<'_> {
     /// Detect pure-geometry overlaps between component labels and other bodies,
     /// labels, or routed wires, suggesting a clear `label-pos` when available.
+    #[must_use]
     pub fn check_label_overlaps(&self) -> Vec<LabelOverlap> {
         let bodies: Vec<Rect> = self.components.iter().map(Component::body).collect();
         let all_labels: Vec<[Option<(&'static str, Rect)>; 2]> = self
@@ -396,6 +442,7 @@ impl Document<'_> {
 
 /// Diagnose a flat diagram without stopping at the first syntax or reference error.
 /// Never panics; returns an empty `Vec` when the diagram compiles cleanly.
+#[must_use]
 pub fn diagnose(source: &str, options: Options<'_>) -> Vec<Error> {
     parse::diagnose_document(source, options, &[])
 }
@@ -403,6 +450,7 @@ pub fn diagnose(source: &str, options: Options<'_>) -> Vec<Error> {
 impl Compiler {
     /// Diagnose an arbitrary diagram (including `subcircuit` definitions),
     /// collecting all recoverable diagnostics in one pass.
+    #[must_use]
     pub fn diagnose(&mut self, source: &str, options: Options<'_>) -> Vec<Error> {
         if !source.contains("subcircuit") {
             return parse::diagnose_document(source, options, &[]);

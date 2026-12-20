@@ -3,41 +3,70 @@ use layout::Place;
 use parse::{placement, quoted, tail, word};
 use std::collections::HashMap;
 
+/// Semantic source edit operation applied by [`patch_source`].
 #[derive(Debug, Clone, Copy)]
 pub enum Edit<'a> {
+    /// Insert a new component declaration.
     AddComponent {
+        /// Component kind (e.g. `"resistor"`).
         kind: &'a str,
+        /// Unique component identifier.
         id: &'a str,
+        /// Optional display label (empty for none).
         label: &'a str,
+        /// Optional explicit center coordinates (draft placement when `None`).
         at: Option<Point>,
+        /// Color token, alias, or CSS color.
         color: &'a str,
+        /// Bracketed `key=value` options.
         options: &'a [(&'a str, &'a str)],
     },
+    /// Remove an existing component declaration by ID.
     RemoveComponent {
+        /// Component identifier to remove.
         id: &'a str,
+        /// Also remove any connections referencing `id`.
         remove_connections: bool,
     },
+    /// Update a component's placement to explicit coordinates.
     Move {
+        /// Component identifier to move.
         id: &'a str,
+        /// New center coordinates.
         at: Point,
     },
+    /// Replace or clear a component's display label.
     SetLabel {
+        /// Component identifier to update.
         id: &'a str,
+        /// New label text (empty clears the label).
         label: &'a str,
     },
+    /// Set or remove one bracketed option on a component.
     SetOption {
+        /// Component identifier to update.
         id: &'a str,
+        /// Option key.
         key: &'a str,
+        /// New value (`None` removes the option).
         value: Option<&'a str>,
     },
+    /// Append a new connection between two endpoints.
     AddConnection {
+        /// Source `component.port` endpoint.
         from: &'a str,
+        /// Target `component.port` endpoint.
         to: &'a str,
+        /// Wire stroke color.
         color: &'a str,
+        /// Bracketed connection tokens (e.g. `"ortho"`, `"net=VCC"`).
         options: &'a [&'a str],
     },
+    /// Remove connections matching `(from, to)`.
     RemoveConnection {
+        /// Source `component.port` endpoint.
         from: &'a str,
+        /// Target `component.port` endpoint.
         to: &'a str,
     },
 }

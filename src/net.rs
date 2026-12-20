@@ -195,13 +195,36 @@ pub(super) fn connect<'a>(
 }
 
 /// Optional design-rule checks. Indices refer to the originating document.
+#[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Finding {
-    ShortedSupply { net: usize },
-    MultipleDrivers { net: usize },
-    DuplicateConnection { first: usize, line: usize },
-    UnconnectedComponent { component: usize },
-    DisconnectedSubcircuit { groups: usize },
+    /// Two or more power/supply sources are tied to the same net.
+    ShortedSupply {
+        /// Index into [`Document::nets`].
+        net: usize,
+    },
+    /// Multiple active drivers share one net.
+    MultipleDrivers {
+        /// Index into [`Document::nets`].
+        net: usize,
+    },
+    /// Duplicate connection between the same pair of endpoints.
+    DuplicateConnection {
+        /// Line number of the first occurrence.
+        first: usize,
+        /// Line number of the duplicate occurrence.
+        line: usize,
+    },
+    /// Component has no attached wires.
+    UnconnectedComponent {
+        /// Index into [`Document::components`].
+        component: usize,
+    },
+    /// Circuit splits into multiple disconnected electrical subgraphs.
+    DisconnectedSubcircuit {
+        /// Number of disconnected component groups.
+        groups: usize,
+    },
 }
 
 impl Document<'_> {

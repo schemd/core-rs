@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "language": "Rust",
+  "name": "schemd-core",
+  "core": "1.9.0",
+  "digest": "97a333f038435950b54cac55698c124f1aef66932d079c4ba5dc34ada8b421f4"
+}

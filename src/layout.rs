@@ -1,25 +1,40 @@
 use super::*;
 use std::collections::HashMap;
 
+/// Parsed component placement strategy stored on [`Document::placements`].
 #[derive(Debug)]
 pub enum Place<'a> {
+    /// Explicit coordinates `at (x, y)`.
     At(Point),
+    /// One or more relative placement constraints.
     Relative(Vec<Relation<'a>>),
+    /// Automatic draft layout.
     Draft,
 }
+/// One parsed relative placement relation.
 #[derive(Debug)]
 pub struct Relation<'a> {
+    /// Direction or alignment keyword (e.g. `"right-of"`, `"aligned-y"`).
     pub kind: &'a str,
+    /// Target component identifier.
     pub id: &'a str,
+    /// Optional target port name.
     pub port: Option<&'a str>,
+    /// Optional explicit gap distance.
     pub gap: Option<f64>,
+    /// Optional local anchor port (`at <port>`).
     pub at: Option<&'a str>,
 }
+/// Axis-aligned bounding rectangle in schematic user units.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Rect {
+    /// Left edge (`min x`).
     pub l: f64,
+    /// Top edge (`min y`).
     pub t: f64,
+    /// Right edge (`max x`).
     pub r: f64,
+    /// Bottom edge (`max y`).
     pub b: f64,
 }
 impl Rect {
@@ -52,11 +67,16 @@ impl Rect {
         p.x >= self.l && p.x <= self.r && p.y >= self.t && p.y <= self.b
     }
 }
+/// Positioned text label anchor relative to a component center.
 #[derive(Debug)]
 pub struct Label<'a> {
+    /// Label text (empty when suppressed).
     pub text: &'a str,
+    /// Horizontal offset from component center.
     pub x: f64,
+    /// Vertical baseline offset from component center.
     pub y: f64,
+    /// SVG `text-anchor` value (`"start"`, `"middle"`, or `"end"`).
     pub anchor: &'static str,
 }
 impl Component<'_> {
@@ -67,6 +87,8 @@ impl Component<'_> {
             y: p.y.abs(),
         }
     }
+    /// Resolved `[id, value]` label anchors relative to this component's center.
+    #[must_use]
     pub fn text(&self) -> [Label<'_>; 2] {
         self.anchors(false, self.labels, None)
     }
@@ -129,10 +151,14 @@ impl Component<'_> {
             },
         ]
     }
+    /// Component symbol body bounding box in sheet coordinates.
+    #[must_use]
     pub fn body(&self) -> Rect {
         let p = self.size();
         Rect::at(self.center, p.x, p.y)
     }
+    /// Full component bounding box including both ID and value labels.
+    #[must_use]
     pub fn rectangle(&self) -> Rect {
         self.measure(false, Labels::Both)
     }

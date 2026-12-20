@@ -1,16 +1,25 @@
 //! Shared label parsing, plain text, font metrics and SVG spans.
 use super::*;
+/// Script style of a parsed micro-math label segment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Script {
+    /// Normal baseline text.
     Text,
+    /// Lowered subscript text (`_...`).
     Subscript,
+    /// Raised superscript text (`^...`).
     Superscript,
 }
+/// One styled text run produced by [`parse_math_label`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Segment {
+    /// Baseline, subscript, or superscript role.
     pub kind: Script,
+    /// Resolved Unicode text for this run.
     pub value: String,
+    /// Relative font scale factor (e.g. `1.0` or `0.72`).
     pub scale: f64,
+    /// Vertical baseline shift in ems.
     pub shift: f64,
 }
 
@@ -34,6 +43,8 @@ fn special(s: &str) -> bool {
     s.bytes()
         .any(|b| matches!(b, b'\\' | b'{' | b'}' | b'^' | b'_'))
 }
+/// Parse schemd micro-math syntax (Greek commands, subscripts, superscripts) into [`Segment`] runs.
+#[must_use]
 pub fn parse_math_label(s: &str) -> Vec<Segment> {
     let mut result: Vec<Segment> = vec![];
     let mut stack = vec![];
@@ -137,12 +148,16 @@ pub fn parse_math_label(s: &str) -> Vec<Segment> {
     }
     result
 }
+/// Flatten a micro-math label into plain Unicode text without markup.
+#[must_use]
 pub fn math_label_text(s: &str) -> Cow<'_, str> {
     if !special(s) {
         return Cow::Borrowed(s);
     }
     Cow::Owned(parse_math_label(s).into_iter().map(|p| p.value).collect())
 }
+/// Count rendered Unicode scalar glyphs in a micro-math label.
+#[must_use]
 pub fn math_label_glyph_length(s: &str) -> usize {
     math_label_text(s).chars().count()
 }
@@ -177,6 +192,8 @@ fn measure(s: &str) -> f64 {
     }
     sum as f64 / 100.
 }
+/// Estimate rendered text advance width in schematic user units for a given font size.
+#[must_use]
 pub fn text_width(s: &str, size: f64, bold: bool) -> f64 {
     let em = if special(s) {
         parse_math_label(s)
@@ -188,6 +205,8 @@ pub fn text_width(s: &str, size: f64, bold: bool) -> f64 {
     };
     milli(em * size * if bold { 1.043 } else { 1. })
 }
+/// Round a floating-point coordinate to three decimal places (nearest 0.001).
+#[must_use]
 pub fn milli(n: f64) -> f64 {
     (n * 1000.).round() / 1000. + 0.
 }
@@ -222,7 +241,9 @@ pub(crate) fn spans(out: &mut impl fmt::Write, s: &str) -> fmt::Result {
     }
     Ok(())
 }
+/// Render a micro-math label to SVG `<tspan>` markup matching `@schemd/core`.
 #[cfg(feature = "svg")]
+#[must_use]
 pub fn render_math_label(s: &str) -> String {
     let mut buf = String::new();
     spans(&mut buf, s).unwrap();

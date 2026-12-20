@@ -1,14 +1,23 @@
 use super::*;
 
+/// Natural-language summary of a compiled [`Document`].
 #[derive(Debug, PartialEq, Eq)]
 pub struct Description {
+    /// One-sentence summary of the schematic.
     pub headline: String,
+    /// Human-readable component inventory sentence.
     pub inventory: String,
+    /// Per-net or per-relation connection sentences.
     pub connections: Vec<String>,
+    /// Complete multi-sentence prose description.
     pub text: String,
+    /// Distinct signal domains present in wired nets.
     pub domains: Vec<String>,
+    /// Total component count.
     pub components: usize,
+    /// Total net count.
     pub nets: usize,
+    /// Total wire count.
     pub wires: usize,
 }
 fn count(n: usize) -> String {
@@ -18,6 +27,8 @@ fn count(n: usize) -> String {
     .get(n)
     .map_or_else(|| n.to_string(), |s| s.to_string())
 }
+/// Join English phrases with Oxford-comma formatting (`"a, b, and c"`).
+#[must_use]
 pub fn join_phrases(items: &[String]) -> String {
     match items {
         [] => String::new(),
@@ -55,6 +66,8 @@ fn plural(n: &str) -> String {
     }
 }
 impl Document<'_> {
+    /// Generate a deterministic natural-language [`Description`] of this schematic.
+    #[must_use]
     pub fn describe(&self) -> Description {
         let mut domains = self
             .nets

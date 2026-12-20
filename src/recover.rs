@@ -1,35 +1,60 @@
 use super::*;
 use std::fmt::Write;
 
+/// A component recovered from a full-mode schemd SVG.
 #[derive(Debug)]
 pub struct RecoveredNode {
+    /// Component identifier.
     pub id: String,
+    /// Canonical component kind.
     pub kind: String,
+    /// Component display label.
     pub label: String,
+    /// Recovered center coordinates.
     pub center: Point,
+    /// Original one-based source line.
     pub line: usize,
+    /// Optional quarter-turn orientation string.
     pub orientation: Option<String>,
+    /// Optional `fit` attribute value.
     pub fit: Option<String>,
+    /// Recovered color token or CSS value.
     pub color: String,
 }
+/// A wire or relation recovered from a full-mode schemd SVG.
 #[derive(Debug)]
 pub struct RecoveredWire {
+    /// Source `component.port` endpoint.
     pub from: String,
+    /// Target `component.port` endpoint.
     pub to: String,
+    /// Original one-based source line.
     pub line: usize,
+    /// Wire routing curve.
     pub curve: Curve,
+    /// Recovered color token or CSS value.
     pub color: String,
+    /// Optional explicit net name.
     pub net: Option<String>,
+    /// Optional signal domain.
     pub signal: Option<String>,
+    /// Optional bus width.
     pub width: Option<u16>,
+    /// Whether this wire branched from a trunk.
     pub trunk: bool,
+    /// Start and end marker names.
     pub markers: [String; 2],
 }
+/// Result of decompiling a full-mode schemd SVG via [`parse_schematic_svg`].
 #[derive(Debug)]
 pub struct Recovery {
+    /// Recovered component nodes.
     pub components: Vec<RecoveredNode>,
+    /// Recovered wire connections.
     pub connections: Vec<RecoveredWire>,
+    /// Reconstructed schemd DSL source.
     pub source: String,
+    /// Categories of source metadata not preserved in SVG attributes.
     pub lost: Vec<&'static str>,
 }
 fn attr<'a>(tag: &'a str, key: &str) -> Option<&'a str> {

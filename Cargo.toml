@@ -1,14 +1,28 @@
 [package]
 name = "schemd-core"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
 homepage = "https://schemd.johnowolabiidogun.dev"
 repository = "https://github.com/schemd/core-rs"
+documentation = "https://docs.rs/schemd-core"
 description = "Native schemd parser, connectivity analysis and SVG compiler"
+keywords = ["schematic", "circuit", "svg", "electronics", "diagrams"]
 categories = ["compilers", "graphics", "parser-implementations"]
 include = ["src/**", "build.rs", "LICENSE", "README.md", "tests/regression.rs", "tests/api_and_resvg.rs", "benches/**", "Cargo.*"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/schemd-v{ version }-{ target }{ archive-suffix }"
+bin-dir = "schemd{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
 
 [features]
 default = ["svg"]

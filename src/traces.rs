@@ -21,6 +21,8 @@ fn inset(p: Point, q: Point, d: f64) -> Point {
     }
 }
 impl Wire<'_> {
+    /// Build the SVG `<path d="...">` data string for this wire (`visible = true` trims under open markers).
+    #[must_use]
     pub fn path_data(&self, visible: bool) -> String {
         let (a, b) = self.markers();
         let pts = &self.points;
