@@ -1,6 +1,17 @@
 # schemd-kicad
 
-Zero-dependency KiCad 6/7/8/9 (`.kicad_sch`) schematic importer and KiCad S-expression netlist (`.net`) exporter for [`schemd-core`](../../README.md).
+Zero-dependency KiCad 6/7/8/9 (`.kicad_sch`) schematic importer and KiCad S-expression netlist (`.net`) exporter for [`schemd-core`](https://crates.io/crates/schemd-core).
+
+- **Crate:** [crates.io/crates/schemd-kicad](https://crates.io/crates/schemd-kicad)
+- **Docs:** [docs.rs/schemd-kicad](https://docs.rs/schemd-kicad)
+
+## Installation
+
+```sh
+cargo add schemd-kicad
+# or install the CLI binary:
+cargo install schemd-kicad --features cli
+```
 
 ## Capabilities
 
@@ -17,6 +28,6 @@ Zero-dependency KiCad 6/7/8/9 (`.kicad_sch`) schematic importer and KiCad S-expr
 ## CLI
 
 ```sh
-cargo run --features cli -- import board.kicad_sch -o board.schemd
-cargo run --features cli -- export-netlist circuit.schemd -o circuit.net
+schemd-kicad import board.kicad_sch -o board.schemd
+schemd-kicad export-netlist circuit.schemd -o circuit.net
 ```

@@ -1,6 +1,17 @@
 # schemd-spice
 
-Zero-dependency SPICE netlist export and structural import for [`schemd-core`](../../README.md).
+Zero-dependency SPICE netlist export and structural import for [`schemd-core`](https://crates.io/crates/schemd-core).
+
+- **Crate:** [crates.io/crates/schemd-spice](https://crates.io/crates/schemd-spice)
+- **Docs:** [docs.rs/schemd-spice](https://docs.rs/schemd-spice)
+
+## Installation
+
+```sh
+cargo add schemd-spice
+# or install the CLI binary:
+cargo install schemd-spice --features cli
+```
 
 ## Capabilities
 
@@ -19,6 +30,6 @@ Zero-dependency SPICE netlist export and structural import for [`schemd-core`](.
 ## CLI
 
 ```sh
-cargo run --features cli -- export circuit.schemd -o circuit.cir
-cargo run --features cli -- import circuit.cir -o circuit.schemd
+schemd-spice export circuit.schemd --strict -o circuit.cir
+schemd-spice import circuit.cir --strict -o circuit.schemd
 ```

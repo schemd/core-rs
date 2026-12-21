@@ -97,8 +97,8 @@ target/small/schemd --emit json circuit.schemd
 
 ## Companion Crates & Integrations (in-repo, excluded from published `schemd-core`)
 
-- **SPICE interoperability (`schemd-spice`):** [`crates/schemd-spice/`](./crates/schemd-spice/) provides zero-dependency `schemd` → SPICE netlist export and structural SPICE → `schemd` import with netlist-equivalence verification and a CLI (`schemd-spice`).
-- **KiCad interoperability (`schemd-kicad`):** [`crates/schemd-kicad/`](./crates/schemd-kicad/) provides zero-dependency KiCad 6/7/8/9 (`.kicad_sch`) schematic import (with layout preservation, symbol mapping, IC fallback, and netlist-equivalence verification) plus KiCad `.net` netlist export and a CLI (`schemd-kicad`).
+- **SPICE interoperability (`schemd-spice`):** [`crates/schemd-spice/`](./crates/schemd-spice/) ([crates.io](https://crates.io/crates/schemd-spice) · [docs.rs](https://docs.rs/schemd-spice)) — `cargo add schemd-spice` for zero-dependency `schemd` → SPICE netlist export and structural SPICE → `schemd` import with netlist-equivalence verification and CLI (`cargo install schemd-spice --features cli`).
+- **KiCad interoperability (`schemd-kicad`):** [`crates/schemd-kicad/`](./crates/schemd-kicad/) ([crates.io](https://crates.io/crates/schemd-kicad) · [docs.rs](https://docs.rs/schemd-kicad)) — `cargo add schemd-kicad` for zero-dependency KiCad 6/7/8/9 (`.kicad_sch`) schematic import (layout preservation, symbol mapping, IC fallback, netlist verification), KiCad `.net` netlist export, and CLI (`cargo install schemd-kicad --features cli`).
 - **Typst WASM plugin:** [`integrations/typst-plugin/`](./integrations/typst-plugin/) renders `schemd` diagrams natively inside Typst documents via WebAssembly.
 - **mdBook preprocessor:** [`integrations/mdbook-schemd/`](./integrations/mdbook-schemd/) compiles fenced `` ```schemd `` blocks into self-contained SVGs during `mdbook build`.
 - **Real `resvg` verification:** [`tools/resvg-check/`](./tools/resvg-check/) rasterizes every component kind, palette, marker, and math label through `usvg` + `resvg`.
