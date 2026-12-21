@@ -220,6 +220,7 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             --title "schemd-spice ${GITHUB_REF_NAME#spice-}" \
+            --latest=false \
             --generate-notes
 
   publish-kicad:
@@ -253,4 +254,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             --title "schemd-kicad ${GITHUB_REF_NAME#kicad-}" \
+            --latest=false \
             --generate-notes
