@@ -95,8 +95,10 @@ target/small/schemd --emit json circuit.schemd
 - `--emit svg|json|snapshot|description|format|ast`
 - `--check` runs multi-error `Compiler::diagnose` and prints caret-annotated diagnostics and hints to stderr; `--warn-overlaps` reports geometric label overlaps.
 
-## Ecosystem Integrations (in-repo, excluded from published crate)
+## Companion Crates & Integrations (in-repo, excluded from published `schemd-core`)
 
+- **SPICE interoperability (`schemd-spice`):** [`crates/schemd-spice/`](./crates/schemd-spice/) provides zero-dependency `schemd` → SPICE netlist export and structural SPICE → `schemd` import with netlist-equivalence verification and a CLI (`schemd-spice`).
+- **KiCad interoperability (`schemd-kicad`):** [`crates/schemd-kicad/`](./crates/schemd-kicad/) provides zero-dependency KiCad 6/7/8/9 (`.kicad_sch`) schematic import (with layout preservation, symbol mapping, IC fallback, and netlist-equivalence verification) plus KiCad `.net` netlist export and a CLI (`schemd-kicad`).
 - **Typst WASM plugin:** [`integrations/typst-plugin/`](./integrations/typst-plugin/) renders `schemd` diagrams natively inside Typst documents via WebAssembly.
 - **mdBook preprocessor:** [`integrations/mdbook-schemd/`](./integrations/mdbook-schemd/) compiles fenced `` ```schemd `` blocks into self-contained SVGs during `mdbook build`.
 - **Real `resvg` verification:** [`tools/resvg-check/`](./tools/resvg-check/) rasterizes every component kind, palette, marker, and math label through `usvg` + `resvg`.

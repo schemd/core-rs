@@ -1,0 +1,22 @@
+# schemd-kicad
+
+Zero-dependency KiCad 6/7/8/9 (`.kicad_sch`) schematic importer and KiCad S-expression netlist (`.net`) exporter for [`schemd-core`](../../README.md).
+
+## Capabilities
+
+- **KiCad `.kicad_sch` → `schemd` (`import_kicad_sch`):**
+  - Zero-dependency S-expression parser with 1-based line tracking and nesting-depth bounds.
+  - Resolves embedded `lib_symbols` (including multi-unit sub-symbols and `(extends ...)` inheritance) and applies exact KiCad pin rotation and mirroring transforms.
+  - Extracts connectivity across wires, T-junctions, explicit `(junction ...)` dots, local/global/hierarchical labels, and global `power:*` symbols (without merging crossing wires that lack a junction).
+  - Maps standard `Device:*`, `power:*`, `Transistor_*`, `Amplifier_Operational:*`, `Switch:*`, and `Simulation_SPICE:*` symbols to native `schemd` primitives, and falls back to side-pinned `ic` components for arbitrary ICs and MCUs.
+  - Preserves KiCad layout coordinates (`LayoutMode::Preserve`, with automatic overlap-safe scaling) or delegates to `schemd`'s auto-layout (`LayoutMode::Auto`).
+  - Verifies topological netlist equivalence against `schemd-core` by default (`ImportOptions::verify_topology`).
+- **`schemd` → KiCad `.net` (`export_kicad_netlist`, `export_kicad_netlist_document`):**
+  - Emits KiCad S-expression netlists (`(export (version "E") ...)`) for PCB / inspection workflows.
+
+## CLI
+
+```sh
+cargo run --features cli -- import board.kicad_sch -o board.schemd
+cargo run --features cli -- export-netlist circuit.schemd -o circuit.net
+```

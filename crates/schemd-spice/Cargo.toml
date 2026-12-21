@@ -1,0 +1,34 @@
+[workspace]
+
+[package]
+name = "schemd-spice"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+homepage = "https://schemd.johnowolabiidogun.dev"
+repository = "https://github.com/schemd/core-rs"
+documentation = "https://docs.rs/schemd-spice"
+description = "Zero-dependency SPICE netlist export and structural import for schemd"
+keywords = ["schemd", "spice", "ngspice", "circuit", "netlist"]
+categories = ["compilers", "parser-implementations", "simulation"]
+include = ["src/**", "tests/**", "LICENSE", "README.md", "Cargo.*"]
+
+[dependencies]
+schemd-core = { version = "0.2.1", path = "../..", default-features = false }
+
+[features]
+default = []
+cli = []
+
+[[bin]]
+name = "schemd-spice"
+required-features = ["cli"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+[lints.rust]
+unsafe_code = "forbid"

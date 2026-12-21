@@ -7,3 +7,5 @@ fuzz/artifacts
 fuzz/corpus
 integrations/*/target
 integrations/*/Cargo.lock
+crates/*/target
+crates/*/Cargo.lock

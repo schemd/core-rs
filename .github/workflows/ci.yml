@@ -68,9 +68,32 @@ jobs:
           name: browser
           path: browser/*
 
+  crates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: rustup toolchain install 1.85.0 --profile minimal
+      - name: Verify schemd-spice
+        run: |
+          cargo fmt --manifest-path crates/schemd-spice/Cargo.toml --check
+          cargo clippy --manifest-path crates/schemd-spice/Cargo.toml --all-features --all-targets -- -D warnings
+          cargo test --manifest-path crates/schemd-spice/Cargo.toml --all-features
+          cargo test --manifest-path crates/schemd-spice/Cargo.toml --no-default-features
+          RUSTDOCFLAGS="-D warnings" cargo doc --manifest-path crates/schemd-spice/Cargo.toml --no-deps --all-features
+          cargo +1.85.0 check --manifest-path crates/schemd-spice/Cargo.toml --all-features
+      - name: Verify schemd-kicad
+        run: |
+          cargo fmt --manifest-path crates/schemd-kicad/Cargo.toml --check
+          cargo clippy --manifest-path crates/schemd-kicad/Cargo.toml --all-features --all-targets -- -D warnings
+          cargo test --manifest-path crates/schemd-kicad/Cargo.toml --all-features
+          cargo test --manifest-path crates/schemd-kicad/Cargo.toml --no-default-features
+          RUSTDOCFLAGS="-D warnings" cargo doc --manifest-path crates/schemd-kicad/Cargo.toml --no-deps --all-features
+          cargo +1.85.0 check --manifest-path crates/schemd-kicad/Cargo.toml --all-features
+
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [test, verify, resvg, browser]
+    needs: [test, verify, resvg, browser, crates]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
