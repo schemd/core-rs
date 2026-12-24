@@ -2,6 +2,7 @@
 
 Zero-dependency KiCad 6/7/8/9 (`.kicad_sch`) schematic importer and KiCad S-expression netlist (`.net`) exporter for [`schemd-core`](https://crates.io/crates/schemd-core).
 
+- **Examples:** [Read KiCad schematics and export netlists](https://schemd.johnowolabiidogun.dev/packages/kicad)
 - **Crate:** [crates.io/crates/schemd-kicad](https://crates.io/crates/schemd-kicad)
 - **Docs:** [docs.rs/schemd-kicad](https://docs.rs/schemd-kicad)
 

@@ -4,6 +4,8 @@ A native Rust compiler for [schemd](https://github.com/schemd/core) diagrams wit
 
 It targets full byte-for-byte compatibility with **`@schemd/core` 1.9.0**, providing both the schemd DSL and a strongly typed Rust AST & fluent builder API, `resvg` / `usvg`-compatible SVG output alongside `@schemd/core` figure modes, and rich source-annotated diagnostics.
 
+[Compile circuit diagrams to SVG in Rust](https://schemd.johnowolabiidogun.dev/packages/core-rs) · [API reference](https://docs.rs/schemd-core) · [Circuit playground](https://schemd.johnowolabiidogun.dev/playground)
+
 ## Features
 
 - **Zero dependencies** — no runtime, build, or dev-dependency crates; builds and tests completely offline.
