@@ -2,6 +2,7 @@
 
 Zero-dependency SPICE netlist export and structural import for [`schemd-core`](https://crates.io/crates/schemd-core).
 
+- **Examples:** [Import and export SPICE netlists](https://schemd.johnowolabiidogun.dev/packages/spice)
 - **Crate:** [crates.io/crates/schemd-spice](https://crates.io/crates/schemd-spice)
 - **Docs:** [docs.rs/schemd-spice](https://docs.rs/schemd-spice)
 
