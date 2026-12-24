@@ -17,6 +17,7 @@ cargo install schemd-spice --features cli
 
 - **`schemd` → SPICE (`export_source`, `export_document`):**
   - Unifies all `ground` nets to SPICE reference node `0`.
+  - Keeps different nets on different nodes. SPICE ignores case and reads `gnd` as node `0`, so of the nets `MID` and `mid` the second is exported as `mid_2`, and a net named `GND` that is separate from the ground symbol's net is exported as `GND_2`. In a circuit with no `ground` symbol, a net named `GND` keeps its name and is the reference node. Device references that differ only in case (`R1`, `r1`) get a suffix in the same way.
   - Extracts engineering values from `schemd` display labels (`"10 k\Omega"`, `"4.7 \mu F"`, `"4k7"`, `"1 M\Omega"`, `"SIN(0 1 1k)"`).
   - Supports resistors, capacitors, inductors, two-winding transformers (`L` + `K`), diodes, BJTs, MOSFETs, JFETs, independent and controlled sources (`V`, `I`, `E`, `G`, `H`, `F`), behavioral op-amps, switches, fuses, meters, and loads.
   - Emits minimal `.model` / `.subckt` cards only for referenced devices.

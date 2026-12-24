@@ -14,6 +14,25 @@
 //!   into typed [`schemd_core::SchematicAst`] and canonical `schemd` DSL, with
 //!   optional netlist-equivalence verification against `schemd_core`.
 //!
+//! # Node names
+//!
+//! SPICE ignores case in node and device names, and reads `gnd` as the reference
+//! node `0`. The exporter compares names the same way, so two different nets
+//! never share a node: the first net keeps its name and a later one gets a
+//! numeric suffix (nets `MID` and `mid` become `MID` and `mid_2`). Device
+//! references such as `R1` and `r1` are kept apart in the same way.
+//!
+//! A net named `GND` (in any case) follows the ground symbols in the drawing:
+//!
+//! - With a wired ground symbol elsewhere, the symbol's net is node `0` and the net
+//!   named `GND` is a different net, so it is exported as `GND_2`.
+//! - With no ground symbol, the net keeps the name `GND`, which makes it the
+//!   reference node `0` of the circuit. Rail supplies and other cards that refer
+//!   to node `0` are then connected to it. Only one net can take this role; any
+//!   other net whose name also reads as `gnd` gets a suffix.
+//!
+//! [`ExportOutput::node_map`] gives the name assigned to each net.
+//!
 //! # Quick start
 //!
 //! ```
@@ -280,6 +299,18 @@ pub(crate) fn sanitize_schemd_ident(raw: &str, prefix: &str) -> String {
         res.truncate(64);
     }
     res
+}
+
+/// Identity of a SPICE node name: two names denote the same node exactly when
+/// their canonical forms are equal. SPICE ignores ASCII case and reads `gnd` as
+/// the reference node `0`.
+pub(crate) fn canonical_spice_node(raw: &str) -> String {
+    let t = raw.trim();
+    if t == "0" || t.eq_ignore_ascii_case("gnd") {
+        "0".to_owned()
+    } else {
+        t.to_ascii_lowercase()
+    }
 }
 
 /// Sanitize a raw identifier into a valid SPICE token (no whitespace or control chars).

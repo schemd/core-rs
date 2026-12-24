@@ -6,7 +6,9 @@ use schemd_core::{
 };
 
 use crate::value::{UnitKind, parse_spice_value};
-use crate::{Diagnostic, Error, ImportOptions, ImportOutput, sanitize_schemd_ident};
+use crate::{
+    Diagnostic, Error, ImportOptions, ImportOutput, canonical_spice_node, sanitize_schemd_ident,
+};
 
 #[derive(Debug)]
 struct LogicalLine {
@@ -1052,15 +1054,6 @@ fn canonical_groups_from_doc(doc: &schemd_core::Document<'_>) -> BTreeSet<Vec<(S
         }
     }
     groups
-}
-
-fn canonical_spice_node(raw: &str) -> String {
-    let t = raw.trim();
-    if t == "0" || t.eq_ignore_ascii_case("gnd") {
-        "0".to_owned()
-    } else {
-        t.to_ascii_lowercase()
-    }
 }
 
 fn format_imported_value(raw: &str, unit: UnitKind) -> String {

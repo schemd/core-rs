@@ -7,7 +7,10 @@ use crate::value::{
     EngineeringValue, format_spice_number, is_spice_waveform_expr, parse_schemd_value,
     parse_turns_ratio,
 };
-use crate::{Diagnostic, Error, ExportOptions, ExportOutput, SpiceDialect, sanitize_spice_token};
+use crate::{
+    Diagnostic, Error, ExportOptions, ExportOutput, SpiceDialect, canonical_spice_node,
+    sanitize_spice_token,
+};
 
 /// Compile `schemd` DSL source and export it to a SPICE netlist.
 pub fn export_source(source: &str, opts: &ExportOptions) -> Result<ExportOutput, Error> {
@@ -29,7 +32,8 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
         }
     }
 
-    // 2. Assign deterministic SPICE node names to every net.
+    // 2. Assign deterministic SPICE node names to every net. `used_node_names`
+    // holds canonical forms, so names that SPICE reads as one node collide.
     let mut node_map: BTreeMap<usize, String> = BTreeMap::new();
     let mut used_node_names: BTreeSet<String> = BTreeSet::new();
     used_node_names.insert("0".to_owned());
@@ -44,6 +48,9 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
             node_map.insert(net_idx, "0".to_owned());
         }
     }
+
+    // Without a ground symbol, the first net named `GND` is the reference node.
+    let mut has_reference_net = !node_map.is_empty();
 
     // Second pass: explicitly named nets and power-rail nets.
     for (net_idx, net) in nets.iter().enumerate() {
@@ -68,8 +75,13 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
             })
         };
         if let Some(base) = candidate {
-            let unique = uniquify_name(&base, &mut used_node_names);
-            node_map.insert(net_idx, unique);
+            let name = if !has_reference_net && base.eq_ignore_ascii_case("gnd") {
+                has_reference_net = true;
+                base
+            } else {
+                uniquify_name(&base, &mut used_node_names, canonical_spice_node)
+            };
+            node_map.insert(net_idx, name);
         }
     }
 
@@ -82,7 +94,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
         loop {
             let name = format!("N{next_net_num:03}");
             next_net_num += 1;
-            if used_node_names.insert(name.clone()) {
+            if used_node_names.insert(canonical_spice_node(&name)) {
                 node_map.insert(net_idx, name);
                 break;
             }
@@ -122,15 +134,16 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
 
     // 3. Emit SPICE cards for every component in source order.
     for (idx, comp) in components.iter().enumerate() {
-        let pin = |port: &str, report: &mut dyn FnMut(Diagnostic)| -> String {
+        let mut pin = |port: &str, report: &mut dyn FnMut(Diagnostic)| -> String {
             if let Some(&net_idx) = term_to_net.get(&(idx, port)) {
                 node_map[&net_idx].clone()
             } else {
-                let floating = format!(
+                let base = format!(
                     "NC_{}_{}",
                     sanitize_spice_token(comp.id, "C"),
                     sanitize_spice_token(port, "P")
                 );
+                let floating = uniquify_name(&base, &mut used_node_names, canonical_spice_node);
                 report(
                     Diagnostic::warning(
                         "floating-pin",
@@ -655,17 +668,20 @@ fn unique_spice_ref(prefix: char, id: &str, used: &mut BTreeSet<String>) -> Stri
     } else {
         format!("{prefix}_{clean}")
     };
-    uniquify_name(&base, used)
+    // SPICE device names are case-insensitive, but `gnd` is not special in them.
+    uniquify_name(&base, used, str::to_ascii_lowercase)
 }
 
-fn uniquify_name(base: &str, used: &mut BTreeSet<String>) -> String {
-    if used.insert(base.to_owned()) {
+/// Return `base`, or `base` with the first free numeric suffix, such that its
+/// `canonical` form is not in `used` yet, and record that form.
+fn uniquify_name(base: &str, used: &mut BTreeSet<String>, canonical: fn(&str) -> String) -> String {
+    if used.insert(canonical(base)) {
         return base.to_owned();
     }
     let mut n = 2usize;
     loop {
         let candidate = format!("{base}_{n}");
-        if used.insert(candidate.clone()) {
+        if used.insert(canonical(&candidate)) {
             return candidate;
         }
         n += 1;
