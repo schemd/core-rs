@@ -92,7 +92,9 @@ pub fn format_spice_number(si: f64) -> String {
     if abs == 0.0 {
         return "0".to_owned();
     }
-    let (scale, suffix) = if abs >= 1e12 {
+    let (scale, suffix) = if abs >= 1e18 {
+        return format!("{si:e}");
+    } else if abs >= 1e12 {
         (1e12, "T")
     } else if abs >= 1e9 {
         (1e9, "G")
@@ -119,6 +121,9 @@ pub fn format_spice_number(si: f64) -> String {
 }
 
 fn trim_float(v: f64) -> String {
+    if !v.is_finite() || v.abs() >= 1e12 {
+        return format!("{v:e}");
+    }
     let rounded = (v * 1e6).round() / 1e6;
     if (rounded - rounded.round()).abs() < 1e-9 {
         format!("{}", rounded.round() as i64)
@@ -170,12 +175,11 @@ pub fn parse_schemd_value(label: &str) -> Option<EngineeringValue> {
     if cleaned.is_empty() {
         return None;
     }
-    // Strip leading "DC", "AC", "V=", "R=", etc. if followed by whitespace or number.
+    // Strip leading "DC" or "AC" if followed by whitespace.
     let mut body = cleaned.as_str();
-    for prefix in ["DC ", "dc ", "AC ", "ac "] {
-        if let Some(rest) = body.strip_prefix(prefix) {
+    if let Some((prefix, rest)) = body.split_once(char::is_whitespace) {
+        if prefix.eq_ignore_ascii_case("dc") || prefix.eq_ignore_ascii_case("ac") {
             body = rest.trim_start();
-            break;
         }
     }
     // Try compact RKM / IEC notation first (e.g. `4k7`, `2R2`, `4u7`, `1M5`, `10n`).
@@ -345,7 +349,19 @@ fn parse_number_and_suffix(s: &str, spice_case_insensitive: bool) -> Option<f64>
         let tr_lower = trailing.to_ascii_lowercase();
         let valid_unit_tail = matches!(
             tr_lower.as_str(),
-            "f" | "h" | "v" | "a" | "hz" | "w" | "r" | "ohm" | "ohms" | "s" | "vdc" | "vac" | "adc"
+            "f" | "h"
+                | "v"
+                | "a"
+                | "hz"
+                | "w"
+                | "r"
+                | "ohm"
+                | "ohms"
+                | "s"
+                | "vdc"
+                | "vac"
+                | "adc"
+                | "aac"
         );
         if !valid_unit_tail {
             return None;
@@ -378,7 +394,18 @@ fn parse_number_and_suffix(s: &str, spice_case_insensitive: bool) -> Option<f64>
             Some(b'f' | b'F') => 1.0, // "10 F" = 10 Farads (use "fF" or "10f" in spice)
             _ if matches!(
                 lower.as_str(),
-                "r" | "ohm" | "ohms" | "h" | "v" | "a" | "hz" | "w" | "s" | "vdc" | "vac" | "adc"
+                "r" | "ohm"
+                    | "ohms"
+                    | "h"
+                    | "v"
+                    | "a"
+                    | "hz"
+                    | "w"
+                    | "s"
+                    | "vdc"
+                    | "vac"
+                    | "adc"
+                    | "aac"
             ) =>
             {
                 1.0
@@ -398,7 +425,8 @@ fn parse_number_and_suffix(s: &str, spice_case_insensitive: bool) -> Option<f64>
         } else {
             mult
         };
-    Some(base * mult)
+    let res = base * mult;
+    res.is_finite().then_some(res)
 }
 
 /// Check whether a `schemd` source label already contains a SPICE waveform
@@ -406,7 +434,10 @@ fn parse_number_and_suffix(s: &str, spice_case_insensitive: bool) -> Option<f64>
 #[must_use]
 pub fn is_spice_waveform_expr(label: &str) -> bool {
     let upper = label.trim().to_ascii_uppercase();
-    ["SIN(", "PULSE(", "PWL(", "EXP(", "SFFM(", "DC ", "AC "]
-        .iter()
-        .any(|p| upper.starts_with(p))
+    [
+        "SIN(", "SIN ", "SINE(", "SINE ", "PULSE(", "PULSE ", "PWL(", "PWL ", "EXP(", "EXP ",
+        "SFFM(", "SFFM ", "DC ", "AC ",
+    ]
+    .iter()
+    .any(|p| upper.starts_with(p))
 }

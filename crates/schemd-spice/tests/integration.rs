@@ -850,3 +850,188 @@ fn control_block_without_an_end_is_an_error() {
         assert_eq!(codes, [("unterminated-control", 3)]);
     }
 }
+
+#[test]
+fn behavioral_controlled_sources_with_few_tokens_are_reported_as_unsupported() {
+    for card in [
+        "E9 out 0 VALUE={2*V(in)}",
+        "G9 out 0 VALUE = {V(in)/1k}",
+        "E9 out 0 TABLE {V(in)} (0,0) (1,1)",
+        "E9 out 0 LAPLACE {V(in)} {1/(1+s)}",
+    ] {
+        let deck = format!("* T\nV1 in 0 5\nR1 in 0 1k\n{card}\n.end\n");
+        let (_, losses) = import_losses(&deck);
+        assert_eq!(losses, [("unsupported-element", 4)], "{card}");
+    }
+}
+
+#[test]
+fn param_overridden_by_expression_or_missing_name_is_not_inlined() {
+    let deck = "* Params
+.param RV=1k
+.param RV={2*1k}
+.param A={2*1k}
+.param A=1k
+.param =1k
+R1 in 0 {RV}
+R2 in 0 {A}
+R3 in 0 {}
+.end
+";
+    let (output, losses) = import_losses(deck);
+    assert_eq!(
+        losses,
+        [
+            ("unresolved-parameter", 3),
+            ("unresolved-parameter", 4),
+            ("unresolved-parameter", 5),
+            ("unresolved-parameter", 6),
+            ("unresolved-value", 7),
+            ("unresolved-value", 8),
+            ("unresolved-value", 9),
+        ]
+    );
+    assert!(
+        output
+            .warnings
+            .iter()
+            .all(|w| w.code != "inlined-parameter"),
+        "invalidated params must not emit inlined-parameter: {:?}",
+        output.warnings
+    );
+    assert!(output.dsl.contains("\"{RV}\""));
+    assert!(output.dsl.contains("\"{A}\""));
+}
+
+#[test]
+fn mosfet_bulk_zero_and_gnd_are_treated_as_the_same_node() {
+    let deck = "* Bulk tied to reference node under alternate spellings
+V1 d 0 5
+R1 d g 10k
+M1 d g 0 gnd NM
+M2 d g GND 0 NM
+.model NM NMOS
+.end
+";
+    let (_, losses) = import_losses(deck);
+    assert!(losses.is_empty(), "{losses:?}");
+}
+
+#[test]
+fn bjt_area_parameter_expression_is_not_mistaken_for_substrate() {
+    let deck = "* BJT with area expression
+R1 c 0 1k
+Q1 c b 0 2N2222 {AREA}
+.end
+";
+    let (output, losses) = import_losses(deck);
+    assert_eq!(losses, [("dropped-parameter", 3)]);
+    assert!(output.dsl.contains("\"2N2222\""));
+}
+
+#[test]
+fn subckt_models_and_nodes_do_not_leak_to_top_level() {
+    let deck = "Low pass filter 10k
+.subckt MY_AMP pass filter out
+.model Q1 PNP
+R1 pass filter 1k
+.ends
+V1 in 0 5
+Q1 in in 0 Q1
+X1 in 0 out MY_AMP
+.model Q1 NPN
+.end
+";
+    let (output, losses) = import_losses(deck);
+    assert!(losses.is_empty(), "{losses:?}");
+    assert_eq!(output.ast.title, "Low pass filter 10k");
+    assert!(output.dsl.contains("[type=npn]"), "{}", output.dsl);
+
+    // Non-SPICE-element numbered words on line 1 do not trigger title-like-part.
+    for title in ["P1 power supply", "A1 lab report"] {
+        let out = import_spice(
+            &deck_with_first_line(title),
+            &ImportOptions {
+                strict: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(out.ast.title, title);
+        assert!(out.warnings.is_empty(), "{title}: {:?}", out.warnings);
+    }
+}
+
+#[test]
+fn export_normalizes_dc_ac_source_labels_and_sanitizes_waveforms() {
+    let src = r#"
+source:V1 "AC 1 V" at (80, 120) #blue [type=voltage-ac]
+source:V2 "DC 5 mV" at (80, 220) #blue [type=voltage-dc]
+source:V3 "DC 1 MV" at (80, 320) #blue [type=voltage-dc]
+source:I1 "DC 10 \mu A" at (80, 420) #blue [type=current-dc]
+source:I2 "5 Aac" at (80, 520) #blue [type=current-ac]
+source:V4 "PULSE (0 5 0 1n 1n 5u 10u)" at (80, 620) #blue [type=voltage-pulse]
+source:V5 "AC 1 45" at (80, 720) #blue [type=voltage-ac]
+resistor:R1 "1 k\Omega" at (300, 120) #amber
+ground:G1 at (300, 720) #slate
+V1.positive -> R1.in #amber [ortho]
+V1.negative -> G1.in #slate [ortho]
+V2.positive -> R1.in #amber [ortho]
+V2.negative -> G1.in #slate [ortho]
+V3.positive -> R1.in #amber [ortho]
+V3.negative -> G1.in #slate [ortho]
+I1.positive -> R1.in #amber [ortho]
+I1.negative -> G1.in #slate [ortho]
+I2.positive -> R1.in #amber [ortho]
+I2.negative -> G1.in #slate [ortho]
+V4.positive -> R1.in #amber [ortho]
+V4.negative -> G1.in #slate [ortho]
+V5.positive -> R1.in #amber [ortho]
+V5.negative -> G1.in #slate [ortho]
+R1.out -> G1.in #slate [ortho]
+"#;
+    let exported = export_source(
+        src,
+        &ExportOptions {
+            strict: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(exported.netlist.contains("V1 N001 0 AC 1\n"));
+    assert!(exported.netlist.contains("V2 N001 0 DC 5m\n"));
+    assert!(exported.netlist.contains("V3 N001 0 DC 1Meg\n"));
+    assert!(exported.netlist.contains("I1 N001 0 DC 10u\n"));
+    assert!(exported.netlist.contains("I2 N001 0 AC 5\n"));
+    assert!(
+        exported
+            .netlist
+            .contains("V4 N001 0 PULSE (0 5 0 1n 1n 5u 10u)\n")
+    );
+    assert!(exported.netlist.contains("V5 N001 0 AC 1 45\n"));
+
+    // Pulse source with wrong-unit DC label reports unit-mismatch in strict mode.
+    let bad_pulse = r#"
+source:V1 "DC 5 A" at (80, 120) #blue [type=voltage-pulse]
+ground:G1 at (200, 120) #slate
+V1.positive -> G1.in #slate [ortho]
+V1.negative -> G1.in #slate [ortho]
+"#;
+    let Err(Error::Diagnostics(diags)) = export_source(
+        bad_pulse,
+        &ExportOptions {
+            strict: true,
+            ..Default::default()
+        },
+    ) else {
+        panic!("expected unit-mismatch error");
+    };
+    assert!(diags.iter().any(|d| d.code == "unit-mismatch"));
+}
+
+#[test]
+fn extreme_numbers_do_not_overflow_or_saturate() {
+    assert!(parse_spice_value("1e308k").is_none());
+    assert!(parse_schemd_value(r"1e308 k\Omega").is_none());
+    assert_eq!(format_spice_number(1e30), "1e30");
+}

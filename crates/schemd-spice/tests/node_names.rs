@@ -260,3 +260,19 @@ r1.out -> G1.in #slate [ortho]
         .collect();
     assert_eq!(expected, groups);
 }
+
+#[test]
+fn power_rail_on_reference_gnd_net_does_not_emit_shorted_supply() {
+    let source = r#"
+resistor:R1 "1 k\Omega" at (120, 120) #amber
+power:P1 "5 V" at (260, 120) #blue [type=vcc]
+R1.in -> R1.out #amber [ortho net=GND]
+P1.in -> R1.out #blue [ortho]
+"#;
+    let exported = export_source(source, &ExportOptions::default()).unwrap();
+    assert!(
+        !exported.netlist.lines().any(|l| l.starts_with("V_P1 ")),
+        "must not emit shorted supply on reference GND net:\n{}",
+        exported.netlist
+    );
+}

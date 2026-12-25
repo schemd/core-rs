@@ -158,7 +158,7 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
                     in_subckt_depth = in_subckt_depth.saturating_sub(1);
                 }
                 ".model" => {
-                    if tokens.len() >= 3 {
+                    if in_subckt_depth == 0 && tokens.len() >= 3 {
                         let name = tokens[1].to_ascii_lowercase();
                         let ty = tokens[2]
                             .split('(')
@@ -169,10 +169,12 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
                     }
                 }
                 ".title" => {
-                    if let Some(rest) = trimmed.get(head.len()..) {
-                        let t = rest.trim();
-                        if !t.is_empty() {
-                            title_override = Some(t.to_owned());
+                    if in_subckt_depth == 0 {
+                        if let Some(rest) = trimmed.get(head.len()..) {
+                            let t = rest.trim();
+                            if !t.is_empty() {
+                                title_override = Some(t.to_owned());
+                            }
                         }
                     }
                 }
@@ -321,6 +323,7 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
                 let has_substrate = tokens.len() >= 6
                     && !tokens[5].contains('=')
                     && !tokens[4].contains('=')
+                    && !tokens[5].starts_with(['{', '\''])
                     && !tokens[5].eq_ignore_ascii_case("off")
                     && spice_number(&tokens[5]).is_none();
                 let model_index = if has_substrate { 5 } else { 4 };
@@ -352,7 +355,7 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
                     ));
                     continue;
                 }
-                if !tokens[4].eq_ignore_ascii_case(&tokens[3]) {
+                if canonical_spice_node(&tokens[4]) != canonical_spice_node(&tokens[3]) {
                     losses.push(Diagnostic::warning(
                         "ignored-bulk",
                         card.line,
@@ -428,15 +431,15 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
                 });
             }
             'E' => {
+                if report_behavioral(head, &tokens, card.line, &mut losses) {
+                    continue;
+                }
                 if tokens.len() < 6 {
                     errors.push(Diagnostic::error(
                         "malformed-element",
                         card.line,
                         format!("VCVS '{head}' requires 4 nodes and a gain"),
                     ));
-                    continue;
-                }
-                if report_behavioral(head, &tokens[1..5], card.line, &mut losses) {
                     continue;
                 }
                 report_value(head, &tokens[5], card.line, &mut losses);
@@ -451,15 +454,15 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
                 });
             }
             'G' => {
+                if report_behavioral(head, &tokens, card.line, &mut losses) {
+                    continue;
+                }
                 if tokens.len() < 6 {
                     errors.push(Diagnostic::error(
                         "malformed-element",
                         card.line,
                         format!("VCCS '{head}' requires 4 nodes and transconductance"),
                     ));
-                    continue;
-                }
-                if report_behavioral(head, &tokens[1..5], card.line, &mut losses) {
                     continue;
                 }
                 report_value(head, &tokens[5], card.line, &mut losses);
@@ -1121,6 +1124,7 @@ fn collect_params(
     losses: &mut Vec<Diagnostic>,
 ) -> HashMap<String, Option<String>> {
     let mut params: HashMap<String, Option<String>> = HashMap::new();
+    let mut inlined: Vec<(String, usize, String)> = Vec::new();
     let mut depth = 0usize;
     for card in cards {
         let tokens = tokenize_card(&card.text);
@@ -1135,8 +1139,11 @@ fn collect_params(
                 for token in &tokens[1..] {
                     let (name, raw) = token.split_once('=').unwrap_or((token, ""));
                     let value = raw.trim_matches(['{', '}', '\'']).trim();
-                    let key = name.to_ascii_lowercase();
-                    let problem = if spice_number(value).is_none() {
+                    let key = name.trim().to_ascii_lowercase();
+                    let problem = if key.is_empty() {
+                        "has no parameter name"
+                    } else if spice_number(value).is_none() {
+                        params.insert(key, None);
                         "is not a plain number"
                     } else if params
                         .get(&key)
@@ -1145,14 +1152,10 @@ fn collect_params(
                         params.insert(key, None);
                         "gives the parameter a second value"
                     } else {
-                        params.insert(key, Some(value.to_owned()));
-                        warnings.push(Diagnostic::warning(
-                            "inlined-parameter",
-                            card.line,
-                            format!(
-                                "parameter '{token}' is written into the values that use it; its name is not kept"
-                            ),
-                        ));
+                        if !params.contains_key(&key) {
+                            params.insert(key.clone(), Some(value.to_owned()));
+                            inlined.push((key, card.line, token.clone()));
+                        }
                         continue;
                     };
                     losses.push(
@@ -1166,6 +1169,17 @@ fn collect_params(
                 }
             }
             _ => {}
+        }
+    }
+    for (key, line, token) in inlined {
+        if params.get(&key).is_some_and(Option::is_some) {
+            warnings.push(Diagnostic::warning(
+                "inlined-parameter",
+                line,
+                format!(
+                    "parameter '{token}' is written into the values that use it; its name is not kept"
+                ),
+            ));
         }
     }
     params
@@ -1240,11 +1254,13 @@ fn report_dropped(head: &str, rest: &[String], line: usize, losses: &mut Vec<Dia
 /// `VALUE={...}`, `TABLE {...}`). Such a card has no equivalent and is skipped.
 fn report_behavioral(
     head: &str,
-    nodes: &[String],
+    tokens: &[String],
     line: usize,
     losses: &mut Vec<Diagnostic>,
 ) -> bool {
-    let behavioral = nodes.iter().any(|n| n.contains(['(', '{', '=']));
+    let probe = &tokens[1..tokens.len().min(5)];
+    let behavioral = probe.iter().any(|n| n.contains(['(', '{', '=']))
+        || (tokens.len() >= 7 && tokens[3].eq_ignore_ascii_case("poly"));
     if behavioral {
         losses.push(
             Diagnostic::warning(
@@ -1461,9 +1477,9 @@ fn take_title(
             );
             return None;
         }
-        cards.remove(0);
-        let tokens = tokenize_card(line);
-        if tokens.len() >= 3 && is_numbered_reference(&tokens[0]) {
+        let removed = cards.remove(0);
+        let tokens = tokenize_card(&removed.text);
+        if card_nodes(&tokens).is_some() && is_numbered_reference(&tokens[0]) {
             warnings.push(
                 Diagnostic::warning(
                     "title-like-part",
@@ -1518,8 +1534,26 @@ fn is_connected_card(text: &str, others: &[LogicalLine]) -> bool {
 
     let mut used: BTreeSet<String> = BTreeSet::from(["0".to_owned()]);
     let mut has_parts = false;
+    let mut subckt_depth = 0usize;
     for card in others {
         let t = tokenize_card(&card.text);
+        let Some(first) = t.first() else {
+            continue;
+        };
+        if first.eq_ignore_ascii_case(".subckt") {
+            subckt_depth += 1;
+            continue;
+        }
+        if first.eq_ignore_ascii_case(".ends") {
+            subckt_depth = subckt_depth.saturating_sub(1);
+            continue;
+        }
+        if first.eq_ignore_ascii_case(".end") {
+            break;
+        }
+        if subckt_depth > 0 {
+            continue;
+        }
         if let Some(other) = card_nodes(&t) {
             has_parts = true;
             // A `K` card names inductors where other cards name nodes.
@@ -1577,14 +1611,19 @@ fn strip_inline_comment(line: &str) -> &str {
         return "";
     }
     // Strip ';' and ' $ ' inline comments outside quotes.
-    let mut in_quote = false;
+    let mut quote: Option<char> = None;
     for (idx, ch) in line.char_indices() {
+        if let Some(q) = quote {
+            if ch == q {
+                quote = None;
+            }
+            continue;
+        }
         match ch {
-            '"' | '\'' => in_quote = !in_quote,
-            ';' if !in_quote => return &line[..idx],
+            '"' | '\'' => quote = Some(ch),
+            ';' => return &line[..idx],
             // `$` can also be part of a name, so a comment needs a space on both sides.
-            '$' if !in_quote
-                && line[..idx].ends_with(char::is_whitespace)
+            '$' if line[..idx].ends_with(char::is_whitespace)
                 && line[idx + 1..]
                     .chars()
                     .next()
@@ -1640,8 +1679,11 @@ fn tokenize_card(card: &str) -> Vec<String> {
     }
     let mut joined: Vec<String> = Vec::with_capacity(tokens.len());
     for token in tokens {
+        let can_join = joined.len() > 1;
         match joined.last_mut() {
-            Some(last) if token.starts_with('=') || last.ends_with('=') => last.push_str(&token),
+            Some(last) if can_join && (token.starts_with('=') || last.ends_with('=')) => {
+                last.push_str(&token);
+            }
             _ => joined.push(token),
         }
     }

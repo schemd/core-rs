@@ -165,7 +165,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                 // and no explicit source drives that net, emit a DC supply source.
                 if let Some(&net_idx) = term_to_net.get(&(idx, "in")) {
                     let node = node_map[&net_idx].clone();
-                    if node != "0" && !driven_power_nets.contains(&node) {
+                    if canonical_spice_node(&node) != "0" && !driven_power_nets.contains(&node) {
                         if let Some(val) = parse_schemd_value(comp.label) {
                             check_unit(comp, VOLT, &mut report);
                             let r = unique_spice_ref('V', comp.id, &mut used_refs);
@@ -355,8 +355,12 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         let v = unique_spice_ref('V', comp.id, &mut used_refs);
                         let p = pin("positive", &mut report);
                         let n = pin("negative", &mut report);
-                        let spec = if is_spice_waveform_expr(comp.label) {
-                            comp.label.trim().to_owned()
+                        let spec = if let Some(explicit) =
+                            format_explicit_dc_ac_spec(comp, VOLT, &mut report)
+                        {
+                            explicit
+                        } else if is_spice_waveform_expr(comp.label) {
+                            sanitize_spice_expr(comp.label)
                         } else if let Some(val) = parse_schemd_value(comp.label) {
                             check_unit(comp, VOLT, &mut report);
                             format!("PULSE(0 {} 0 1n 1n 5u 10u)", val.to_spice())
@@ -580,7 +584,7 @@ const OHM: Units = (&["ohm", "ohms", "r"], "a resistance in \\Omega");
 const FARAD: Units = (&["f"], "a capacitance in F");
 const HENRY: Units = (&["h"], "an inductance in H");
 const VOLT: Units = (&["v", "vdc", "vac"], "a voltage in V");
-const AMP: Units = (&["a", "adc"], "a current in A");
+const AMP: Units = (&["a", "adc", "aac"], "a current in A");
 const SIEMENS: Units = (&["s"], "a transconductance in S");
 const NO_UNIT: Units = (&[], "a gain without a unit");
 
@@ -636,6 +640,33 @@ fn extract_passive_value(
     }
 }
 
+fn sanitize_spice_expr(label: &str) -> String {
+    label.trim().replace(['\r', '\n'], " ")
+}
+
+/// Normalize a simple `DC <value>` or `AC <value>` source label (such as
+/// `"AC 1 V"`, `"DC 5 mV"`, `"DC 1 MV"`) into valid SPICE (`"AC 1"`, `"DC 5m"`,
+/// `"DC 1Meg"`) while checking its unit. Compound specs like `"DC 5 AC 1"` or
+/// `"AC 1 45"` return `None` so they pass through verbatim.
+fn format_explicit_dc_ac_spec(
+    comp: &Component<'_>,
+    units: Units,
+    report: &mut impl FnMut(Diagnostic),
+) -> Option<String> {
+    let trimmed = comp.label.trim();
+    let (prefix, _) = trimmed.split_once(char::is_whitespace)?;
+    let explicit_mode = if prefix.eq_ignore_ascii_case("dc") {
+        "DC"
+    } else if prefix.eq_ignore_ascii_case("ac") {
+        "AC"
+    } else {
+        return None;
+    };
+    let val = parse_schemd_value(trimmed)?;
+    check_unit(comp, units, report);
+    Some(format!("{explicit_mode} {}", val.to_spice()))
+}
+
 fn extract_source_spec(
     comp: &Component<'_>,
     mode: &str,
@@ -643,12 +674,11 @@ fn extract_source_spec(
     units: Units,
     report: &mut impl FnMut(Diagnostic),
 ) -> String {
+    if let Some(explicit) = format_explicit_dc_ac_spec(comp, units, report) {
+        return explicit;
+    }
     if is_spice_waveform_expr(comp.label) {
-        // `AC 1 V` is copied as it is, but it still has a unit.
-        if parse_schemd_value(comp.label).is_some() {
-            check_unit(comp, units, report);
-        }
-        return comp.label.trim().to_owned();
+        return sanitize_spice_expr(comp.label);
     }
     if let Some(val) = parse_schemd_value(comp.label) {
         check_unit(comp, units, report);
