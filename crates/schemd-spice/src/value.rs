@@ -131,6 +131,11 @@ fn trim_float(v: f64) -> String {
 /// Clean a `schemd` display label by removing LaTeX math delimiters and commands,
 /// preserving SI prefixes (`\mu` -> `u`, `\Omega` -> stripped).
 fn normalize_label(raw: &str) -> String {
+    normalize_label_with(raw, "")
+}
+
+/// [`normalize_label`] with `ohm` written for every ohm sign.
+fn normalize_label_with(raw: &str, ohm: &str) -> String {
     let s = raw.trim();
     // Strip wrapping $...$ if present.
     let s = s
@@ -139,16 +144,16 @@ fn normalize_label(raw: &str) -> String {
         .unwrap_or(s);
     // Replace common LaTeX tokens before stripping braces.
     let mut out = s
-        .replace("\\Omega", "")
-        .replace("\\omega", "")
-        .replace("\\ohm", "")
+        .replace("\\Omega", ohm)
+        .replace("\\omega", ohm)
+        .replace("\\ohm", ohm)
         .replace("\\mu ", "u")
         .replace("\\mu", "u")
         .replace("\\mathrm{", "")
         .replace("\\text{", "")
         .replace("\\,", " ")
         .replace("\\ ", " ")
-        .replace(['Ω', 'Ω'], "")
+        .replace(['Ω', 'Ω'], ohm)
         .replace(['µ', 'μ'], "u");
     out.retain(|c| c != '{' && c != '}');
     out.trim().to_owned()
@@ -178,6 +183,42 @@ pub fn parse_schemd_value(label: &str) -> Option<EngineeringValue> {
         return Some(EngineeringValue { si });
     }
     parse_number_and_suffix(body, false).map(|si| EngineeringValue { si })
+}
+
+/// Unit text of a label that [`parse_schemd_value`] accepts, without the SI
+/// prefix: `"4.7 \mu F"` gives `F`, `"10 k"` gives an empty string.
+pub(crate) fn label_unit(label: &str) -> String {
+    let body = normalize_label_with(label, "ohm");
+    let digit = |c: char| c.is_ascii_digit();
+    let tail: String = body
+        .rsplit(digit)
+        .next()
+        .unwrap_or("")
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '.')
+        .collect();
+    if tail.is_empty() {
+        // In `2R2` the letter is the decimal point and the unit.
+        let point = body.trim_end_matches(digit).chars().next_back();
+        return if matches!(point, Some('R' | 'r')) {
+            "ohm".to_owned()
+        } else {
+            String::new()
+        };
+    }
+    // Split off the prefix that `parse_number_and_suffix` reads.
+    let prefix = if tail.get(..3).is_some_and(|p| p.eq_ignore_ascii_case("meg")) {
+        3
+    } else if tail == "f"
+        || tail.starts_with(['t', 'T', 'g', 'G', 'm', 'M', 'k', 'K', 'u', 'U'])
+        || tail.starts_with(['n', 'N', 'p', 'P'])
+        || (tail.len() > 1 && tail.starts_with(['f', 'F']))
+    {
+        1
+    } else {
+        0
+    };
+    tail[prefix..].to_owned()
 }
 
 /// Parse a SPICE numeric token (case-insensitive suffixes: `meg` = $10^6$,

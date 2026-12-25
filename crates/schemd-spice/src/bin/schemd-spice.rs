@@ -50,7 +50,7 @@ fn print_help() {
            export                   Export schemd DSL source to a SPICE netlist\n  \
            import                   Import a structural SPICE netlist to schemd DSL\n\n\
          OPTIONS:\n  \
-           --strict                 Fail on unsupported elements or missing values\n  \
+           --strict                 Fail when the conversion would lose or guess information\n  \
            --dialect <ngspice|ltspice>  Target SPICE dialect for export (default: ngspice)\n  \
            --no-models              Omit default .model / .subckt cards on export\n  \
            --no-verify              Skip netlist equivalence verification on import\n  \

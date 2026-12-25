@@ -1,7 +1,8 @@
 use schemd_core::Compiler;
 use schemd_spice::value::{UnitKind, format_spice_number, parse_schemd_value, parse_spice_value};
 use schemd_spice::{
-    Error, ExportOptions, ImportOptions, SpiceDialect, export_source, import_spice,
+    Error, ExportOptions, ImportOptions, ImportOutput, Severity, SpiceDialect, export_source,
+    import_spice,
 };
 
 #[test]
@@ -324,4 +325,412 @@ V1.negative -> G1.in #slate [ortho]
     );
     let dsl = String::from_utf8(out2.stdout).unwrap();
     assert!(dsl.contains("resistor:R1"));
+}
+
+/// Import in normal mode, and check that strict mode fails with the same
+/// losses as errors. Returns the output and the `(code, line)` of each loss.
+#[track_caller]
+fn import_losses(netlist: &str) -> (ImportOutput, Vec<(&'static str, usize)>) {
+    let output = import_spice(netlist, &ImportOptions::default()).unwrap();
+    assert!(output.verified);
+    let losses: Vec<_> = output
+        .warnings
+        .iter()
+        .filter(|w| w.code != "inlined-parameter")
+        .map(|w| (w.code, w.line))
+        .collect();
+    let strict = import_spice(
+        netlist,
+        &ImportOptions {
+            strict: true,
+            ..Default::default()
+        },
+    );
+    let errors = match strict {
+        Ok(_) => Vec::new(),
+        Err(Error::Diagnostics(errors)) => errors,
+        Err(other) => panic!("expected diagnostics, got {other:?}"),
+    };
+    assert!(errors.iter().all(|e| e.severity == Severity::Error));
+    let codes: Vec<_> = errors.iter().map(|e| (e.code, e.line)).collect();
+    assert_eq!(codes, losses, "strict mode reports other losses");
+    (output, losses)
+}
+
+const LOSSY_DECK: &str = "V1 in 0 SIN(0 1 1k)
+R1 in out {RV}
+C1 out 0 100n IC=2
+.param RV=1k
+.tran 1u 5m
+.ic V(out)=2
+.end
+";
+
+#[test]
+fn import_reports_every_loss_with_its_line() {
+    let (output, losses) = import_losses(LOSSY_DECK);
+    assert_eq!(
+        losses,
+        [
+            ("lossy-waveform", 1),
+            ("dropped-parameter", 3),
+            ("ignored-directive", 6),
+        ]
+    );
+    let text: Vec<String> = output.warnings.iter().map(ToString::to_string).collect();
+    assert!(text[0].contains("SIN(0 1 1k)") && text[0].contains("frequency"));
+    assert!(text[1].contains("IC=2") && text[1].contains("initial condition"));
+    assert!(text[2].starts_with("warning[inlined-parameter] line 4:"));
+    assert!(text[3].contains(".ic V(out)=2"));
+    assert!(output.dsl.contains(r#"resistor:R1 "1 k\Omega""#));
+}
+
+#[test]
+fn numeric_parameters_are_resolved_in_strict_mode() {
+    let netlist = "* Parameters
+.param rv = 1k, CV={100n}
+V1 in 0 PULSE(0 {vh} 0 1n 1n 5u 10u)
+R1 in out {RV}
+R2 out 0 '2k'
+C1 out 0 'cv'
+.param VH=3.3
+.end
+";
+    let output = import_spice(
+        netlist,
+        &ImportOptions {
+            strict: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    for label in [
+        r"1 k\Omega",
+        r"2 k\Omega",
+        "100 nF",
+        "PULSE(0 3.3 0 1n 1n 5u 10u)",
+    ] {
+        assert!(output.dsl.contains(&format!("\"{label}\"")), "{label}");
+    }
+    let codes: Vec<_> = output.warnings.iter().map(|w| (w.code, w.line)).collect();
+    assert_eq!(
+        codes,
+        [
+            ("inlined-parameter", 2),
+            ("inlined-parameter", 2),
+            ("inlined-parameter", 7),
+        ]
+    );
+}
+
+#[test]
+fn unresolved_parameters_and_values_are_reported() {
+    let (output, losses) = import_losses(
+        "* Parameters
+.param A=1k B={2*A}
+.param C=1k
+.param C=2k
+R1 in 0 {B}
+R2 in 0 {2 * A}
+R3 in 0 {C}
+R4 in 0 2*A
+R5 in 0 4k7
+V1 in 0 PWL(0 0 1m {VH})
+.subckt PART a b
+.param A=5
+.ic V(a)=1
+.ends
+.end
+",
+    );
+    let value = "unresolved-value";
+    let parameter = "unresolved-parameter";
+    assert_eq!(
+        losses,
+        [
+            (parameter, 2),
+            (parameter, 4),
+            (value, 5),
+            (value, 6),
+            (value, 7),
+            (value, 8),
+            (value, 9),
+            (value, 10),
+        ]
+    );
+    // The text stays whole; no digits are taken from an expression.
+    for label in ["{B}", "{2 * A}", "{C}", "2*A", "4k7"] {
+        assert!(output.dsl.contains(&format!("\"{label}\"")), "{label}");
+    }
+}
+
+#[test]
+fn directives_are_reported_only_when_they_change_the_circuit() {
+    for directive in [
+        ".ic V(a)=1",
+        ".nodeset V(a)=1",
+        ".include parts.lib",
+        ".inc parts.lib",
+        ".lib parts.lib TT",
+        ".global vdd",
+        ".func f(x) {x*2}",
+    ] {
+        let (output, losses) = import_losses(&format!("* T\nR1 a 0 1k\n{directive}\n.end\n"));
+        assert_eq!(losses, [("ignored-directive", 3)], "{directive}");
+        assert!(output.warnings[0].message.contains(directive));
+    }
+    for directive in [
+        ".op",
+        ".tran 1u 1m",
+        ".ac dec 10 1 1meg",
+        ".print tran v(a)",
+        ".meas tran x max v(a)",
+        ".options reltol=1e-4",
+        ".backanno",
+    ] {
+        let (_, losses) = import_losses(&format!("* T\nR1 a 0 1k\n{directive}\n.end\n"));
+        assert!(losses.is_empty(), "{directive}: {losses:?}");
+    }
+}
+
+#[test]
+fn source_cards_keep_one_value_and_report_the_rest() {
+    let lossy = "lossy-waveform";
+    let dropped = "dropped-parameter";
+    for (spec, label, kind, expected) in [
+        ("5", "5 V", "voltage-dc", vec![]),
+        ("DC 5", "5 V", "voltage-dc", vec![]),
+        ("AC 2", "2 V", "voltage-ac", vec![]),
+        ("DC 5 AC 1", "5 V", "voltage-dc", vec![dropped]),
+        ("DC 0 SIN(0 1 1k)", "0 V", "voltage-dc", vec![dropped]),
+        ("AC 1 45", "1 V", "voltage-ac", vec![dropped]),
+        ("SIN(1 2 1k)", "2 V", "voltage-ac", vec![lossy]),
+        ("sin ( 1 2 1k )", "2 V", "voltage-ac", vec![lossy]),
+        ("SINE 1 2 1k", "2 V", "voltage-ac", vec![lossy]),
+        (
+            "SIN(1, 2, 1k) AC 1",
+            "2 V",
+            "voltage-ac",
+            vec![lossy, dropped],
+        ),
+        ("PWL(0 0 1m 5)", "PWL(0 0 1m 5)", "voltage-dc", vec![]),
+    ] {
+        let (output, losses) = import_losses(&format!("* T\nV1 a 0 {spec}\nR1 a 0 1k\n.end\n"));
+        let codes: Vec<_> = losses.iter().map(|l| l.0).collect();
+        assert_eq!(codes, expected, "{spec}");
+        let part = format!("source:V1 \"{label}\" #blue [type={kind}]");
+        assert!(output.dsl.contains(&part), "{spec}:\n{}", output.dsl);
+    }
+    let (output, losses) = import_losses("* T\nI1 a 0 PULSE(0 1m 0 1n 1n 5u 10u)\nR1 a 0 1k\n");
+    assert!(losses.is_empty());
+    assert!(output.dsl.contains("\"PULSE(0 1m 0 1n 1n 5u 10u)\""));
+}
+
+#[test]
+fn device_settings_are_reported() {
+    for card in [
+        "R9 a 0 1k TC=0.01",
+        "C9 a 0 1u IC = 2",
+        "L9 a 0 1m IC=1m",
+        "D9 a 0 1N4148 2",
+        "Q9 a a 0 2N2222 2",
+        "Q9 a a 0 2N2222 OFF",
+        "M9 a a 0 0 NM W=10u L=1u",
+        "J9 a a 0 JN 2",
+        "E9 a 0 a 0 2 MAX=5",
+        "X9 a 0 PART R=1k",
+        "X9 a 0 PART PARAMS: R=1k",
+    ] {
+        let (output, losses) = import_losses(&format!("* T\nR1 a 0 1k\n{card}\n.end\n"));
+        assert_eq!(losses, [("dropped-parameter", 3)], "{card}");
+        assert!(!output.dsl.contains("PARAMS"), "{card}");
+    }
+    for (card, code) in [
+        ("Q9 a a 0 sub 2N2222", "ignored-substrate"),
+        ("M9 a a 0 sub NM", "ignored-bulk"),
+        ("E9 a 0 POLY(1) a 0 0 2", "unsupported-element"),
+        ("G9 a 0 a 0 {gm}", "unresolved-value"),
+    ] {
+        let (_, losses) = import_losses(&format!("* T\nR1 a 0 1k\n{card}\n.end\n"));
+        assert_eq!(losses, [(code, 3)], "{card}");
+    }
+}
+
+#[test]
+fn transformer_import_keeps_the_ratio_and_reports_other_values() {
+    let deck = |l1: &str, l2: &str, k: &str| {
+        format!("* T\nV1 a 0 AC 1\nL1 a 0 {l1}\nL2 b 0 {l2}\nK1 L1 L2 {k}\nR1 b 0 1k\n.end\n")
+    };
+    for (l1, l2, k, ratio, lossy) in [
+        ("1m", "250u", "0.99", "2:1", false),
+        ("1m", "9m", "-0.85", "1:3", false),
+        ("1m", "10u", "0.99", "10:1", false),
+        ("1m", "160u", "0.99", "2.5:1", false),
+        ("100m", "1m", "0.99", "10:1", true),
+        ("1m", "250u", "0.5", "2:1", true),
+    ] {
+        let (output, losses) = import_losses(&deck(l1, l2, k));
+        assert!(
+            output.dsl.contains(&format!("transformer:K1 \"{ratio}\"")),
+            "{l1} {l2}:\n{}",
+            output.dsl
+        );
+        let expected: &[_] = if lossy {
+            &[("lossy-transformer", 5)]
+        } else {
+            &[]
+        };
+        assert_eq!(losses, expected, "{l1} {l2} {k}");
+    }
+    let (_, losses) = import_losses(&deck("1m", "1m", "{K}"));
+    assert_eq!(losses, [("unresolved-value", 5)]);
+}
+
+#[test]
+fn numbers_keep_their_spice_meaning() {
+    let (output, losses) = import_losses(
+        "* T
+R1 a 0 10M $ milliohms
+C1 a 0 10\u{b5}
+G1 a 0 a 0 10M ; millisiemens
+E1 a 0 a 0 2
+.end
+",
+    );
+    assert!(losses.is_empty(), "{losses:?}");
+    for part in [
+        r#"R1 "10 m\Omega""#,
+        r#"C1 "10 \mu F""#,
+        r#"G1 "10 m""#,
+        r#"E1 "2""#,
+    ] {
+        assert!(output.dsl.contains(part), "{part}:\n{}", output.dsl);
+    }
+}
+
+#[test]
+fn strict_import_accepts_the_decks_that_export_writes() {
+    let src = r#"
+source:V1 "PULSE(0 5 0 1n 1n 5u 10u)" at (80, 140) #blue [type=voltage-pulse]
+transformer:T1 "3:1" at (220, 140) #purple [core=air dots=opposite]
+diode:D1 at (360, 100) #blue [type=schottky]
+transistor:M1 at (520, 140) #emerald [type=nmos]
+amplifier:U1 at (680, 140) #blue [type=opamp]
+switch:S1 at (840, 140) #slate [type=spst-closed]
+resistor:R1 "1 k\Omega" at (1000, 140) #amber
+ground:G1 at (520, 320) #slate
+V1.positive -> T1.primary-in #amber [ortho]
+V1.negative -> G1.in #slate [ortho]
+T1.primary-out -> G1.in #slate [ortho]
+T1.secondary-in -> D1.anode #amber [ortho]
+T1.secondary-out -> G1.in #slate [ortho]
+D1.cathode -> M1.gate #amber [ortho]
+M1.drain -> U1.positive #amber [ortho]
+M1.source -> G1.in #slate [ortho]
+U1.negative -> U1.out #amber [ortho]
+U1.out -> S1.in #amber [ortho]
+S1.out -> R1.in #amber [ortho]
+R1.out -> G1.in #slate [ortho]
+"#;
+    let exported = export_source(src, &ExportOptions::default()).unwrap();
+    let (_, losses) = import_losses(&exported.netlist);
+    assert!(losses.is_empty(), "{losses:?}\n{}", exported.netlist);
+}
+
+#[test]
+fn export_reports_units_that_do_not_fit_the_part() {
+    let export = |part: &str, strict: bool| {
+        // The options come last on the line, after the position and color.
+        let (head, options) = part.split_once(" [").unwrap_or((part, ""));
+        let options = options.trim_end_matches(']');
+        let source = format!("{head} at (120, 120) #amber [{options}]\n").replace(" []", "");
+        export_source(
+            &source,
+            &ExportOptions {
+                strict,
+                ..Default::default()
+            },
+        )
+    };
+    let has_mismatch =
+        |diags: &[schemd_spice::Diagnostic]| diags.iter().any(|d| d.code == "unit-mismatch");
+    // The open pins are errors in strict mode too, so look for the code.
+    for (part, wrong) in [
+        (r#"resistor:X1 "2.2 V""#, true),
+        (r#"resistor:X1 "10 kHz""#, true),
+        (r#"resistor:X1 "10 \mu F""#, true),
+        (r#"resistor:X1 "10 k\Omega""#, false),
+        (r#"resistor:X1 "10\,\text{k}\ohm""#, false),
+        (r#"resistor:X1 "10 Mohm""#, false),
+        (r#"resistor:X1 "10 k""#, false),
+        (r#"resistor:X1 "4k7""#, false),
+        (r#"resistor:X1 "2R2""#, false),
+        (r#"capacitor:X1 "10 \Omega""#, true),
+        (r#"capacitor:X1 "2R2""#, true),
+        (r#"capacitor:X1 "4.7 \mu F""#, false),
+        (r#"capacitor:X1 "10 fF""#, false),
+        (r#"capacitor:X1 "10 f""#, false),
+        (r#"inductor:X1 "10 turns""#, true),
+        (r#"inductor:X1 "10\,\mu\text{H}""#, false),
+        (r#"source:X1 "5 A" [type=voltage-dc]"#, true),
+        (r#"source:X1 "AC 5 A" [type=voltage-ac]"#, true),
+        (r#"source:X1 "AC 1V" [type=voltage-ac]"#, false),
+        (r#"source:X1 "SIN(0 1 1k)" [type=voltage-ac]"#, false),
+        (r#"source:X1 "5 A" [type=voltage-pulse]"#, true),
+        (r#"source:X1 "5 mA" [type=current-dc]"#, false),
+        (r#"source:X1 "5 V" [type=current-dc]"#, true),
+        (r#"source:X1 "2 V" [type=vcvs]"#, true),
+        (r#"source:X1 "2 mS" [type=vccs]"#, false),
+        (r#"source:X1 "2 \Omega" [type=ccvs]"#, false),
+        (r#"load:X1 "60 W" [type=lamp]"#, true),
+        (r#"load:X1 "8 \Omega" [type=speaker]"#, false),
+    ] {
+        let output = export(part, false).unwrap();
+        assert_eq!(has_mismatch(&output.warnings), wrong, "{part}");
+        match export(part, true) {
+            Err(Error::Diagnostics(errors)) => {
+                assert_eq!(has_mismatch(&errors), wrong, "{part} in strict mode");
+            }
+            other => panic!("{part}: expected open pins, got {other:?}"),
+        }
+    }
+    let output = export(r#"resistor:X1 "2.2 V""#, false).unwrap();
+    let warning = output
+        .warnings
+        .iter()
+        .find(|w| w.code == "unit-mismatch")
+        .unwrap();
+    assert_eq!(warning.line, 1);
+    assert!(warning.message.contains("2.2 V"));
+}
+
+#[cfg(feature = "cli")]
+#[test]
+fn cli_strict_import_fails_on_a_lossy_deck() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    for (args, success) in [(&["import"][..], true), (&["import", "--strict"], false)] {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_schemd-spice"))
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        stdin.write_all(LOSSY_DECK.as_bytes()).unwrap();
+        drop(stdin);
+        let out = child.wait_with_output().unwrap();
+        assert_eq!(out.status.success(), success, "{args:?}");
+        assert_eq!(out.stdout.is_empty(), !success, "{args:?}");
+        let stderr = String::from_utf8(out.stderr).unwrap();
+        for loss in [
+            "[lossy-waveform] line 1",
+            "[dropped-parameter] line 3",
+            "[ignored-directive] line 6",
+        ] {
+            assert!(stderr.contains(loss), "{args:?}: {stderr}");
+        }
+    }
 }

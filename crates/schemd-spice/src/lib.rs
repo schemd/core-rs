@@ -200,8 +200,8 @@ pub enum SpiceDialect {
 #[derive(Debug, Clone)]
 pub struct ExportOptions {
     /// When `true`, fail closed on unsupported component kinds, missing
-    /// electrical values, or floating pins instead of emitting warnings and
-    /// defaults.
+    /// electrical values, units that do not fit the part, or floating pins
+    /// instead of emitting warnings and defaults.
     pub strict: bool,
     /// Target SPICE simulator dialect.
     pub dialect: SpiceDialect,
@@ -240,8 +240,11 @@ pub struct ExportOutput {
 /// Options controlling SPICE → `schemd` import.
 #[derive(Debug, Clone)]
 pub struct ImportOptions {
-    /// When `true`, fail closed on unsupported SPICE elements instead of
-    /// warning and skipping them.
+    /// When `true`, fail closed on unsupported SPICE elements and on every other
+    /// reported loss of circuit information (waveform settings, initial
+    /// conditions, device parameters, unresolved values, `.ic` or `.include`
+    /// directives, ...) instead of warning. A numeric `.param` that was written
+    /// into the values stays a warning.
     pub strict: bool,
     /// Override the imported schematic title (defaults to the SPICE title line).
     pub title: Option<String>,

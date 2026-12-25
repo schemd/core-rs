@@ -167,6 +167,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                     let node = node_map[&net_idx].clone();
                     if node != "0" && !driven_power_nets.contains(&node) {
                         if let Some(val) = parse_schemd_value(comp.label) {
+                            check_unit(comp, VOLT, &mut report);
                             let r = unique_spice_ref('V', comp.id, &mut used_refs);
                             lines.push(format!("{r} {node} 0 DC {}", val.to_spice()));
                             driven_power_nets.insert(node);
@@ -189,7 +190,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                 let r = unique_spice_ref('R', comp.id, &mut used_refs);
                 let n1 = pin("in", &mut report);
                 let n2 = pin("out", &mut report);
-                let val = extract_passive_value(comp, "1k", &mut report);
+                let val = extract_passive_value(comp, "1k", OHM, &mut report);
                 if comp.option("type").is_some_and(|t| t != "fixed") {
                     lines.push(format!(
                         "* {} is a {} resistor modeled as fixed resistance",
@@ -203,14 +204,14 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                 let c = unique_spice_ref('C', comp.id, &mut used_refs);
                 let n1 = pin("in", &mut report);
                 let n2 = pin("out", &mut report);
-                let val = extract_passive_value(comp, "1u", &mut report);
+                let val = extract_passive_value(comp, "1u", FARAD, &mut report);
                 lines.push(format!("{c} {n1} {n2} {val}"));
             }
             "inductor" => {
                 let l = unique_spice_ref('L', comp.id, &mut used_refs);
                 let n1 = pin("in", &mut report);
                 let n2 = pin("out", &mut report);
-                let val = extract_passive_value(comp, "1m", &mut report);
+                let val = extract_passive_value(comp, "1m", HENRY, &mut report);
                 lines.push(format!("{l} {n1} {n2} {val}"));
             }
             "transformer" => {
@@ -340,14 +341,14 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         let v = unique_spice_ref('V', comp.id, &mut used_refs);
                         let p = pin("positive", &mut report);
                         let n = pin("negative", &mut report);
-                        let spec = extract_source_spec(comp, "DC", "5", &mut report);
+                        let spec = extract_source_spec(comp, "DC", "5", VOLT, &mut report);
                         lines.push(format!("{v} {p} {n} {spec}"));
                     }
                     "voltage-ac" => {
                         let v = unique_spice_ref('V', comp.id, &mut used_refs);
                         let p = pin("positive", &mut report);
                         let n = pin("negative", &mut report);
-                        let spec = extract_source_spec(comp, "AC", "1", &mut report);
+                        let spec = extract_source_spec(comp, "AC", "1", VOLT, &mut report);
                         lines.push(format!("{v} {p} {n} {spec}"));
                     }
                     "voltage-pulse" => {
@@ -357,6 +358,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         let spec = if is_spice_waveform_expr(comp.label) {
                             comp.label.trim().to_owned()
                         } else if let Some(val) = parse_schemd_value(comp.label) {
+                            check_unit(comp, VOLT, &mut report);
                             format!("PULSE(0 {} 0 1n 1n 5u 10u)", val.to_spice())
                         } else {
                             report(Diagnostic::warning(
@@ -375,14 +377,14 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         let i = unique_spice_ref('I', comp.id, &mut used_refs);
                         let p = pin("positive", &mut report);
                         let n = pin("negative", &mut report);
-                        let spec = extract_source_spec(comp, "DC", "1m", &mut report);
+                        let spec = extract_source_spec(comp, "DC", "1m", AMP, &mut report);
                         lines.push(format!("{i} {p} {n} {spec}"));
                     }
                     "current-ac" => {
                         let i = unique_spice_ref('I', comp.id, &mut used_refs);
                         let p = pin("positive", &mut report);
                         let n = pin("negative", &mut report);
-                        let spec = extract_source_spec(comp, "AC", "1m", &mut report);
+                        let spec = extract_source_spec(comp, "AC", "1m", AMP, &mut report);
                         lines.push(format!("{i} {p} {n} {spec}"));
                     }
                     "vcvs" => {
@@ -391,7 +393,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         let n = pin("negative", &mut report);
                         let cp = pin("control-positive", &mut report);
                         let cn = pin("control-negative", &mut report);
-                        let gain = extract_passive_value(comp, "1", &mut report);
+                        let gain = extract_passive_value(comp, "1", NO_UNIT, &mut report);
                         lines.push(format!("{e} {p} {n} {cp} {cn} {gain}"));
                     }
                     "vccs" => {
@@ -400,7 +402,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         let n = pin("negative", &mut report);
                         let cp = pin("control-positive", &mut report);
                         let cn = pin("control-negative", &mut report);
-                        let gm = extract_passive_value(comp, "1m", &mut report);
+                        let gm = extract_passive_value(comp, "1m", SIEMENS, &mut report);
                         lines.push(format!("{g} {p} {n} {cp} {cn} {gm}"));
                     }
                     "ccvs" | "cccs" => {
@@ -410,7 +412,8 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         let cn = pin("control-negative", &mut report);
                         let p = pin("positive", &mut report);
                         let n = pin("negative", &mut report);
-                        let gain = extract_passive_value(comp, "1", &mut report);
+                        let unit = if ty == "ccvs" { OHM } else { NO_UNIT };
+                        let gain = extract_passive_value(comp, "1", unit, &mut report);
                         let prefix = if ty == "ccvs" { 'H' } else { 'F' };
                         let elem = unique_spice_ref(prefix, comp.id, &mut used_refs);
                         lines.push(format!("{vsense} {cp} {cn} DC 0"));
@@ -501,7 +504,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                 let r = unique_spice_ref('R', comp.id, &mut used_refs);
                 let n1 = pin("in", &mut report);
                 let n2 = pin("out", &mut report);
-                let val = extract_passive_value(comp, default_r, &mut report);
+                let val = extract_passive_value(comp, default_r, OHM, &mut report);
                 lines.push(format!("{r} {n1} {n2} {val} ; {ty} load {}", comp.id));
             }
             _ => {
@@ -570,12 +573,48 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
     })
 }
 
+/// Unit spellings that fit a part, in lowercase, and their name in a message.
+/// A label without a unit fits every part.
+type Units = (&'static [&'static str], &'static str);
+const OHM: Units = (&["ohm", "ohms", "r"], "a resistance in \\Omega");
+const FARAD: Units = (&["f"], "a capacitance in F");
+const HENRY: Units = (&["h"], "an inductance in H");
+const VOLT: Units = (&["v", "vdc", "vac"], "a voltage in V");
+const AMP: Units = (&["a", "adc"], "a current in A");
+const SIEMENS: Units = (&["s"], "a transconductance in S");
+const NO_UNIT: Units = (&[], "a gain without a unit");
+
+/// Report a label whose number was read but whose unit belongs to another
+/// quantity. SPICE cards carry no units, so `2.2 V` would become 2.2 ohms.
+fn check_unit(
+    comp: &Component<'_>,
+    (accepted, expected): Units,
+    report: &mut impl FnMut(Diagnostic),
+) {
+    let unit = crate::value::label_unit(comp.label);
+    if !unit.is_empty() && !accepted.contains(&unit.to_ascii_lowercase().as_str()) {
+        report(
+            Diagnostic::warning(
+                "unit-mismatch",
+                comp.line,
+                format!(
+                    "{} {} label '{}' is not {expected}; only its number is exported",
+                    comp.kind, comp.id, comp.label
+                ),
+            )
+            .with_hint("use a unit that fits the part, or leave the unit out"),
+        );
+    }
+}
+
 fn extract_passive_value(
     comp: &Component<'_>,
     default_spice: &str,
+    units: Units,
     report: &mut impl FnMut(Diagnostic),
 ) -> String {
     if let Some(EngineeringValue { si }) = parse_schemd_value(comp.label) {
+        check_unit(comp, units, report);
         format_spice_number(si)
     } else {
         let msg = if comp.label.is_empty() {
@@ -601,12 +640,18 @@ fn extract_source_spec(
     comp: &Component<'_>,
     mode: &str,
     default_mag: &str,
+    units: Units,
     report: &mut impl FnMut(Diagnostic),
 ) -> String {
     if is_spice_waveform_expr(comp.label) {
+        // `AC 1 V` is copied as it is, but it still has a unit.
+        if parse_schemd_value(comp.label).is_some() {
+            check_unit(comp, units, report);
+        }
         return comp.label.trim().to_owned();
     }
     if let Some(val) = parse_schemd_value(comp.label) {
+        check_unit(comp, units, report);
         format!("{mode} {}", val.to_spice())
     } else {
         let msg = if comp.label.is_empty() {
