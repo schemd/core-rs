@@ -10,8 +10,8 @@ use schemd_core::{
     Standard, TransformerCore, TransformerDots, compile,
 };
 
-fn assert_rasterizes(name: &str, svg: &str, opt: &usvg::Options<'_>) {
-    let tree = usvg::Tree::from_str(svg, opt)
+fn assert_rasterizes(name: &str, svg: &str, resolvers: &usvg::Resolvers<'_>) {
+    let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), resolvers)
         .unwrap_or_else(|e| panic!("{name}: usvg parse failed: {e}"));
     let size = tree.size().to_int_size();
     assert!(
@@ -37,8 +37,11 @@ fn assert_rasterizes(name: &str, svg: &str, opt: &usvg::Options<'_>) {
 }
 
 fn main() {
-    let mut opt = usvg::Options::default();
-    opt.fontdb_mut().load_system_fonts();
+    let fonts = usvg::FontdbResolver::system();
+    let resolvers = usvg::Resolvers {
+        font: &fonts,
+        ..Default::default()
+    };
 
     // 1. Every one of the 115 component kinds renders cleanly in Light and Dark palettes.
     for &kind in ComponentKind::ALL {
@@ -52,7 +55,7 @@ fn main() {
             let svg = doc
                 .to_resvg_svg(palette)
                 .unwrap_or_else(|e| panic!("to_resvg_svg failed for {kind}/{label}: {e}"));
-            assert_rasterizes(&format!("{kind}/{label}"), &svg, &opt);
+            assert_rasterizes(&format!("{kind}/{label}"), &svg, &resolvers);
         }
     }
 
@@ -131,7 +134,7 @@ fn main() {
         ),
     ] {
         let svg = doc.to_resvg_svg(palette).unwrap();
-        assert_rasterizes(name, &svg, &opt);
+        assert_rasterizes(name, &svg, &resolvers);
     }
 
     // 3. UML arrows, open-arrows, triangles, diamonds, dashed strokes, and wire labels.
@@ -143,8 +146,8 @@ A.right -> B.left #blue [ortho marker-start=diamond marker-end=open-arrow dashed
 B.bottom -> C.top #emerald [ortho marker-start=diamond-filled marker-end=triangle]"#,
     )
     .unwrap();
-    assert_rasterizes("uml/light", &uml.to_resvg_svg(Palette::Light).unwrap(), &opt);
-    assert_rasterizes("uml/dark", &uml.to_resvg_svg(Palette::Dark).unwrap(), &opt);
+    assert_rasterizes("uml/light", &uml.to_resvg_svg(Palette::Light).unwrap(), &resolvers);
+    assert_rasterizes("uml/dark", &uml.to_resvg_svg(Palette::Dark).unwrap(), &resolvers);
 
     println!(
         "resvg-check passed: {} component kinds x 2 palettes + complex IEC + UML rasterized cleanly",

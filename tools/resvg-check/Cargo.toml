@@ -8,4 +8,4 @@ publish = false
 
 [dependencies]
 schemd-core = { path = "../.." }
-resvg = "0.45"
+resvg = "0.51"
