@@ -92,7 +92,9 @@ pub fn format_spice_number(si: f64) -> String {
     if abs == 0.0 {
         return "0".to_owned();
     }
-    let (scale, suffix) = if abs >= 1e12 {
+    let (scale, suffix) = if abs >= 1e18 {
+        return format!("{si:e}");
+    } else if abs >= 1e12 {
         (1e12, "T")
     } else if abs >= 1e9 {
         (1e9, "G")
@@ -119,6 +121,9 @@ pub fn format_spice_number(si: f64) -> String {
 }
 
 fn trim_float(v: f64) -> String {
+    if !v.is_finite() || v.abs() >= 1e12 {
+        return format!("{v:e}");
+    }
     let rounded = (v * 1e6).round() / 1e6;
     if (rounded - rounded.round()).abs() < 1e-9 {
         format!("{}", rounded.round() as i64)
@@ -131,6 +136,11 @@ fn trim_float(v: f64) -> String {
 /// Clean a `schemd` display label by removing LaTeX math delimiters and commands,
 /// preserving SI prefixes (`\mu` -> `u`, `\Omega` -> stripped).
 fn normalize_label(raw: &str) -> String {
+    normalize_label_with(raw, "")
+}
+
+/// [`normalize_label`] with `ohm` written for every ohm sign.
+fn normalize_label_with(raw: &str, ohm: &str) -> String {
     let s = raw.trim();
     // Strip wrapping $...$ if present.
     let s = s
@@ -139,16 +149,16 @@ fn normalize_label(raw: &str) -> String {
         .unwrap_or(s);
     // Replace common LaTeX tokens before stripping braces.
     let mut out = s
-        .replace("\\Omega", "")
-        .replace("\\omega", "")
-        .replace("\\ohm", "")
+        .replace("\\Omega", ohm)
+        .replace("\\omega", ohm)
+        .replace("\\ohm", ohm)
         .replace("\\mu ", "u")
         .replace("\\mu", "u")
         .replace("\\mathrm{", "")
         .replace("\\text{", "")
         .replace("\\,", " ")
         .replace("\\ ", " ")
-        .replace(['Ω', 'Ω'], "")
+        .replace(['Ω', 'Ω'], ohm)
         .replace(['µ', 'μ'], "u");
     out.retain(|c| c != '{' && c != '}');
     out.trim().to_owned()
@@ -165,12 +175,11 @@ pub fn parse_schemd_value(label: &str) -> Option<EngineeringValue> {
     if cleaned.is_empty() {
         return None;
     }
-    // Strip leading "DC", "AC", "V=", "R=", etc. if followed by whitespace or number.
+    // Strip leading "DC" or "AC" if followed by whitespace.
     let mut body = cleaned.as_str();
-    for prefix in ["DC ", "dc ", "AC ", "ac "] {
-        if let Some(rest) = body.strip_prefix(prefix) {
+    if let Some((prefix, rest)) = body.split_once(char::is_whitespace) {
+        if prefix.eq_ignore_ascii_case("dc") || prefix.eq_ignore_ascii_case("ac") {
             body = rest.trim_start();
-            break;
         }
     }
     // Try compact RKM / IEC notation first (e.g. `4k7`, `2R2`, `4u7`, `1M5`, `10n`).
@@ -178,6 +187,42 @@ pub fn parse_schemd_value(label: &str) -> Option<EngineeringValue> {
         return Some(EngineeringValue { si });
     }
     parse_number_and_suffix(body, false).map(|si| EngineeringValue { si })
+}
+
+/// Unit text of a label that [`parse_schemd_value`] accepts, without the SI
+/// prefix: `"4.7 \mu F"` gives `F`, `"10 k"` gives an empty string.
+pub(crate) fn label_unit(label: &str) -> String {
+    let body = normalize_label_with(label, "ohm");
+    let digit = |c: char| c.is_ascii_digit();
+    let tail: String = body
+        .rsplit(digit)
+        .next()
+        .unwrap_or("")
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '.')
+        .collect();
+    if tail.is_empty() {
+        // In `2R2` the letter is the decimal point and the unit.
+        let point = body.trim_end_matches(digit).chars().next_back();
+        return if matches!(point, Some('R' | 'r')) {
+            "ohm".to_owned()
+        } else {
+            String::new()
+        };
+    }
+    // Split off the prefix that `parse_number_and_suffix` reads.
+    let prefix = if tail.get(..3).is_some_and(|p| p.eq_ignore_ascii_case("meg")) {
+        3
+    } else if tail == "f"
+        || tail.starts_with(['t', 'T', 'g', 'G', 'm', 'M', 'k', 'K', 'u', 'U'])
+        || tail.starts_with(['n', 'N', 'p', 'P'])
+        || (tail.len() > 1 && tail.starts_with(['f', 'F']))
+    {
+        1
+    } else {
+        0
+    };
+    tail[prefix..].to_owned()
 }
 
 /// Parse a SPICE numeric token (case-insensitive suffixes: `meg` = $10^6$,
@@ -304,7 +349,19 @@ fn parse_number_and_suffix(s: &str, spice_case_insensitive: bool) -> Option<f64>
         let tr_lower = trailing.to_ascii_lowercase();
         let valid_unit_tail = matches!(
             tr_lower.as_str(),
-            "f" | "h" | "v" | "a" | "hz" | "w" | "r" | "ohm" | "ohms" | "s" | "vdc" | "vac" | "adc"
+            "f" | "h"
+                | "v"
+                | "a"
+                | "hz"
+                | "w"
+                | "r"
+                | "ohm"
+                | "ohms"
+                | "s"
+                | "vdc"
+                | "vac"
+                | "adc"
+                | "aac"
         );
         if !valid_unit_tail {
             return None;
@@ -337,7 +394,18 @@ fn parse_number_and_suffix(s: &str, spice_case_insensitive: bool) -> Option<f64>
             Some(b'f' | b'F') => 1.0, // "10 F" = 10 Farads (use "fF" or "10f" in spice)
             _ if matches!(
                 lower.as_str(),
-                "r" | "ohm" | "ohms" | "h" | "v" | "a" | "hz" | "w" | "s" | "vdc" | "vac" | "adc"
+                "r" | "ohm"
+                    | "ohms"
+                    | "h"
+                    | "v"
+                    | "a"
+                    | "hz"
+                    | "w"
+                    | "s"
+                    | "vdc"
+                    | "vac"
+                    | "adc"
+                    | "aac"
             ) =>
             {
                 1.0
@@ -357,7 +425,8 @@ fn parse_number_and_suffix(s: &str, spice_case_insensitive: bool) -> Option<f64>
         } else {
             mult
         };
-    Some(base * mult)
+    let res = base * mult;
+    res.is_finite().then_some(res)
 }
 
 /// Check whether a `schemd` source label already contains a SPICE waveform
@@ -365,7 +434,10 @@ fn parse_number_and_suffix(s: &str, spice_case_insensitive: bool) -> Option<f64>
 #[must_use]
 pub fn is_spice_waveform_expr(label: &str) -> bool {
     let upper = label.trim().to_ascii_uppercase();
-    ["SIN(", "PULSE(", "PWL(", "EXP(", "SFFM(", "DC ", "AC "]
-        .iter()
-        .any(|p| upper.starts_with(p))
+    [
+        "SIN(", "SIN ", "SINE(", "SINE ", "PULSE(", "PULSE ", "PWL(", "PWL ", "EXP(", "EXP ",
+        "SFFM(", "SFFM ", "DC ", "AC ",
+    ]
+    .iter()
+    .any(|p| upper.starts_with(p))
 }
