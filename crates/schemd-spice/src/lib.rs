@@ -243,7 +243,8 @@ pub struct ImportOptions {
     /// When `true`, fail closed on unsupported SPICE elements and on every other
     /// reported loss of circuit information (waveform settings, initial
     /// conditions, device parameters, unresolved values, `.ic` or `.include`
-    /// directives, ...) instead of warning. A numeric `.param` that was written
+    /// directives, ...) instead of warning. That includes a part on line 1, which
+    /// SPICE reads as the title. A numeric `.param` that was written
     /// into the values stays a warning.
     pub strict: bool,
     /// Override the imported schematic title (defaults to the SPICE title line).

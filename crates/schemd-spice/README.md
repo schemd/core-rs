@@ -35,6 +35,8 @@ A drawing holds parts, connections and one label for each part. Import keeps wha
 
 | In the deck | In the drawing | Report |
 |---|---|---|
+| Line 1 | The title, as in SPICE. A `*` in front of it is removed | None, or the warning `title-like-part` when it starts like a part (`R9 a b 1k`), in strict mode too |
+| Line 1 that is a complete part and shares nodes with the rest of the deck, such as `V1 in 0 5` | Kept as a part, although SPICE reads it as the title | `missing-title` |
 | Names, nodes, and plain numbers such as `4.7k` or `10MEG` | Kept; numbers are rounded to six decimals in their SI prefix | None |
 | `.param RV=1k` with uses `{RV}` or `'RV'` | The number is written into each value; the name is not kept | `inlined-parameter`, a warning in strict mode too |
 | `.param` with an expression, or with a second value for a name | Not resolved | `unresolved-parameter` |
@@ -48,6 +50,7 @@ A drawing holds parts, connections and one label for each part. Import keeps wha
 | `E` or `G` with `POLY`, `VALUE` or `TABLE`, and all other element types | Skipped | `unsupported-element` |
 | `.ic`, `.nodeset`, `.include`, `.lib`, `.global`, and unknown directives | Dropped; files are not read | `ignored-directive` |
 | `.tran`, `.ac`, `.dc`, `.op`, `.print`, `.meas`, `.options`, `.temp`, `.step` and similar | Dropped | None |
+| `.control` ... `.endc` | Skipped, with commands such as `alter`. A block without `.endc` is an error (`unterminated-control`) | None |
 | `.model` | Only the type is used, to choose NPN or PNP and N- or P-channel. The part keeps the model name; the model parameters are dropped | None |
 | `.subckt` ... `.ends` | Only the port names are used, for the pins of the `ic` part; the body is dropped | None |
 

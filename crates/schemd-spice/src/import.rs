@@ -110,10 +110,12 @@ enum ParsedElement {
 /// Import a structural SPICE netlist into a typed [`schemd_core::SchematicAst`]
 /// and canonical `schemd` DSL source.
 pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, Error> {
-    let (title_from_file, cards) = join_continuation_lines(source);
-
     let mut warnings = Vec::new();
     let mut errors = Vec::new();
+    // Information the drawing cannot hold: warnings, or errors in strict mode.
+    let mut losses: Vec<Diagnostic> = Vec::new();
+    let mut cards = join_continuation_lines(source, &mut errors);
+    let title_from_file = take_title(source, &mut cards, &mut warnings, &mut losses);
 
     // Pass 1: parse top-level cards, capturing `.model` types and `.subckt` port headers.
     let mut models: HashMap<String, String> = HashMap::new();
@@ -121,8 +123,6 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
     let mut elements: Vec<ParsedElement> = Vec::new();
     let mut title_override: Option<String> = None;
     let mut in_subckt_depth = 0usize;
-    // Information the drawing cannot hold: warnings, or errors in strict mode.
-    let mut losses: Vec<Diagnostic> = Vec::new();
     let params = collect_params(&cards, &mut warnings, &mut losses);
 
     for card in &cards {
@@ -180,8 +180,7 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
                 // Analysis, output and simulator settings say nothing about the circuit.
                 ".op" | ".dc" | ".ac" | ".tran" | ".tf" | ".noise" | ".pz" | ".sens" | ".four"
                 | ".options" | ".option" | ".print" | ".plot" | ".probe" | ".save" | ".meas"
-                | ".measure" | ".step" | ".temp" | ".width" | ".backanno" | ".control"
-                | ".endc" => {}
+                | ".measure" | ".step" | ".temp" | ".width" | ".backanno" | ".endc" => {}
                 // `collect_params` has reported these.
                 ".param" | ".params" => {}
                 // The body of a subcircuit is not imported, so neither are its directives.
@@ -1378,33 +1377,29 @@ fn transformer_label(
     label
 }
 
-/// Join SPICE `+` continuation lines and strip inline `;` and `$` comments.
-/// Returns `(optional_title, logical_lines)`.
-fn join_continuation_lines(source: &str) -> (Option<String>, Vec<LogicalLine>) {
-    let mut raw_lines = source.lines().enumerate().peekable();
-    let mut title = None;
+/// Join SPICE `+` continuation lines, strip inline `;` and `$` comments, and
+/// leave out `.control` blocks, whose lines are simulator commands and not cards.
+fn join_continuation_lines(source: &str, errors: &mut Vec<Diagnostic>) -> Vec<LogicalLine> {
     let mut cards: Vec<LogicalLine> = Vec::new();
+    let mut control_start: Option<usize> = None;
 
-    // In SPICE, line 1 is always the title line (unless empty or starting with a directive/element?
-    // Standard SPICE treats line 1 as title; if it starts with `*`, strip leading `*`).
-    if let Some((_, first)) = raw_lines.peek().copied() {
-        let t = first.trim();
-        if let Some(rest) = t.strip_prefix('*') {
-            let clean = rest.trim();
-            if !clean.is_empty() {
-                title = Some(clean.to_owned());
-            }
-            raw_lines.next();
-        } else if !t.is_empty() && !t.starts_with('.') && !looks_like_element_line(t) {
-            title = Some(t.to_owned());
-            raw_lines.next();
-        }
-    }
-
-    for (zero_idx, raw) in raw_lines {
+    for (zero_idx, raw) in source.lines().enumerate() {
         let line_no = zero_idx + 1;
         let stripped = strip_inline_comment(raw).trim();
-        if stripped.is_empty() || stripped.starts_with('*') {
+        if stripped.is_empty() {
+            continue;
+        }
+        let head = stripped.split_whitespace().next().unwrap_or_default();
+        if control_start.is_some() {
+            if head.eq_ignore_ascii_case(".endc") {
+                control_start = None;
+            } else if head.eq_ignore_ascii_case(".end") {
+                break;
+            }
+            continue;
+        }
+        if head.eq_ignore_ascii_case(".control") {
+            control_start = Some(line_no);
             continue;
         }
         if let Some(cont) = stripped.strip_prefix('+') {
@@ -1418,26 +1413,163 @@ fn join_continuation_lines(source: &str) -> (Option<String>, Vec<LogicalLine>) {
             line: line_no,
             text: stripped.to_owned(),
         });
+        if head.eq_ignore_ascii_case(".end") {
+            break;
+        }
     }
-    (title, cards)
+    if let Some(line) = control_start {
+        errors.push(
+            Diagnostic::error(
+                "unterminated-control",
+                line,
+                "the .control block has no .endc, so the parts after it cannot be read",
+            )
+            .with_hint("end the block with .endc"),
+        );
+    }
+    cards
 }
 
-fn looks_like_element_line(line: &str) -> bool {
-    let tokens = tokenize_card(line);
-    if tokens.len() < 3 {
+/// Take the title from line 1 and remove that line from the cards.
+///
+/// SPICE reads line 1 as the title whatever it says. Fragments without a title
+/// are common, so a line that is a complete card and connects to the rest of the
+/// deck is read as a part. That differs from a simulator, so it is reported.
+fn take_title(
+    source: &str,
+    cards: &mut Vec<LogicalLine>,
+    warnings: &mut Vec<Diagnostic>,
+    losses: &mut Vec<Diagnostic>,
+) -> Option<String> {
+    let line = source.lines().next()?.trim();
+    if let Some(comment) = line.strip_prefix('*') {
+        let title = comment.trim();
+        return (!title.is_empty()).then(|| title.to_owned());
+    }
+    if line.is_empty() || line.starts_with('.') {
+        return None;
+    }
+    if cards.first().is_some_and(|card| card.line == 1) {
+        if is_connected_card(&cards[0].text, &cards[1..]) {
+            losses.push(
+                Diagnostic::warning(
+                    "missing-title",
+                    1,
+                    format!("line 1 '{line}' is read as a part, but SPICE reads it as the title"),
+                )
+                .with_hint("put a title or a line with only '*' above it"),
+            );
+            return None;
+        }
+        cards.remove(0);
+        let tokens = tokenize_card(line);
+        if tokens.len() >= 3 && is_numbered_reference(&tokens[0]) {
+            warnings.push(
+                Diagnostic::warning(
+                    "title-like-part",
+                    1,
+                    format!("line 1 '{line}' is read as the title and not as a part"),
+                )
+                .with_hint("if it is a part, put a title or a line with only '*' above it"),
+            );
+        }
+    }
+    Some(line.to_owned())
+}
+
+/// Whether `text` is a complete element card with nodes that `others` use too.
+/// In `Low pass filter 10k`, which has the form of an inductor card, `pass` and
+/// `filter` are nodes of no other card.
+fn is_connected_card(text: &str, others: &[LogicalLine]) -> bool {
+    let tokens = tokenize_card(text);
+    let Some(nodes) = card_nodes(&tokens) else {
+        return false;
+    };
+    let is_model = |name: &str| {
+        others.iter().any(|card| {
+            let t = tokenize_card(&card.text);
+            t.len() >= 2 && t[0].eq_ignore_ascii_case(".model") && t[1].eq_ignore_ascii_case(name)
+        })
+    };
+    let is_value = |token: &str| {
+        token.starts_with(|c: char| c.is_ascii_digit() || "+-.{'".contains(c))
+            || token.contains('=')
+            || is_model(token)
+    };
+    let rest = tokens.get(1 + nodes.len()..).unwrap_or(&[]);
+    let kind = element_letter(&tokens[0]);
+    let complete = match (kind, rest.first()) {
+        ('V' | 'I', None) => true,
+        ('V' | 'I', Some(spec)) => {
+            let shape = spec.split('(').next().unwrap_or(spec).to_ascii_uppercase();
+            is_value(spec)
+                || matches!(
+                    shape.as_str(),
+                    "DC" | "AC" | "SIN" | "SINE" | "PULSE" | "PWL" | "EXP" | "SFFM"
+                )
+        }
+        ('R' | 'C' | 'L' | 'K' | 'E' | 'G', Some(value)) => is_value(value),
+        ('D' | 'Q' | 'M' | 'J' | 'X', Some(_)) => true,
+        _ => false,
+    };
+    if !complete {
         return false;
     }
-    let first = tokens[0]
-        .as_bytes()
-        .first()
-        .map(|b| (*b as char).to_ascii_uppercase());
-    matches!(
-        first,
-        Some('R' | 'C' | 'L' | 'K' | 'D' | 'Q' | 'M' | 'J' | 'V' | 'I' | 'E' | 'G' | 'X')
-    ) && tokens[0].len() >= 2
-        && tokens[0][1..]
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+
+    let mut used: BTreeSet<String> = BTreeSet::from(["0".to_owned()]);
+    let mut has_parts = false;
+    for card in others {
+        let t = tokenize_card(&card.text);
+        if let Some(other) = card_nodes(&t) {
+            has_parts = true;
+            // A `K` card names inductors where other cards name nodes.
+            if element_letter(&t[0]) == 'L' && kind == 'K' {
+                used.insert(canonical_spice_node(&t[0]));
+            } else {
+                used.extend(other.iter().map(|n| canonical_spice_node(n)));
+            }
+        }
+    }
+    let shared = nodes
+        .iter()
+        .filter(|n| used.contains(&canonical_spice_node(n)))
+        .count();
+    shared == nodes.len() || (is_numbered_reference(&tokens[0]) && (shared > 0 || !has_parts))
+}
+
+/// The node tokens of an element card, or `None` when the card is too short or
+/// is not an element that import reads.
+fn card_nodes(tokens: &[String]) -> Option<&[String]> {
+    let name = tokens.first()?;
+    if name.len() < 2 || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+        return None;
+    }
+    let count = match element_letter(name) {
+        'R' | 'C' | 'L' | 'K' | 'D' | 'V' | 'I' => 2,
+        'Q' | 'J' => 3,
+        'M' | 'E' | 'G' => 4,
+        // The last name before the parameters is the subcircuit.
+        'X' => tokens[1..]
+            .iter()
+            .take_while(|t| !starts_parameters(t))
+            .count()
+            .checked_sub(1)
+            .filter(|&n| n > 0)?,
+        _ => return None,
+    };
+    tokens.get(1..=count)
+}
+
+fn element_letter(name: &str) -> char {
+    name.chars().next().map_or(' ', |c| c.to_ascii_uppercase())
+}
+
+/// One letter and a number, such as `R1`. Words of a title rarely have this form.
+fn is_numbered_reference(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && !chars.as_str().is_empty()
+        && chars.all(|c| c.is_ascii_digit())
 }
 
 fn strip_inline_comment(line: &str) -> &str {

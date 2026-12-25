@@ -372,16 +372,17 @@ fn import_reports_every_loss_with_its_line() {
     assert_eq!(
         losses,
         [
+            ("missing-title", 1),
             ("lossy-waveform", 1),
             ("dropped-parameter", 3),
             ("ignored-directive", 6),
         ]
     );
     let text: Vec<String> = output.warnings.iter().map(ToString::to_string).collect();
-    assert!(text[0].contains("SIN(0 1 1k)") && text[0].contains("frequency"));
-    assert!(text[1].contains("IC=2") && text[1].contains("initial condition"));
-    assert!(text[2].starts_with("warning[inlined-parameter] line 4:"));
-    assert!(text[3].contains(".ic V(out)=2"));
+    assert!(text[1].contains("SIN(0 1 1k)") && text[1].contains("frequency"));
+    assert!(text[2].contains("IC=2") && text[2].contains("initial condition"));
+    assert!(text[3].starts_with("warning[inlined-parameter] line 4:"));
+    assert!(text[4].contains(".ic V(out)=2"));
     assert!(output.dsl.contains(r#"resistor:R1 "1 k\Omega""#));
 }
 
@@ -732,5 +733,120 @@ fn cli_strict_import_fails_on_a_lossy_deck() {
         ] {
             assert!(stderr.contains(loss), "{args:?}: {stderr}");
         }
+    }
+}
+
+/// A deck of three parts below the given first line.
+fn deck_with_first_line(line: &str) -> String {
+    format!("{line}\nV1 in 0 5\nR1 in 5 1k\nR2 5 0 10k\n.end\n")
+}
+
+#[test]
+fn first_line_is_the_title_even_with_the_letter_of_an_element() {
+    for title in [
+        "Rectifier with load bank",
+        "RC low-pass filter",
+        "Low pass filter 10k",
+        "Voltage divider",
+        "Voltage divider 5 V",
+        "Diode clamp circuit test",
+        "Common emitter amplifier 2",
+        "Inverting amplifier with gain 10",
+        "Regulator 5 V",
+        "Resistor network 5 10",
+        "Mirror of two matched current sources",
+        "Example",
+        "2N3904 amplifier; second try",
+    ] {
+        let (output, losses) = import_losses(&deck_with_first_line(title));
+        assert!(losses.is_empty(), "{title}: {losses:?}");
+        assert_eq!(output.ast.components.len(), 4, "{title}:\n{}", output.dsl);
+        assert_eq!(output.ast.title, title);
+    }
+}
+
+#[test]
+fn connected_part_on_the_first_line_is_kept_and_reported() {
+    for (line, reference) in [
+        ("R9 in 0 1k", "R9"),
+        ("R9 in open 1k", "R9"),
+        ("Rload 5 0 {RL}", "Rload"),
+        ("Vaux in GND", "Vaux"),
+        ("Vin in 0 SIN(0 1 1k)", "Vin"),
+        ("D1 in 5 DX", "D1"),
+        ("E1 in 0 5 0 10", "E1"),
+        ("X1 in 5 AMP G=2", "X1"),
+    ] {
+        let (output, losses) = import_losses(&deck_with_first_line(line));
+        assert!(losses.contains(&("missing-title", 1)), "{line}: {losses:?}");
+        assert!(output.dsl.contains(&format!(":{reference} ")), "{line}");
+        // With a title above it, the same card is not reported for its place.
+        let (_, losses) = import_losses(&deck_with_first_line(&format!("*\n{line}")));
+        assert!(losses.iter().all(|l| l.0 != "missing-title"), "{line}");
+    }
+    // A continuation line belongs to the part.
+    let (output, _) = import_losses("Q1 c b\n+ 0 QN\nR1 c 0 1k\nR2 b 0 1k\n.model QN NPN\n.end\n");
+    assert!(output.dsl.contains("transistor:Q1"));
+    // The only part of a deck has no other card to connect to.
+    let (output, _) = import_losses("R1 a b 1k\n");
+    assert!(output.dsl.contains("resistor:R1"));
+}
+
+#[test]
+fn title_that_could_be_a_part_is_reported() {
+    let output = import_spice(
+        &deck_with_first_line("R9 a b 1k"),
+        &ImportOptions {
+            strict: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(output.ast.title, "R9 a b 1k");
+    let codes: Vec<_> = output.warnings.iter().map(|w| (w.code, w.line)).collect();
+    assert_eq!(codes, [("title-like-part", 1)]);
+}
+
+#[test]
+fn control_blocks_are_skipped() {
+    let deck = "* T
+V1 in 0 5
+.CONTROL
+run
+* a comment
+let r = 2
+plot v(in) v(out)
++ v(mid)
+alter r1 = 2k
+.param RV=9k
+.include other.cir
+print all
+.endc
+R1 in out {RV}
+.param RV=1k
+.control
+quit
+.endc
+C1 out 0 1u
+.end
+run
+";
+    let (output, losses) = import_losses(deck);
+    assert!(losses.is_empty(), "{losses:?}");
+    assert_eq!(output.ast.components.len(), 4, "{}", output.dsl);
+    assert!(output.dsl.contains(r#"resistor:R1 "1 k\Omega""#));
+    let codes: Vec<_> = output.warnings.iter().map(|w| (w.code, w.line)).collect();
+    assert_eq!(codes, [("inlined-parameter", 15)]);
+}
+
+#[test]
+fn control_block_without_an_end_is_an_error() {
+    for end in ["", ".end\n"] {
+        let deck = format!("* T\nV1 in 0 5\n.control\nrun\nR1 in 0 1k\n{end}");
+        let Err(Error::Diagnostics(errors)) = import_spice(&deck, &ImportOptions::default()) else {
+            panic!("expected diagnostics");
+        };
+        let codes: Vec<_> = errors.iter().map(|e| (e.code, e.line)).collect();
+        assert_eq!(codes, [("unterminated-control", 3)]);
     }
 }
