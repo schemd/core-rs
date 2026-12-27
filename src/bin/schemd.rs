@@ -1,7 +1,7 @@
 //! Native `schemd` compiler CLI with multi-error diagnostics, label-overlap
 //! auditing, structured emitters, and `resvg`-compatible / `@schemd/core`-compatible SVG output.
 use schemd_core::{
-    Compiler, Mode, Options, Palette, RenderOptions, parse_fence, render_diagnostics,
+    Compiler, Document, Mode, Options, Palette, RenderOptions, parse_fence, render_diagnostics,
 };
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -56,6 +56,27 @@ fn write_output(path: Option<&str>, content: &[u8]) -> Result<(), String> {
             .write_all(content)
             .map_err(|e| e.to_string()),
         Some(p) => fs::write(p, content).map_err(|e| format!("{p}: {e}")),
+    }
+}
+
+fn warn(doc: &Document<'_>) {
+    for ov in doc.check_label_overlaps() {
+        let id = doc.components()[ov.component].id;
+        let advice = ov
+            .suggested_label_pos
+            .map_or(String::new(), |p| format!("; try [label-pos={p}]"));
+        eprintln!(
+            "warning[label-overlap]: {id} ({}) overlaps {} #{}{advice}",
+            ov.label_role, ov.target_kind, ov.target_index
+        );
+    }
+    for ov in doc.check_annotation_overlaps() {
+        eprintln!(
+            "warning[annotation-overlap]: line {} overlaps {} #{}",
+            doc.annotations()[ov.annotation].line,
+            ov.target_kind,
+            ov.target_index
+        );
     }
 }
 
@@ -146,7 +167,7 @@ fn run() -> Result<(), String> {
                     "schemd [OPTIONS] [INPUT]\n\n\
                      OPTIONS:\n  \
                        --check                  Validate input and report all diagnostics\n  \
-                       --warn-overlaps          Report geometric label overlaps to stderr\n  \
+                       --warn-overlaps          Report label and reference overlaps to stderr\n  \
                        --fence <INFO>           Markdown fence options (e.g. 'schemd standard=\"iec\"')\n  \
                        --emit <KIND>            Output kind: svg (default), json, snapshot, description, format, ast\n  \
                        --mode <MODE>            SVG mode: resvg (default), static, embedded-css, full\n  \
@@ -195,21 +216,7 @@ fn run() -> Result<(), String> {
             let doc = compiler
                 .compile_with(&input, opts)
                 .map_err(|e| e.render_report(&input))?;
-            let overlaps = doc.check_label_overlaps();
-            for ov in &overlaps {
-                let id = doc.components()[ov.component].id;
-                if let Some(pos) = ov.suggested_label_pos {
-                    eprintln!(
-                        "warning[label-overlap]: {id} ({}) overlaps {} #{}; try [label-pos={pos}]",
-                        ov.label_role, ov.target_kind, ov.target_index
-                    );
-                } else {
-                    eprintln!(
-                        "warning[label-overlap]: {id} ({}) overlaps {} #{}",
-                        ov.label_role, ov.target_kind, ov.target_index
-                    );
-                }
-            }
+            warn(&doc);
         }
         return Ok(());
     }
@@ -218,20 +225,7 @@ fn run() -> Result<(), String> {
         .compile_with(&input, opts)
         .map_err(|e| e.render_report(&input))?;
     if warn_overlaps {
-        for ov in doc.check_label_overlaps() {
-            let id = doc.components()[ov.component].id;
-            if let Some(pos) = ov.suggested_label_pos {
-                eprintln!(
-                    "warning[label-overlap]: {id} ({}) overlaps {} #{}; try [label-pos={pos}]",
-                    ov.label_role, ov.target_kind, ov.target_index
-                );
-            } else {
-                eprintln!(
-                    "warning[label-overlap]: {id} ({}) overlaps {} #{}",
-                    ov.label_role, ov.target_kind, ov.target_index
-                );
-            }
-        }
+        warn(&doc);
     }
 
     let payload = match emit {

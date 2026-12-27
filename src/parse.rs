@@ -335,6 +335,7 @@ pub fn parse_fence(info: &str) -> Result<Options<'_>> {
 enum ParsedLine<'a> {
     Empty,
     Link(Link<'a>),
+    Annotation(annotations::Raw<'a>),
     Component(Component<'a>, Place<'a>),
 }
 
@@ -359,6 +360,7 @@ fn parse_line<'a>(
     ids: &HashMap<&'a str, usize>,
     components_len: usize,
     links_len: usize,
+    annotations_len: usize,
     terminals: usize,
 ) -> Result<ParsedLine<'a>> {
     let limits = options.limits;
@@ -371,6 +373,12 @@ fn parse_line<'a>(
             err(Unsupported, line, "use Compiler::compile for subcircuits")
                 .with_subcode(Subcode::SubcircuitError),
         );
+    }
+    if annotations::leads(s) {
+        if annotations_len >= limits.annotations {
+            return Err(err(Limit, line, "annotation limit").with_subcode(Subcode::AnnotationLimit));
+        }
+        return annotations::parse(raw, line).map(ParsedLine::Annotation);
     }
     let head = s.split_whitespace().next().unwrap_or("");
     if head.contains('.') && !head.contains(':') {
@@ -458,6 +466,7 @@ pub(super) fn document<'a>(
     let mut components = Vec::with_capacity(capacity);
     let mut places = Vec::with_capacity(capacity);
     let mut links = Vec::with_capacity(estimate.min(limits.connections));
+    let mut raws = Vec::new();
     let mut ids = HashMap::with_capacity(capacity);
     let mut terminals = 0;
     for (i, raw) in source.lines().enumerate() {
@@ -469,10 +478,12 @@ pub(super) fn document<'a>(
             &ids,
             components.len(),
             links.len(),
+            raws.len(),
             terminals,
         )? {
             ParsedLine::Empty => {}
             ParsedLine::Link(link) => links.push(link),
+            ParsedLine::Annotation(raw) => raws.push(raw),
             ParsedLine::Component(c, place) => {
                 terminals += c.pins.len();
                 ids.insert(c.id, components.len());
@@ -485,12 +496,13 @@ pub(super) fn document<'a>(
         return Err(err(Syntax, 1, "missing component").with_subcode(Subcode::EmptyDocument));
     }
     let (mut wires, nets) = net::connect(&components, links, &ids)?;
+    let mut annotations = annotations::bind(&components, &ids, &wires, raws, Err)?;
     if places.iter().any(|p| matches!(p, Place::Draft)) {
         draft::apply(&mut components, &places, &wires, limits.work)?
     }
     layout::place(&mut components, &places, &ids, limits.placement_depth)?;
     fit::apply(&mut components, &wires)?;
-    let sheet = layout::route(&components, &mut wires, options)?;
+    let sheet = layout::route(&components, &mut wires, &mut annotations, options)?;
     let placements = places
         .into_iter()
         .enumerate()
@@ -500,6 +512,7 @@ pub(super) fn document<'a>(
         placements,
         components,
         wires,
+        annotations,
         nets,
         sheet,
         options,
@@ -543,6 +556,7 @@ pub(super) fn diagnose_document<'a>(
     let mut components = Vec::new();
     let mut places = Vec::new();
     let mut links = Vec::new();
+    let mut raws = Vec::new();
     let mut ids = HashMap::new();
     let mut terminals = 0usize;
 
@@ -555,10 +569,12 @@ pub(super) fn diagnose_document<'a>(
             &ids,
             components.len(),
             links.len(),
+            raws.len(),
             terminals,
         ) {
             Ok(ParsedLine::Empty) => {}
             Ok(ParsedLine::Link(link)) => links.push(link),
+            Ok(ParsedLine::Annotation(raw)) => raws.push(raw),
             Ok(ParsedLine::Component(c, place)) => {
                 terminals += c.pins.len();
                 ids.insert(c.id, components.len());
@@ -576,29 +592,11 @@ pub(super) fn diagnose_document<'a>(
     }
     // Check per-link endpoint references even when earlier lines failed.
     if !errors.is_empty() {
-        for link in &links {
-            for (cid, pname) in [link.from, link.to] {
-                if let Some(&idx) = ids.get(cid) {
-                    if components[idx].port(pname).is_none() {
-                        let valid: Vec<_> = components[idx].ports().map(|p| p.name).collect();
-                        errors.push(
-                            err(Reference, link.line, format!("unknown port {cid}.{pname}"))
-                                .with_subcode(Subcode::InvalidPort)
-                                .with_hint(format!(
-                                    "valid ports for {} {cid}: {}",
-                                    components[idx].kind,
-                                    valid.join(", ")
-                                )),
-                        );
-                    }
-                } else {
-                    let mut e = err(Reference, link.line, format!("unknown component '{cid}'"))
-                        .with_subcode(Subcode::UnknownComponent);
-                    if let Some(m) = diagnostics::closest_match(cid, ids.keys().copied()) {
-                        e = e.with_hint(format!("did you mean '{m}'?"));
-                    }
-                    errors.push(e);
-                }
+        let links = links.iter().map(|l| (l.from, l.to, l.line));
+        let ends = links.chain(raws.iter().map(|r| (r.from, r.to, r.line)));
+        for (from, to, line) in ends {
+            for end in [from, to] {
+                errors.extend(net::resolve(&components, &ids, end, line).err())
             }
         }
         return errors;
@@ -610,6 +608,14 @@ pub(super) fn diagnose_document<'a>(
             return errors;
         }
     };
+    let bound = annotations::bind(&components, &ids, &wires, raws, |e| {
+        errors.push(e);
+        Ok(())
+    });
+    let mut annotations = bound.unwrap_or_default();
+    if !errors.is_empty() {
+        return errors;
+    }
     if places.iter().any(|p| matches!(p, Place::Draft)) {
         if let Err(e) = draft::apply(&mut components, &places, &wires, limits.work) {
             errors.push(e);
@@ -624,7 +630,7 @@ pub(super) fn diagnose_document<'a>(
         errors.push(e);
         return errors;
     }
-    if let Err(e) = layout::route(&components, &mut wires, options) {
+    if let Err(e) = layout::route(&components, &mut wires, &mut annotations, options) {
         errors.push(e);
     }
     errors

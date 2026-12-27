@@ -3,8 +3,9 @@
 //! Native Rust compiler for [schemd](https://github.com/schemd/core) diagrams with zero dependencies.
 //!
 //! Documents borrow their source text (including labels and identifiers), require no global state,
-//! filesystem access, or JavaScript runtime, and match `@schemd/core` 1.9.0 across parsing,
-//! layout, orthogonal routing, netlist auditing, recovery, and SVG rendering.
+//! filesystem access, or JavaScript runtime, and match `@schemd/core` 1.10.0 across parsing,
+//! layout, orthogonal routing, directed voltage and current references, netlist auditing, recovery,
+//! and SVG rendering.
 //!
 //! # Quick start (DSL)
 //!
@@ -32,23 +33,27 @@
 //! # Ok::<(), schemd_core::Error>(())
 //! ```
 use std::{borrow::Cow, fmt, str::FromStr};
+mod annotations;
 pub mod ast;
 pub mod builder;
 mod component;
 mod diagnostics;
 mod document;
 mod edit;
+pub use annotations::{Annotation, Mark, Quantity};
 pub use ast::{
-    AmplifierType, CapacitorType, Color, ComponentDecl, ComponentKind, ConnectionDecl, DiodeType,
-    Endpoint, GroundStyle, InductorType, LabelPosition, Marker, Orientation, Placement,
-    PlacementKind, PlacementRelation, ResistorType, SchematicAst, SemanticColor, SignalKind,
-    SourceType, Stroke, SubcircuitDecl, SubcircuitInstance, SwitchType, TransformerCore,
-    TransformerDots, TransistorType, UmlRelation,
+    AmplifierType, AnnotationDecl, AnnotationPosition, AnnotationSide, AnnotationStyle,
+    CapacitorType, Color, ComponentDecl, ComponentKind, ConnectionDecl, DiodeType, Endpoint,
+    GroundStyle, InductorType, LabelPosition, Marker, Orientation, Placement, PlacementKind,
+    PlacementRelation, ResistorType, SchematicAst, SemanticColor, SignalKind, SourceType, Stroke,
+    SubcircuitDecl, SubcircuitInstance, SwitchType, TransformerCore, TransformerDots,
+    TransistorType, UmlRelation,
 };
 pub use builder::{
-    ComponentBuilder, InstanceBuilder, SchematicBuilder, SubcircuitBuilder, WireBuilder,
+    ComponentBuilder, CurrentBuilder, InstanceBuilder, SchematicBuilder, SubcircuitBuilder,
+    VoltageBuilder, WireBuilder,
 };
-pub use diagnostics::{LabelOverlap, Subcode, diagnose, render_diagnostics};
+pub use diagnostics::{AnnotationOverlap, LabelOverlap, Subcode, diagnose, render_diagnostics};
 pub use edit::{Edit, patch_source};
 mod describe;
 mod math;
@@ -265,6 +270,8 @@ pub struct Limits {
     pub wire_crossings: usize,
     /// Maximum total component terminals.
     pub terminals: usize,
+    /// Maximum directed voltage and current references.
+    pub annotations: usize,
 }
 impl Default for Limits {
     fn default() -> Self {
@@ -277,6 +284,7 @@ impl Default for Limits {
             work: 10_000_000,
             wire_crossings: 32_768,
             terminals: 1_000_000,
+            annotations: 512,
         }
     }
 }
@@ -385,7 +393,7 @@ pub struct Schema {
     end: usize,
 }
 impl Schema {
-    /// Per-`type` allowed enum subsets (matching `@schemd/core@1.9.0` `valuesByType`).
+    /// Per-`type` allowed enum subsets (matching `valuesByType` in `@schemd/core`).
     #[must_use]
     pub fn values_by_type(
         &self,
@@ -574,6 +582,7 @@ pub struct Net<'a> {
 pub struct Document<'a> {
     components: Vec<Component<'a>>,
     wires: Vec<Wire<'a>>,
+    annotations: Vec<Annotation<'a>>,
     nets: Vec<Net<'a>>,
     /// Non-explicit placements retained for source inspection and formatting.
     pub placements: Vec<(usize, Place<'a>)>,
@@ -590,6 +599,11 @@ impl<'a> Document<'a> {
     #[must_use]
     pub fn wires(&self) -> &[Wire<'a>] {
         &self.wires
+    }
+    /// All directed voltage and current references in source order.
+    #[must_use]
+    pub fn annotations(&self) -> &[Annotation<'a>] {
+        &self.annotations
     }
     /// Wired nets in source order. Each UML relation has its own unnamed net.
     #[must_use]

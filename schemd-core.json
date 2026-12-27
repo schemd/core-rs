@@ -4,6 +4,6 @@
   "capabilities": ["builder", "diagnostics", "resvg", "decompile"],
   "language": "Rust",
   "name": "schemd-core",
-  "core": "1.9.0",
-  "digest": "97a333f038435950b54cac55698c124f1aef66932d079c4ba5dc34ada8b421f4"
+  "core": "1.10.0",
+  "digest": "eedf552a00a51dbaa93a357c9d3b795a7d5f9b02dde506220607563ff5a85a8e"
 }

@@ -114,6 +114,32 @@ fn signature(doc: &Document<'_>) -> Value {
             Value::Array(nets.iter().map(|n| json::opt_str(n.1)).collect()),
         );
     }
+    let refs: Vec<_> = doc
+        .annotations()
+        .iter()
+        .map(|a| {
+            let mut fields = BTreeMap::from([
+                ("quantity".to_owned(), json::str_val(a.quantity.as_str())),
+                ("from".to_owned(), json::str_val(doc.endpoint(a.from))),
+                ("to".to_owned(), json::str_val(doc.endpoint(a.to))),
+                ("label".to_owned(), json::str_val(a.label)),
+                ("side".to_owned(), json::str_val(a.side.as_str())),
+            ]);
+            match a.quantity {
+                Quantity::Voltage(v) => {
+                    fields.insert("style".to_owned(), json::str_val(v.as_str()));
+                }
+                Quantity::Current(v) => {
+                    fields.insert("pos".to_owned(), json::str_val(v.as_str()));
+                }
+                _ => unreachable!(),
+            }
+            Value::Object(fields)
+        })
+        .collect();
+    if !refs.is_empty() {
+        out.insert("annotations".to_owned(), Value::Array(refs));
+    }
     Value::Object(out)
 }
 

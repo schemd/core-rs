@@ -215,6 +215,35 @@ string_enum! {
 }
 
 string_enum! {
+    /// Side of a directed reference that carries its arrow, signs and label.
+    pub enum AnnotationSide {
+        Auto => "auto",
+        Top => "top",
+        Bottom => "bottom",
+        Left => "left",
+        Right => "right",
+    }
+}
+
+string_enum! {
+    /// Drawing style of a voltage reference.
+    #[non_exhaustive]
+    pub enum AnnotationStyle {
+        Arrow => "arrow",
+        Signs => "signs",
+    }
+}
+
+string_enum! {
+    /// Position of a current arrow along its path.
+    pub enum AnnotationPosition {
+        Before => "before",
+        Mid => "mid",
+        After => "after",
+    }
+}
+
+string_enum! {
     /// Built-in semantic color tokens.
     #[non_exhaustive]
     pub enum SemanticColor {
@@ -726,6 +755,35 @@ impl ConnectionDecl {
     }
 }
 
+/// Typed voltage or current reference declaration.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnnotationDecl {
+    /// Quantity with its style or position.
+    pub quantity: Quantity,
+    /// Optional display label (supports schemd micro-math syntax).
+    pub label: Option<String>,
+    /// Positive terminal of a voltage, or the start of a current.
+    pub from: Endpoint,
+    /// Negative terminal of a voltage, or the end of a current.
+    pub to: Endpoint,
+    /// Reference color.
+    pub color: Color,
+    /// Side of the measured path.
+    pub side: AnnotationSide,
+}
+
+impl AnnotationDecl {
+    fn write_dsl(&self, out: &mut String) {
+        out.push_str(&annotations::declaration(
+            self.quantity,
+            self.label.as_deref().unwrap_or(""),
+            self.side,
+            [&self.from, &self.to],
+            &self.color.to_string(),
+        ));
+    }
+}
+
 /// Typed subcircuit instantiation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SubcircuitInstance {
@@ -769,6 +827,8 @@ pub struct SubcircuitDecl {
     pub instances: Vec<SubcircuitInstance>,
     /// Internal connections inside the block.
     pub connections: Vec<ConnectionDecl>,
+    /// Directed voltage and current references inside the block.
+    pub annotations: Vec<AnnotationDecl>,
     /// External ports exposed as `(public_port, internal_endpoint)`.
     pub exposes: Vec<(String, Endpoint)>,
 }
@@ -805,6 +865,11 @@ impl SubcircuitDecl {
             w.write_dsl(out);
             out.push('\n');
         }
+        for a in &self.annotations {
+            out.push_str("  ");
+            a.write_dsl(out);
+            out.push('\n');
+        }
         for (name, target) in &self.exposes {
             let _ = writeln!(out, "  expose {name} = {target}");
         }
@@ -831,6 +896,8 @@ pub struct SchematicAst {
     pub instances: Vec<SubcircuitInstance>,
     /// Top-level connections.
     pub connections: Vec<ConnectionDecl>,
+    /// Top-level directed voltage and current references.
+    pub annotations: Vec<AnnotationDecl>,
 }
 
 impl Default for SchematicAst {
@@ -844,6 +911,7 @@ impl Default for SchematicAst {
             components: Vec::new(),
             instances: Vec::new(),
             connections: Vec::new(),
+            annotations: Vec::new(),
         }
     }
 }
@@ -872,6 +940,13 @@ impl SchematicAst {
         }
         for w in &self.connections {
             w.write_dsl(&mut out);
+            out.push('\n');
+        }
+        if !self.annotations.is_empty() {
+            out.push('\n');
+        }
+        for a in &self.annotations {
+            a.write_dsl(&mut out);
             out.push('\n');
         }
         out
@@ -977,6 +1052,19 @@ impl Document<'_> {
                 }
             })
             .collect();
+        let end = |t: Terminal<'_>| Endpoint::new(self.components[t.component].id, t.port);
+        let annotations = self
+            .annotations
+            .iter()
+            .map(|a| AnnotationDecl {
+                quantity: a.quantity,
+                label: (!a.label.is_empty()).then(|| a.label.to_owned()),
+                from: end(a.from),
+                to: end(a.to),
+                color: Color::parse_dsl(a.color).unwrap_or_default(),
+                side: a.side,
+            })
+            .collect();
         SchematicAst {
             title: self.options.title.to_owned(),
             bounds: self.options.bounds,
@@ -986,6 +1074,7 @@ impl Document<'_> {
             components,
             instances: Vec::new(),
             connections,
+            annotations,
         }
     }
 }

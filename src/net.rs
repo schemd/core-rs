@@ -21,6 +21,39 @@ fn union(p: &mut [usize], a: usize, b: usize) {
     let (a, b) = (root(p, a), root(p, b));
     p[a.max(b)] = a.min(b)
 }
+pub(super) fn resolve<'a>(
+    parts: &[Component<'a>],
+    ids: &HashMap<&str, usize>,
+    (id, name): (&'a str, &'a str),
+    line: usize,
+) -> Result<Terminal<'a>> {
+    let &component = ids.get(id).ok_or_else(|| {
+        let mut e = err(Reference, line, format!("unknown component '{id}'"))
+            .with_subcode(Subcode::UnknownComponent);
+        if let Some(m) = diagnostics::closest_match(id, parts.iter().map(|c| c.id)) {
+            e = e.with_hint(format!("did you mean '{m}'?"));
+        }
+        e
+    })?;
+    let p = parts[component].port(name).ok_or_else(|| {
+        let valid: Vec<_> = parts[component].ports().map(|p| p.name).collect();
+        let suggestion = diagnostics::closest_match(name, valid.iter().copied());
+        let list = valid.join(", ");
+        err(Reference, line, format!("unknown port {id}.{name}"))
+            .with_subcode(Subcode::InvalidPort)
+            .with_hint(match suggestion {
+                Some(m) => format!(
+                    "did you mean '{m}'? valid ports for {} {id}: {list}",
+                    parts[component].kind
+                ),
+                None => format!("valid ports for {} {id}: {list}", parts[component].kind),
+            })
+    })?;
+    Ok(Terminal {
+        component,
+        port: p.name,
+    })
+}
 pub(super) fn connect<'a>(
     parts: &[Component<'a>],
     links: Vec<Link<'a>>,
@@ -41,36 +74,8 @@ pub(super) fn connect<'a>(
         },
     ) in links.into_iter().enumerate()
     {
-        let resolve = |(id, name): (&'a str, &'a str)| -> Result<Terminal<'a>> {
-            let &component = ids.get(id).ok_or_else(|| {
-                let mut e = err(Reference, line, format!("unknown component '{id}'"))
-                    .with_subcode(Subcode::UnknownComponent);
-                if let Some(m) = diagnostics::closest_match(id, ids.keys().copied()) {
-                    e = e.with_hint(format!("did you mean '{m}'?"));
-                }
-                e
-            })?;
-            let p = parts[component].port(name).ok_or_else(|| {
-                let valid: Vec<_> = parts[component].ports().map(|p| p.name).collect();
-                let suggestion = diagnostics::closest_match(name, valid.iter().copied());
-                let list = valid.join(", ");
-                err(Reference, line, format!("unknown port {id}.{name}"))
-                    .with_subcode(Subcode::InvalidPort)
-                    .with_hint(match suggestion {
-                        Some(m) => format!(
-                            "did you mean '{m}'? valid ports for {} {id}: {list}",
-                            parts[component].kind
-                        ),
-                        None => format!("valid ports for {} {id}: {list}", parts[component].kind),
-                    })
-            })?;
-            Ok(Terminal {
-                component,
-                port: p.name,
-            })
-        };
-        let from = resolve(from)?;
-        let to = resolve(to)?;
+        let from = resolve(parts, ids, from, line)?;
+        let to = resolve(parts, ids, to, line)?;
         if from == to {
             return Err(err(Reference, line, "wire connects a terminal to itself")
                 .with_subcode(Subcode::SelfConnection));

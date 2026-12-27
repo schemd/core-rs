@@ -12,6 +12,7 @@ fn fuzz_limits() -> Limits {
         work: 50_000,
         wire_crossings: 256,
         terminals: 512,
+        annotations: 64,
     }
 }
 

@@ -42,6 +42,16 @@ pub enum Subcode {
     InvalidPort,
     /// A wire connects a component directly to itself on the same pin or illegal loop.
     SelfConnection,
+    /// A reference names the same terminal twice.
+    SelfAnnotation,
+    /// A current between two components has no wire to follow.
+    MissingCurrentBranch,
+    /// A current between two components has more than one wire to follow.
+    AmbiguousCurrentBranch,
+    /// A reference repeats an earlier one on the same side and position.
+    CompetingAnnotation,
+    /// The number of references exceeds `Limits::annotations`.
+    AnnotationLimit,
     /// Duplicate component identifier.
     DuplicateId,
     /// Duplicate option key in a bracketed attribute list.
@@ -104,6 +114,11 @@ impl Subcode {
             Self::UnknownComponent => "unknown-component",
             Self::InvalidPort => "invalid-port",
             Self::SelfConnection => "self-connection",
+            Self::SelfAnnotation => "self-annotation",
+            Self::MissingCurrentBranch => "missing-current-branch",
+            Self::AmbiguousCurrentBranch => "ambiguous-current-branch",
+            Self::CompetingAnnotation => "competing-annotation",
+            Self::AnnotationLimit => "annotation-limit",
             Self::DuplicateId => "duplicate-id",
             Self::DuplicateOption => "duplicate-option",
             Self::MalformedOption => "malformed-option",
@@ -331,6 +346,17 @@ pub struct LabelOverlap {
     pub suggested_label_pos: Option<&'static str>,
 }
 
+/// A directed reference drawn over another element of the sheet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnnotationOverlap {
+    /// Index into [`Document::annotations`].
+    pub annotation: usize,
+    /// Kind of target (`"body"`, `"label"`, or `"wire"`).
+    pub target_kind: &'static str,
+    /// Index of the target component or wire.
+    pub target_index: usize,
+}
+
 fn label_boxes(c: &Component<'_>, pos_override: Option<&str>) -> [Option<(&'static str, Rect)>; 2] {
     if c.family == Family::Uml {
         return [None, None];
@@ -437,6 +463,41 @@ impl Document<'_> {
             }
         }
         overlaps
+    }
+
+    /// List each part, label and wire that lies under a directed reference.
+    ///
+    /// References never overlap each other in a compiled document.
+    #[must_use]
+    pub fn check_annotation_overlaps(&self) -> Vec<AnnotationOverlap> {
+        let mut out = Vec::new();
+        for (annotation, a) in self.annotations.iter().enumerate() {
+            let mut add = |target_kind, target_index, hit: &dyn Fn(Rect) -> bool| {
+                if a.mark.boxes.iter().any(|&b| hit(b)) {
+                    out.push(AnnotationOverlap {
+                        annotation,
+                        target_kind,
+                        target_index,
+                    })
+                }
+            };
+            for (i, c) in self.components.iter().enumerate() {
+                let body = annotations::mil_rect(c.body());
+                if !annotations::container(c) {
+                    add("body", i, &|b| b.hit(body))
+                }
+                add("label", i, &|b| c.label_rects().any(|l| b.hit(l)))
+            }
+            for (i, w) in self.wires.iter().enumerate() {
+                let label = annotations::wire_label(w);
+                let trace = annotations::trace(w);
+                add("wire", i, &|b| {
+                    label.is_some_and(|l| b.hit(l))
+                        || trace.windows(2).any(|p| annotations::enters(p[0], p[1], b))
+                })
+            }
+        }
+        out
     }
 }
 

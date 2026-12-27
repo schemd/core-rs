@@ -1,6 +1,6 @@
 [package]
 name = "schemd-core"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
@@ -10,7 +10,7 @@ documentation = "https://docs.rs/schemd-core"
 description = "Rust compiler for schemd circuit diagrams, connectivity analysis and SVG rendering"
 keywords = ["schematic", "circuit", "svg", "electronics", "diagrams"]
 categories = ["compilers", "graphics", "parser-implementations"]
-include = ["src/**", "build.rs", "LICENSE", "README.md", "tests/regression.rs", "tests/api_and_resvg.rs", "benches/**", "Cargo.*"]
+include = ["src/**", "build.rs", "LICENSE", "README.md", "benches/**", "Cargo.*"]
 
 [package.metadata.docs.rs]
 all-features = true

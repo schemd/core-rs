@@ -44,7 +44,7 @@ pub fn parse_color(s: &str) -> Result<(&'static str, String)> {
     }
     Ok(color(s.trim()))
 }
-fn paint(s: &str) -> String {
+pub(crate) fn paint(s: &str) -> String {
     let (k, v) = color(s);
     if k == "css" { v } else { format!("#{v}") }
 }
@@ -332,6 +332,23 @@ impl Document<'_> {
                 self.endpoint(w.to),
                 paint(w.color),
                 bracket(&attrs)
+            )
+            .unwrap()
+        }
+        if !self.annotations.is_empty() {
+            out.push('\n')
+        }
+        for a in &self.annotations {
+            writeln!(
+                out,
+                "{}",
+                annotations::declaration(
+                    a.quantity,
+                    a.label,
+                    a.side,
+                    [&self.endpoint(a.from), &self.endpoint(a.to)],
+                    &paint(a.color),
+                )
             )
             .unwrap()
         }
