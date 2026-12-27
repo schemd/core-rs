@@ -26,7 +26,7 @@ fn interpolate(values: &[Option<f64>], pitch: f64) -> Vec<f64> {
             if next == values.len() {
                 return base + (i - last) as f64 * pitch;
             }
-            base + (values[next].unwrap() - base) * (i - last) as f64 / (next - last) as f64
+            base + milli((values[next].unwrap() - base) * (i - last) as f64 / (next - last) as f64)
         })
         .collect()
 }
@@ -116,15 +116,15 @@ pub(super) fn apply(parts: &mut [Component<'_>], wires: &[Wire<'_>]) -> Result<(
             continue;
         }
         let c = &mut parts[i];
-        c.center.y = (low + high) / 2.;
-        c.half.y = c.half.y.max(
-            (high - low) / 2.
-                + if rails {
-                    if c.kind == "cnot" { 15. } else { 14. }
-                } else {
-                    pitch + 16.
-                },
-        );
+        c.fitted = true;
+        c.center.y = milli((low + high) / 2.);
+        let reach = (high - c.center.y).max(c.center.y - low);
+        c.half.y = milli(match (rails, c.kind) {
+            (_, "cnot") => reach + 15.,
+            (true, _) => 24f64.max(reach + 14.),
+            _ => c.half.y.max(reach + pitch + 16.),
+        });
+        let half = (c.half.y * 1000.).round() as i32;
         let mut indices = [0; 3];
         for pin in c.pins.to_mut() {
             let side = match pin.3 {
@@ -135,16 +135,18 @@ pub(super) fn apply(parts: &mut [Component<'_>], wires: &[Wire<'_>]) -> Result<(
             let idx = indices[side];
             indices[side] += 1;
             if side == 2 && !rails {
-                pin.2 = (pin.4 as f64 * c.half.y * 1000.).round() as i32;
+                pin.2 = i32::from(pin.4) * half;
                 continue;
             }
             let side = if rails { 0 } else { side };
             let n = if side == 0 { left.len() } else { right.len() };
-            let y = rows[side].get(idx).map_or_else(
-                || ((idx + 1) as f64 / (n + 1) as f64 - 0.5) * (2. * c.half.y - 32.),
-                |&v| v - c.center.y,
+            pin.2 = rows[side].get(idx).map_or_else(
+                || component::distributed(idx, n, 2 * half - 32000),
+                |&v| ((v - c.center.y) * 1000.).round() as i32,
             );
-            pin.2 = (y * 1000.).round() as i32;
+        }
+        if rails {
+            c.aim()
         }
     }
     Ok(())

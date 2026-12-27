@@ -4,6 +4,27 @@ All notable changes to `schemd-core` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Before you upgrade
+
+- Drawings of parts with options that change their shape are different now, because they match `@schemd/core`. A stored drawing can therefore change. Parts with default options keep their drawing.
+- A sheet smaller than 64 units has a new origin, because the extra space is now the same on both sides.
+
+### Changed
+
+- `to_svg` and the `resvg` output draw the real symbol of a part with counts. Before, a gate with three inputs was a box with the word `and` in it.
+
+### Fixed
+
+- The figure modes draw gates, digital blocks and quantum gates with their own number of inputs, outputs, controls, targets and wires. Before, they drew the default symbol.
+- The figure modes draw the operator of a `controlled` gate.
+- A flip-flop or a comparator with `inputs` or `outputs` has the same height as in `@schemd/core`.
+- The document JSON gives the `controls` and `targets` of `cz`, `cphase`, `swap` and `toffoli` from the source. It lists `rows` and `rails` only when a wire sets them.
+- A fitted `cnot` and other fitted gates have the same height as in `@schemd/core`, and the terminal on the lowest rail points down.
+- Sizes and terminals of UML boxes are rounded to the nearest 0.001 units, so a width such as `317.125` gives the same drawing as `@schemd/core`.
+- Text such as `@1` or `VAL` in the rows of a UML box or a quantum gate is printed as written.
+
 ## [0.3.0] - 2026-12-27
 
 This release follows `@schemd/core` `1.10.1`, which adds directed references for voltage and current.

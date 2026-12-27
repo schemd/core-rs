@@ -75,20 +75,20 @@ load-lamp	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H~AM -15 -15 L 15 15 M 15 -15 
 load-motor	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I5~G14">M~L
 load-speaker	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H~AM -12 -9 H -3 L 8 -19 V 19 L -3 9 H -12 Z M 13 -10 Q 22 0 13 10~H	
 load-buzzer	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H~AM -12 -9 H -3 L 8 -18 V 18 L -3 9 H -12 Z M 13 -8 L 20 -14 M 15 0 H 24 M 13 8 L 20 14~H	
-	~BM -32 -24 H 0 A 32 24 0 0 1 0 24 H -32 Z~H<circle @3 cx="36~N0~O4~H~BM -48 -8 H -32~H~BM -48 8 H -32~H~BM 40 0 H 48~H	
-	~S-32~I-24~K64~J48~Q2~H~Egate-symbol~F0~I4~G14">&amp;~L<circle @3 cx="36~N0~O4~H~BM -48 -8 H -32~H~BM -48 8 H -32~H~BM 40 0 H 48~H	
-	~BM -32 -24 Q 3 -24 32 0 Q 3 24 -32 24 Q -12 0 -32 -24 Z~H<circle @3 cx="36~N0~O4~H~BM -48 -8 H -23.111~H~BM -48 8 H -23.111~H~BM 40 0 H 48~H	
-	~S-32~I-24~K64~J48~Q2~H~Egate-symbol~F0~I4~G14">≥1~L<circle @3 cx="36~N0~O4~H~BM -48 -8 H -32~H~BM -48 8 H -32~H~BM 40 0 H 48~H	
-	~BM -32 -24 Q 3 -24 32 0 Q 3 24 -32 24 Q -12 0 -32 -24 Z~H~BM -38 -24 Q -18 0 -38 24~H~BM -48 -8 H -29.111~H~BM -48 8 H -29.111~H~BM 32 0 H 48~H	
-	~S-32~I-24~K64~J48~Q2~H~Egate-symbol~F0~I4~G14">=1~L~BM -48 -8 H -32~H~BM -48 8 H -32~H~BM 32 0 H 48~H	
-	~BM -32 -24 Q 3 -24 32 0 Q 3 24 -32 24 Q -12 0 -32 -24 Z~H~BM -38 -24 Q -18 0 -38 24~H<circle @3 cx="36~N0~O4~H~BM -48 -8 H -29.111~H~BM -48 8 H -29.111~H~BM 40 0 H 48~H	
-	~S-32~I-24~K64~J48~Q2~H~Egate-symbol~F0~I4~G14">=1~L<circle @3 cx="36~N0~O4~H~BM -48 -8 H -32~H~BM -48 8 H -32~H~BM 40 0 H 48~H	
-	~BM -32 -24 H 0 A 32 24 0 0 1 0 24 H -32 Z~H~BM -48 -8 H -32~H~BM -48 8 H -32~H~BM 32 0 H 48~H	
-	~S-32~I-24~K64~J48~Q2~H~Egate-symbol~F0~I4~G14">&amp;~L~BM -48 -8 H -32~H~BM -48 8 H -32~H~BM 32 0 H 48~H	
-	~BM -32 -24 Q 3 -24 32 0 Q 3 24 -32 24 Q -12 0 -32 -24 Z~H~BM -48 -8 H -23.111~H~BM -48 8 H -23.111~H~BM 32 0 H 48~H	
-	~S-32~I-24~K64~J48~Q2~H~Egate-symbol~F0~I4~G14">≥1~L~BM -48 -8 H -32~H~BM -48 8 H -32~H~BM 32 0 H 48~H	
-	~BM -30 -24 L 30 0 L -30 24 Z~H<circle @3 cx="34~N0~O4~H~BM -48 0 H -30~H~BM 38 0 H 48~H	
-	~S-32~I-24~K64~J48~Q2~H~Egate-symbol~F0~I4~G14">1~L<circle @3 cx="36~N0~O4~H~BM -48 0 H -32~H~BM 40 0 H 48~H	
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
 digital-buffer-plain-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 24 0 H 44~H	
 digital-buffer-tristate-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 24 0 H 44~H~AM 0 42 V 12~H	
 digital-buffer-tristate-inverter-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 32 0 H 44~H~C28~N0~O4~H~AM 0 42 V 12~H	
@@ -99,25 +99,25 @@ digital-logic-low-0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~Etoken schem
 digital-logic-unknown-0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">X~L
 digital-logic-high-z-0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">Z~L
 digital-clock--0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">CLK~L
-digital-flipflop-sr-latch-3-2-84-68	~D-42~I-34~K84~J68~Q3~H~AM -58 -11.333 H -42~H~AM -58 11.333 H -42~H~AM 58 -11.333 H 42~H~AM 58 11.333 H 42~H~AM 0 50 V 34~H~AM 0 -50 V -34~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">SR-LATCH~L
-digital-flipflop-d-latch-3-2-84-68	~D-42~I-34~K84~J68~Q3~H~AM -58 0 H -42~H~AM 58 -11.333 H 42~H~AM 58 11.333 H 42~H~AM 0 50 V 34~H~AM 0 -50 V -34~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">D-LATCH~L
-digital-flipflop-d-3-2-84-68	~D-42~I-34~K84~J68~Q3~H~AM -58 0 H -42~H~AM 58 -11.333 H 42~H~AM 58 11.333 H 42~H~AM 0 50 V 34~H~AM -14 -50 V -34~H~AM 14 -50 V -34~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">D~L
-digital-flipflop-jk-3-2-84-68	~D-42~I-34~K84~J68~Q3~H~AM -58 -11.333 H -42~H~AM -58 11.333 H -42~H~AM 58 -11.333 H 42~H~AM 58 11.333 H 42~H~AM 0 50 V 34~H~AM 0 -50 V -34~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">JK~L
-digital-flipflop-t-3-2-84-68	~D-42~I-34~K84~J68~Q3~H~AM -58 0 H -42~H~AM 58 -11.333 H 42~H~AM 58 11.333 H 42~H~AM 0 50 V 34~H~AM -14 -50 V -34~H~AM 14 -50 V -34~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">T~L
-digital-mux-mux-2-1-84-52	~D-42~I-26~K84~J52~Q3~H~AM -58 -8.667 H -42~H~AM -58 8.667 H -42~H~AM 58 0 H 42~H~AM -14 42 V 26~H~AM 14 42 V 26~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">MUX~L
-digital-mux-demux-1-2-84-52	~D-42~I-26~K84~J52~Q3~H~AM -58 0 H -42~H~AM 58 -8.667 H 42~H~AM 58 8.667 H 42~H~AM -14 42 V 26~H~AM 14 42 V 26~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">DEMUX~L
-digital-encoder--4-2-84-84	~D-42~I-42~K84~J84~Q3~H~AM -58 -25.2 H -42~H~AM -58 -8.4 H -42~H~AM -58 8.4 H -42~H~AM -58 25.2 H -42~H~AM 58 -14 H 42~H~AM 58 14 H 42~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">ENC~L
-digital-decoder--2-4-84-84	~D-42~I-42~K84~J84~Q3~H~AM -58 -14 H -42~H~AM -58 14 H -42~H~AM 58 -25.2 H 42~H~AM 58 -8.4 H 42~H~AM 58 8.4 H 42~H~AM 58 25.2 H 42~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">DEC~L
-digital-register--3-2-84-68	~D-42~I-34~K84~J68~Q3~H~AM -58 -17 H -42~H~AM -58 0 H -42~H~AM -58 17 H -42~H~AM 58 -11.333 H 42~H~AM 58 11.333 H 42~H~AM -14 50 V 34~H~AM 14 50 V 34~H~AM 0 -50 V -34~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">REG~L
-digital-counter--3-2-84-68	~D-42~I-34~K84~J68~Q3~H~AM -58 -17 H -42~H~AM -58 0 H -42~H~AM -58 17 H -42~H~AM 58 -11.333 H 42~H~AM 58 11.333 H 42~H~AM -14 50 V 34~H~AM 14 50 V 34~H~AM 0 -50 V -34~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">CTR~L
-digital-adder-half-2-2-84-52	~D-42~I-26~K84~J52~Q3~H~AM -58 -8.667 H -42~H~AM -58 8.667 H -42~H~AM 58 -8.667 H 42~H~AM 58 8.667 H 42~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">HA~L
-digital-adder-full-3-2-84-68	~D-42~I-34~K84~J68~Q3~H~AM -58 -17 H -42~H~AM -58 0 H -42~H~AM -58 17 H -42~H~AM 58 -11.333 H 42~H~AM 58 11.333 H 42~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">FA~L
-digital-comparator--2-3-84-68	~D-42~I-34~K84~J68~Q3~H~AM -58 -11.333 H -42~H~AM -58 11.333 H -42~H~AM 58 -17 H 42~H~AM 58 0 H 42~H~AM 58 17 H 42~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">CMP~L
-digital-bus-tap-1-2-84-52	~D-42~I-26~K84~J52~Q3~H~AM -58 0 H -42~H~AM 58 0 H 42~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">TAP~L
-digital-bus-splitter-1-2-84-52	~D-42~I-26~K84~J52~Q3~H~AM -58 0 H -42~H~AM 58 -8.667 H 42~H~AM 58 8.667 H 42~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">SPLITTER~L
-digital-bus-joiner-1-1-84-52	~D-42~I-26~K84~J52~Q3~H~AM -58 0 H -42~H~AM 58 0 H 42~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">JOINER~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">SR-LATCH~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">D-LATCH~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">D~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">JK~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">T~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">MUX~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">DEMUX~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">ENC~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">DEC~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">REG~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">CTR~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">HA~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">FA~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">CMP~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">TAP~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">SPLITTER~L
+		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">JOINER~L
 quantum-shell-50-50	~D-25~I-25~K50~J50~Q3~H~AM -48 0 H -25 M 25 0 H 48~H	~M~Egate-symbol~F0~I4~G14">H~L</g>
-cnot	~AM -42 -9 H 42 M -42 9 H 42 M 0 -9 V 9 M -7 9 H 7 M 0 2 V 16~H~R0~N-9~O4~H~C0~N9~O10~H	
+		
 quantum-shell-50-50	~D-25~I-25~K50~J50~Q3~H~AM -48 0 H -25 M 25 0 H 48~H	~M~Egate-symbol~F0~I4~G14">VAL~L</g>
 quantum-shell-50-50	~D-25~I-25~K50~J50~Q3~H~AM -48 0 H -25 M 25 0 H 48~H	~M~Egate-symbol~F0~I4~G14">X~L</g>
 quantum-shell-50-50	~D-25~I-25~K50~J50~Q3~H~AM -48 0 H -25 M 25 0 H 48~H	~M~Egate-symbol~F0~I4~G14">Y~L</g>
@@ -135,18 +135,18 @@ quantum-shell-50-50	~D-25~I-25~K50~J50~Q3~H~AM -48 0 H -25 M 25 0 H 48~H	~M~Egat
 quantum-measure--0-0-1	~AM -40 0 H -22 M 22 0 H 40 M 0 22 V 34~H~D-22~I-22~K44~J44~Q3~H~AM -12 8 A 15 15 0 0 1 12 8 M 0 8 L 11 -9~H	
 quantum-reset--0-0-1	~AM -40 0 H -18 M 18 0 H 40~H~D-18~I-18~K36~J36~Q3~H~AM 9 -8 A 12 12 0 1 0 10 7 M 9 -8 H 1 M 9 -8 V 0~H	
 quantum-prepare--0-0-1	~AM 0 0 H 40 M -10 -10 L 10 0 -10 10 Z~H	
-quantum-swap--0-2-1	~AM -42 -9 H 42~H~AM -42 9 H 42~H~AM 0 -9 V 9~H~AM -6 -15 L 6 -3 M 6 -15 L -6 -3~H~AM -6 3 L 6 15 M 6 3 L -6 15~H	
+		
 quantum-control-positive-0-0-1	~AM -42 0 H 42~H~R0~N0~O5~H	
 quantum-control-negative-0-0-1	~AM -42 0 H 42~H~C0~N0~O5~H	
 quantum-control-classical-0-0-1	~AM -42 0 H 42~H~R0~N0~O5~H	
-quantum-cz--1-1-1	~AM -42 -9 H 42~H~AM -42 9 H 42~H~AM 0 -9 V 9~H~R0~N-9~O4~H~R0~N9~O4~H	
-quantum-cphase--1-1-1	~AM -42 -9 H 42~H~AM -42 9 H 42~H~AM 0 -9 V 9~H~R0~N-9~O4~H~D-10~I-1~K20~J20~Q2~H	
-quantum-toffoli--2-1-1	~AM -42 -18 H 42~H~AM -42 0 H 42~H~AM -42 18 H 42~H~AM 0 -18 V 18~H~R0~N-18~O4~H~R0~N0~O4~H~C0~N18~O10~H~AM -7 18 H 7 M 0 11 V 25~H	
-quantum-controlled-positive-1-1-1	~AM -42 -9 H 42~H~AM -42 9 H 42~H~AM 0 -9 V 9~H~R0~N-9~O4~H~D-10~I-1~K20~J20~Q2~H	
-quantum-controlled-negative-1-1-1	~AM -42 -9 H 42~H~AM -42 9 H 42~H~AM 0 -9 V 9~H~C0~N-9~O5~H~D-10~I-1~K20~J20~Q2~H	
-quantum-controlled-classical-1-1-1	~AM -42 -9 H 42~H~AM -42 9 H 42~H~AM 0 -9 V 9~H<rect @1 x="-5~I-14~K10~J10~H~D-10~I-1~K20~J20~Q2~H	
-quantum-barrier--0-0-2	~AM -42 -9 H 42~H~AM -42 9 H 42~H<path @0 stroke-dasharray="4 3" d="M 0 -17 V 17~H	
-quantum-delay--0-0-2	~AM -42 -9 H 42~H~AM -42 9 H 42~H~D-12~I-16~K24~J32~Q2~H	
+		
+		
+		
+		
+		
+		
+		
+		
 quantum-classical-bit--0-0-1	~AM -40 -2 H 40 M -40 2 H 40~H	
 quantum-classical-register--0-0-1	~AM -40 -2 H 40 M -40 2 H 40~H	
 	~S-60~I-42~K120~J84~Q2~H~BM -60 -6 H 60 M -60 18 H 60~H~Euml-text~F0~I-19~G13~PVAL~L	
@@ -155,9 +155,12 @@ quantum-classical-register--0-0-1	~AM -40 -2 H 40 M -40 2 H 40~H
 	~BM 0 -10 A 10 10 0 0 0 0 10~H	
 	~S-60~I-49~K120~J98~Q2~H~BM -60 1 H 60 M -60 25 H 60~H~Euml-text schematic-uml-stereotype~F0~I-36~G11">«enumeration»~L~Euml-text~F0~I-17~G13~PVAL~L	
 	~S-60~I-49~K120~J98~Q2~H~BM -60 1 H 60 M -60 25 H 60~H~Euml-text schematic-uml-stereotype~F0~I-36~G11">«datatype»~L~Euml-text~F0~I-17~G13~PVAL~L	
+	~S-60~I-42~K120~J84~Q2~H~BM -60 -6 H 60 M -60 18 H 60~H~Euml-text~F0~I-19~G13~PVAL~L	
 	~S-48~I-32~K96~J64~Q1~H~BM 26 -22 h 14 v 10 h -14 z M 26 -7 h 14 v 10 h -14 z~H~Euml-text~F0~I4~G12">VAL~L	
 	~S-7~I-7~K14~J14~H	
 	~S-48~I-32~K96~J64~Q1~H~BM 32 -32 v 16 h 16~H~Euml-text~F0~I4~G12">VAL~L	
+	~S-48~I-32~K96~J64~Q1~H~BM -48 -22 l 12 -10 h 96 l -12 10 M 48 -32 v 54 l -12 10~H~Euml-text~F0~I4~G12">VAL~L	
+	~S-48~I-32~K96~J64~Q1~H~BM -48 -22 l 12 -10 h 96 l -12 10 M 48 -32 v 54 l -12 10~H~Euml-text~F0~I4~G12">VAL~L	
 	~S-48~I-32~K96~J64~Q1~H~BM -48 -22 l 12 -10 h 96 l -12 10 M 48 -32 v 54 l -12 10~H~Euml-text~F0~I4~G12">VAL~L	
 	~S-48~I-32~K96~J64~Q1~H~Euml-text~F0~I4~G12">VAL~L	
 	<circle @3 cx="0~N-28~O9~H~BM 0 -19 V 12 M -20 -5 H 20 M 0 12 L -17 37 M 0 12 L 17 37~H~Euml-text~F0~I49~G12">VAL~L	
@@ -166,9 +169,12 @@ quantum-classical-register--0-0-1	~AM -40 -2 H 40 M -40 2 H 40~H
 	~S-48~I-90~K96~J32~Q2~H~Euml-text~F0~I-69~G12">VAL~L<path @3 stroke-dasharray="6 5" d="M 0 -58 V 90~H	
 	~S-48~I-32~K96~J64~Q10~H~Euml-text~F0~I4~G12">VAL~L	
 	~BM 0 -17 L 17 0 0 17 -17 0 Z~H	
+	~BM 0 -17 L 17 0 0 17 -17 0 Z~H	
+	<rect @2 x="-38~I-4~K76~J8~Q1~H	
 	<rect @2 x="-38~I-4~K76~J8~Q1~H	
 	<circle @3 cx="0~N0~O11~H<circle @2 cx="0~N0~O6~H	
 	<circle @3 cx="0~N0~O11~H~BM -7 -7 L 7 7 M 7 -7 L -7 7~H	
+	~S-48~I-32~K96~J64~Q1~H~Euml-text~F0~I4~G12">VAL~L	
 	~BM -21 -14 H 5 L 21 0 5 14 H -21 Z~H	
 	~BM -21 -14 H 21 L 5 0 21 14 H -21 Z~H	
 	~S-48~I-32~K96~J64~Q1~H~BM -20 -32 V 32~H~Euml-text~F0~I4~G12">VAL~L	
@@ -177,16 +183,20 @@ quantum-classical-register--0-0-1	~AM -40 -2 H 40 M -40 2 H 40~H
 	~S-48~I-32~K96~J64~H~BM -48 -12 H 10 L 20 -22 V -32~H~Euml-text~F-42~I-18" font-size="11">alt~L~Euml-text~F0~I4~G12">VAL~L	
 	~S-48~I-32~K96~J64~H~BM -48 -12 H 10 L 20 -22 V -32~H~Euml-text~F-42~I-18" font-size="11">ref~L~Euml-text~F0~I4~G12">VAL~L	
 	<circle @2 cx="0~N0~O5~H	
+	<circle @2 cx="0~N0~O5~H	
 	<circle @3 cx="0~N0~O5~H	
+	~BM 0 -17 L 17 0 0 17 -17 0 Z~H	
 	<circle @2 cx="0~N0~O7~H	
 	<circle @3 cx="0~N0~O11~H~Euml-text~F0~I4~G11">H~L	
 	<circle @3 cx="0~N0~O11~H~Euml-text~F0~I4~G11">H*~L	
+	<circle @3 cx="0~N0~O10~H	
 	<circle @3 cx="0~N0~O10~H~BM -6 -6 L 6 6 M 6 -6 L -6 6~H	
 	~BM -9 -9 L 9 9 M 9 -9 L -9 9~H	
 	<rect @3 stroke-dasharray="6 4" x="-48~I-32~K96~J64~Q1~H~Euml-text~F0~I4~G12">VAL~L	
 	~BM -48 -32 H 34 L 48 -18 V 32 H -48 Z M 34 -32 V -18 H 48~H~Euml-text~F0~I4~G12">VAL~L	
 	~BM -48 -20 V 32 H 48 V -32 H 0 L 10 -20 Z~H~Euml-text~F0~I4~G13">VAL~L	
 	<circle @2 cx="0~N0~O10~H	
+	<circle @3 cx="0~N0~O11~H<circle @2 cx="0~N0~O6~H	
 	~S-44~I-32~K88~J64~Q3~H~BM -60 0 H -44~H~Epin-label~F-39~I3" text-anchor="start" font-size="10">A~L</g>~Egate-symbol~F0~I4~G12">VAL~L	
 transformer-iron-none	~AM -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42~H~AM 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42~H~AM -2 -22 V 22 M 2 -22 V 22~H	
 transformer-iron-same	~AM -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42~H~AM 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42~H~AM -2 -22 V 22 M 2 -22 V 22~H~R-20~N-24~O3~H~R20~N-24~O3~H	
