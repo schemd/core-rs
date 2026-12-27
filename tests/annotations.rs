@@ -442,3 +442,36 @@ fn damaged_references_never_panic() {
     }
     assert!(accepted > 500, "{accepted}");
 }
+
+#[test]
+fn remove_connection_drops_current_on_same_subcircuit_instance_wire() {
+    let source = r#"subcircuit pair {
+  resistor:R1 "1k" at (0,0) #amber
+  resistor:R2 "2k" at (200,0) #blue
+  expose a = R1.out
+  expose b = R2.in
+}
+pair:U1 at (120,160)
+U1.a -> U1.b #blue [line]
+current "I" along U1.a -> U1.b"#;
+    let patched = patch_source(
+        source,
+        &[Edit::RemoveConnection {
+            from: "U1.a",
+            to: "U1.b",
+        }],
+    )
+    .unwrap();
+    assert!(!patched.contains("current \"I\""));
+    let mut compiler = Compiler::default();
+    assert!(compiler.compile(&patched).is_ok());
+}
+
+#[test]
+fn diagnose_keeps_self_annotation_alongside_syntax_error() {
+    let source = "resistor:R1 \"a\" at (200,200) #amber\nvoltage \"V1\" across R1.in -> R1.in\nvoltage \"V2\" along R1.in -> R1.out";
+    let diags = diagnose(source, Options::default());
+    let pairs: Vec<_> = diags.iter().map(|d| (d.line, d.subcode)).collect();
+    assert!(pairs.contains(&(2, Subcode::SelfAnnotation)), "{pairs:?}");
+    assert!(pairs.contains(&(3, Subcode::InvalidSource)), "{pairs:?}");
+}

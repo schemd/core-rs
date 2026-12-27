@@ -3,7 +3,7 @@
 //! Native Rust compiler for [schemd](https://github.com/schemd/core) diagrams with zero dependencies.
 //!
 //! Documents borrow their source text (including labels and identifiers), require no global state,
-//! filesystem access, or JavaScript runtime, and match `@schemd/core` 1.10.0 across parsing,
+//! filesystem access, or JavaScript runtime, and match `@schemd/core` 1.10.1 across parsing,
 //! layout, orthogonal routing, directed voltage and current references, netlist auditing, recovery,
 //! and SVG rendering.
 //!

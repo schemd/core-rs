@@ -590,13 +590,37 @@ pub(super) fn diagnose_document<'a>(
         }
         return errors;
     }
-    // Check per-link endpoint references even when earlier lines failed.
+    // Check per-link and per-reference endpoints even when earlier lines failed.
     if !errors.is_empty() {
-        let links = links.iter().map(|l| (l.from, l.to, l.line));
-        let ends = links.chain(raws.iter().map(|r| (r.from, r.to, r.line)));
-        for (from, to, line) in ends {
-            for end in [from, to] {
-                errors.extend(net::resolve(&components, &ids, end, line).err())
+        for link in &links {
+            for end in [link.from, link.to] {
+                errors.extend(net::resolve(&components, &ids, end, link.line).err())
+            }
+        }
+        for r in &raws {
+            let from = net::resolve(&components, &ids, r.from, r.line);
+            let to = net::resolve(&components, &ids, r.to, r.line);
+            if let Err(e) = &from {
+                errors.push(e.clone())
+            }
+            if let Err(e) = &to {
+                errors.push(e.clone())
+            }
+            if let (Ok(from), Ok(to)) = (from, to) {
+                if from == to {
+                    errors.push(
+                        err(
+                            Reference,
+                            r.line,
+                            format!(
+                                "{}.{} cannot be measured against itself",
+                                components[from.component].id, from.port
+                            ),
+                        )
+                        .with_subcode(Subcode::SelfAnnotation)
+                        .with_hint("name two distinct terminals"),
+                    )
+                }
             }
         }
         return errors;

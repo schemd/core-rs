@@ -118,9 +118,12 @@ fn reference(s: &str) -> Option<annotations::Syntax<'_>> {
 /// endpoints are compared as written.
 fn currents(lines: &[&str], wire: usize, from: &str, to: &str) -> Vec<usize> {
     let part = |s: &str| s.split_once('.').map(|v| v.0.to_owned());
+    let has_subcircuit = lines
+        .iter()
+        .any(|l| l.trim_start().starts_with("subcircuit "));
     let crossing: Vec<_> = top(lines)
         .filter_map(|i| Some((i, reference(lines[i])?)))
-        .filter(|(_, r)| r.current() && part(r.from) != part(r.to))
+        .filter(|(_, r)| r.current() && (has_subcircuit || part(r.from) != part(r.to)))
         .collect();
     if crossing.is_empty() {
         return Vec::new();
@@ -305,6 +308,7 @@ pub fn patch_source(source: &str, edits: &[Edit<'_>]) -> Result<String> {
                 let mut drop = currents(&lines, i, from, to);
                 drop.push(i);
                 drop.sort_unstable();
+                drop.dedup();
                 for i in drop.into_iter().rev() {
                     rows.remove(i);
                 }
