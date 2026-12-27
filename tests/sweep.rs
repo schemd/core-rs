@@ -67,6 +67,48 @@ fn fixed() {
         .map(|c| c.as_array().unwrap()[1].as_str().unwrap().split(':').next())
         .collect();
     assert_eq!(kinds.len(), KINDS.len());
+
+    // Standalone resvg, to_svg, and palette-resolved figure modes stay valid on every fixed case.
+    for case in cases {
+        let row = case.as_array().unwrap();
+        let (info, source) = (row[0].as_str().unwrap(), row[1].as_str().unwrap());
+        let doc = compile_with(source, parse_fence(info).unwrap()).unwrap();
+        let plain = doc.to_svg().unwrap();
+        let resvg = doc.to_resvg_svg(Palette::Light).unwrap();
+        let standalone = doc
+            .render(RenderOptions {
+                mode: Mode::Static,
+                palette: Some(Palette::Light),
+                standalone: true,
+                ..Default::default()
+            })
+            .unwrap();
+        assert!(plain.starts_with("<svg ") && plain.ends_with("</svg>"));
+        assert!(resvg.starts_with("<svg ") && resvg.ends_with("</svg>"));
+        assert!(standalone.starts_with("<svg ") && standalone.ends_with("</svg>"));
+    }
+}
+
+#[test]
+fn ic_pin_named_val_stays_literal() {
+    for source in [
+        r#"ic:U1 "555" at (200, 200) #blue [left="VAL,CLK" right="OUT,Q"]"#,
+        r#"ic:U1 at (200, 200) #blue [left="VAL,CLK" right="OUT"]"#,
+    ] {
+        let doc = compile(source).unwrap();
+        for mode in [Mode::Static, Mode::EmbeddedCss, Mode::Full] {
+            let svg = doc
+                .render(RenderOptions {
+                    mode,
+                    ..Default::default()
+                })
+                .unwrap();
+            assert!(
+                svg.contains(r#"font-size="10">VAL</text>"#),
+                "IC pin VAL was rewritten in {mode:?}: {source}"
+            );
+        }
+    }
 }
 
 #[test]

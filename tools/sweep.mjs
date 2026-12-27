@@ -52,7 +52,11 @@ function value(o) {
     case "text":
       return words(2);
     case "pins":
-      return Array.from({ length: int(1, 6) }, (_, i) => o.name[0].toUpperCase() + pick(["", "X", "LONGNAME"]) + i).join(",");
+      return Array.from({ length: int(1, 6) }, (_, i) =>
+        o.name === "left" && i === 0 && chance(0.2)
+          ? "VAL"
+          : o.name[0].toUpperCase() + pick(["", "X", "LONGNAME"]) + i
+      ).join(",");
     default:
       throw Error(o.type);
   }
@@ -86,9 +90,14 @@ function wired(source) {
   for (const [side, id, x] of [[-1, "L", -300], [1, "M", 300]]) {
     const list = ports.filter((p) => p.normal.x === side);
     if (!list.length || chance(0.4)) continue;
-    const y = Math.round(part.y) + int(-60, 60);
-    out += `\nport:${id} at (${Math.round(part.x) + x}, ${y}) #blue`;
-    out += side < 0 ? `\nL.out -> X.${pick(list).id} #blue` : `\nX.${pick(list).id} -> M.in #blue`;
+    const count = list.length > 1 && chance(0.35) ? Math.min(list.length, int(2, 3)) : 1;
+    const picked = list.slice(0, count);
+    picked.forEach((pin, idx) => {
+      const pid = count === 1 ? id : `${id}${idx + 1}`;
+      const y = Math.round(part.y) + (count === 1 ? int(-60, 60) : -80 + idx * 80);
+      out += `\nport:${pid} at (${Math.round(part.x) + x}, ${y}) #blue`;
+      out += side < 0 ? `\n${pid}.out -> X.${pin.id} #blue` : `\nX.${pin.id} -> ${pid}.in #blue`;
+    });
   }
   return out;
 }

@@ -187,6 +187,7 @@ for (const { kind, family, options, requiresOneOf, conflicts } of Object.values(
     const counted = !["buffer", "logic", "clock"].includes(kind) &&
       ["outputs", "targets", "wires"].some(has);
     if (counted || kind === "cnot") art = "\t\t" + art.split("\t")[2];
+    if (kind === "ic") art = "\t\t";
     const fixed = ports.filter((p) =>
       !counted || kind === "comparator" || !/^(in|out|control|target)\d*$/.test(p.id));
     glyphs.push(art);

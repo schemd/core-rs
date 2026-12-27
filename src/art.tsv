@@ -197,7 +197,7 @@ quantum-classical-register--0-0-1	~AM -40 -2 H 40 M -40 2 H 40~H
 	~BM -48 -20 V 32 H 48 V -32 H 0 L 10 -20 Z~H~Euml-text~F0~I4~G13">VAL~L	
 	<circle @2 cx="0~N0~O10~H	
 	<circle @3 cx="0~N0~O11~H<circle @2 cx="0~N0~O6~H	
-	~S-44~I-32~K88~J64~Q3~H~BM -60 0 H -44~H~Epin-label~F-39~I3" text-anchor="start" font-size="10">A~L</g>~Egate-symbol~F0~I4~G12">VAL~L	
+		
 transformer-iron-none	~AM -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42~H~AM 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42~H~AM -2 -22 V 22 M 2 -22 V 22~H	
 transformer-iron-same	~AM -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42~H~AM 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42~H~AM -2 -22 V 22 M 2 -22 V 22~H~R-20~N-24~O3~H~R20~N-24~O3~H	
 transformer-iron-opposite	~AM -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42~H~AM 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42~H~AM -2 -22 V 22 M 2 -22 V 22~H~R-20~N-24~O3~H~R20~N24~O3~H	

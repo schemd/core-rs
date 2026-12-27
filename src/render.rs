@@ -259,7 +259,8 @@ impl Component<'_> {
                     }
                 };
                 let fit = fit_text(name, 10., if n == 0 { h - 10. } else { w - 10. });
-                write!(out,r#"<path @3 d="{path}" /><text class="schematic-pin-label" {TEXT} x="{tx}" y="{}" text-anchor="{anchor}" font-size="10"{fit}{trans}>{name}</text>"#,milli(ty)).unwrap()
+                let shown = if name == "VAL" { "\u{2}" } else { name };
+                write!(out,r#"<path @3 d="{path}" /><text class="schematic-pin-label" {TEXT} x="{tx}" y="{}" text-anchor="{anchor}" font-size="10"{fit}{trans}>{shown}</text>"#,milli(ty)).unwrap()
             }
             let fit = fit_text(self.label, 12., 2. * w - 12.);
             return (

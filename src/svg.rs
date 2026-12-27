@@ -254,6 +254,8 @@ fn chip(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
     text_resvg(out, 0., 4., "middle", 12., paint, c.label)
 }
 
+const UML_ROWS: [&str; 3] = ["attributes", "operations", "details"];
+
 fn uml(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
     let Point { x: w, y: h } = c.half;
     match c.kind {
@@ -289,13 +291,13 @@ fn uml(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
         paint,
         if c.label.is_empty() { c.id } else { c.label },
     )?;
-    for k in ["attributes", "operations", "details"] {
+    for k in UML_ROWS {
         if let Some(rows) = c.option(k) {
             y += 8.;
             write!(out, r#"<path d="M{} {y}H{w}"/>"#, -w)?;
-            for row in rows.split(';') {
+            for row in rows.split(';').map(str::trim).filter(|r| !r.is_empty()) {
                 y += 16.;
-                text_resvg(out, 6. - w, y, "start", 11., paint, row.trim())?;
+                text_resvg(out, 6. - w, y, "start", 11., paint, row)?;
             }
         }
     }
@@ -317,7 +319,9 @@ fn component(out: &mut Writer<'_>, c: &Component<'_>, palette: Palette<'_>) -> f
         write!(out, r#"<g transform="rotate({})">"#, u16::from(c.turn) * 90)?;
     }
     if c.family == Family::Uml
-        && (matches!(c.pins, Cow::Owned(_)) || c.option("stereotype").is_some())
+        && (matches!(c.pins, Cow::Owned(_))
+            || c.option("stereotype").is_some()
+            || UML_ROWS.into_iter().any(|k| c.option(k).is_some()))
     {
         uml(out, c, paint)?;
     } else if c.kind == "ic" {

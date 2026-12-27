@@ -23,7 +23,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The document JSON gives the `controls` and `targets` of `cz`, `cphase`, `swap` and `toffoli` from the source. It lists `rows` and `rails` only when a wire sets them.
 - A fitted `cnot` and other fitted gates have the same height as in `@schemd/core`, and the terminal on the lowest rail points down.
 - Sizes and terminals of UML boxes are rounded to the nearest 0.001 units, so a width such as `317.125` gives the same drawing as `@schemd/core`.
-- Text such as `@1` or `VAL` in the rows of a UML box or a quantum gate is printed as written.
+- Text such as `@1` or `VAL` in IC pins, the rows of a UML box or a quantum gate is printed as written.
+- `to_svg` and the `resvg` output draw UML `attributes`, `operations` and `details` even when the box keeps its default size.
 
 ## [0.3.0] - 2026-12-27
 

@@ -425,6 +425,31 @@ fn from_str_and_try_from_traits_roundtrip() {
     );
 }
 
+#[cfg(feature = "svg")]
+#[test]
+fn resvg_renders_short_uml_rows_and_counted_symbols() {
+    let source = r#"
+class:C1 "A" at (140, 140) #blue [attributes="x" operations="f()"]
+and:G1 "AND" at (360, 140) #blue [inputs=3 standard=iec]
+controlled:U1 at (540, 140) #amber [controls=1 targets=2 operator="X"]
+mux:M1 "MUX" at (740, 140) #cyan [inputs=3 outputs=2]
+"#;
+    let doc = compile(source).unwrap();
+    let resvg = doc.to_resvg_svg(Palette::Light).unwrap();
+    assert_strict_resvg_invariants(&resvg);
+    assert!(resvg.contains(">x</text>"), "short UML attribute missing");
+    assert!(resvg.contains(">f()</text>"), "short UML operation missing");
+    assert!(resvg.contains(">&amp;</text>"), "IEC gate symbol missing");
+    assert_eq!(
+        resvg.matches(">X</text>").count(),
+        2,
+        "controlled operator should label each target"
+    );
+    assert!(resvg.contains(">MUX</text>"), "mux label missing");
+    let plain = doc.to_svg().unwrap();
+    assert!(plain.contains(">x</text>") && plain.contains(">f()</text>"));
+}
+
 #[test]
 fn adversarial_inputs_never_panic() {
     let corpus = [
