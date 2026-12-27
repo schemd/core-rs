@@ -5,6 +5,7 @@ Zero-dependency KiCad 6/7/8/9 (`.kicad_sch`) schematic importer and KiCad S-expr
 - **Examples:** [Read KiCad schematics and export netlists](https://schemd.johnowolabiidogun.dev/packages/kicad)
 - **Crate:** [crates.io/crates/schemd-kicad](https://crates.io/crates/schemd-kicad)
 - **Docs:** [docs.rs/schemd-kicad](https://docs.rs/schemd-kicad)
+- **Release notes:** [CHANGELOG.md](https://github.com/schemd/core-rs/blob/main/crates/schemd-kicad/CHANGELOG.md)
 
 ## Installation
 
