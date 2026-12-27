@@ -9,6 +9,8 @@ pub struct Description {
     pub inventory: String,
     /// Per-net or per-relation connection sentences.
     pub connections: Vec<String>,
+    /// One sentence for each directed voltage and current reference.
+    pub annotations: Vec<String>,
     /// Complete multi-sentence prose description.
     pub text: String,
     /// Distinct signal domains present in wired nets.
@@ -136,9 +138,27 @@ impl Document<'_> {
                 format!("{title} ties {}.", join_phrases(&names))
             })
             .collect::<Vec<_>>();
+        let annotations = self
+            .annotations
+            .iter()
+            .map(|a| {
+                let (from, to) = (self.endpoint(a.from), self.endpoint(a.to));
+                let name = match a.label {
+                    "" => String::new(),
+                    s => format!(" {}", math_label_text(s)),
+                };
+                match a.quantity {
+                    Quantity::Voltage(_) => {
+                        format!("Voltage{name} is positive at {from} and negative at {to}.")
+                    }
+                    Quantity::Current(_) => format!("Current{name} points from {from} to {to}."),
+                }
+            })
+            .collect::<Vec<_>>();
         let text = [&headline, &inventory]
             .into_iter()
             .chain(connections.iter())
+            .chain(annotations.iter())
             .map(String::as_str)
             .collect::<Vec<_>>()
             .join(" ");
@@ -146,6 +166,7 @@ impl Document<'_> {
             headline,
             inventory,
             connections,
+            annotations,
             text,
             domains,
             components,

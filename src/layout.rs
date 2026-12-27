@@ -38,6 +38,12 @@ pub struct Rect {
     pub b: f64,
 }
 impl Rect {
+    pub(crate) const EMPTY: Self = Self {
+        l: 0.,
+        t: 0.,
+        r: 0.,
+        b: 0.,
+    };
     fn at(p: Point, x: f64, y: f64) -> Self {
         Self {
             l: p.x - x,
@@ -231,7 +237,7 @@ pub(super) fn place(
                         format!("unknown placement anchor {}", r.id),
                     )
                     .with_subcode(Subcode::PlacementUnknownRef);
-                    if let Some(m) = diagnostics::closest_match(r.id, ids.keys().copied()) {
+                    if let Some(m) = diagnostics::closest_match(r.id, parts.iter().map(|c| c.id)) {
                         e = e.with_hint(format!("did you mean '{m}'?"));
                     }
                     e
@@ -417,6 +423,7 @@ fn ortho(a: Port<'_>, b: Port<'_>, index: &mut Index, grid: Grid<'_, '_>) -> Res
 pub(super) fn route<'a>(
     parts: &[Component<'a>],
     wires: &mut [Wire<'a>],
+    annotations: &mut [Annotation<'a>],
     o: Options<'_>,
 ) -> Result<Sheet> {
     let bounds = o.bounds.map(|(w, h)| Rect {
@@ -655,6 +662,12 @@ pub(super) fn route<'a>(
                 },
             )?,
         };
+        for p in &mut w.points {
+            *p = Point {
+                x: milli(p.x),
+                y: milli(p.y),
+            }
+        }
         if let Some(l) = w.label_rect() {
             extent.grow(l)
         }
@@ -666,6 +679,12 @@ pub(super) fn route<'a>(
         wires.sort_unstable_by_key(|w| w.ordinal)
     }
     crossings(wires, index.work, o.limits.wire_crossings)?;
+    if !annotations.is_empty() {
+        annotations::place(annotations, parts, wires, o)?;
+        for a in annotations {
+            extent.grow(a.mark.rect)
+        }
+    }
     if let Some((w, h)) = o.bounds {
         return Ok(Sheet {
             x: 0.,

@@ -4,6 +4,37 @@ All notable changes to `schemd-core` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-27
+
+This release follows `@schemd/core` `1.10.1`, which adds directed references for voltage and current.
+
+### Before you upgrade
+
+- `Limits`, `SchematicAst` and `SubcircuitDecl` have a new public field, `annotations`. Code that writes one of these structures with every field needs the new field, or `..Default::default()`.
+- The figure modes no longer print the name of a block that has an empty label, and UML boxes grow with their text. A stored drawing can therefore change.
+
+### Added
+
+- `voltage ... across` and `current ... along` references in the source, the typed AST and the builder. A reference has no effect on the netlist, the audit or the routes.
+- `Document::annotations()` gives each reference with its terminals, its place on the sheet and, for a current between two parts, the wire that it follows.
+- `Document::check_annotation_overlaps()` lists the parts, labels and wires under a reference. `schemd --warn-overlaps` prints them.
+- `Limits::annotations`, which is 512 by default.
+- The `Subcode`s `SelfAnnotation`, `MissingCurrentBranch`, `AmbiguousCurrentBranch`, `CompetingAnnotation` and `AnnotationLimit`. The enum now has 41 codes.
+- References in the document JSON, the canonical format, the prose description, the full SVG mode, `parse_schematic_svg` and the `resvg` output.
+
+### Changed
+
+- `patch_source` removes the references of a part that it removes with its connections. It also removes the currents that follow a removed connection.
+- The published crate holds the source and the benchmark. The tests stay in the repository.
+
+### Fixed
+
+- The figure modes draw the attribute and operation rows of UML classifiers and the details of a state. Before, these boxes kept their default size, and long text ran outside them.
+- Long labels of a quantum gate are fitted to the box, as `@schemd/core` does.
+- The document JSON of digital and quantum parts lists `orientation` in the same place as `@schemd/core`. This also gives such drawings the same default element identifiers.
+- Routed points are rounded to 0.001 units, so a coordinate such as `248.33300000000003` no longer appears in the SVG.
+- A spelling hint is the same on every run when two names are equally close.
+
 ## [0.2.1] - 2026-12-20
 
 ### Added

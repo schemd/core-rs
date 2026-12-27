@@ -119,7 +119,16 @@ fn compile_inner<'a>(
     lines_buf.clear();
     for (line, s) in &run.rows {
         let mut rest = s.as_str();
-        if word(&mut rest).contains('.') && !s.split_whitespace().next().unwrap_or("").contains(':')
+        if annotations::leads(s) {
+            let r = annotations::scan(s, *line)?;
+            let (from, to) = (run.resolve(r.from, *line)?, run.resolve(r.to, *line)?);
+            let size = r.lead.len() + from.len() + to.len() + r.tail.len() + 7;
+            if scratch.len().saturating_add(size) > max.saturating_mul(3) {
+                return Err(err(Limit, *line, "expanded source limit"));
+            }
+            writeln!(scratch, "{} {from} -> {to} {}", r.lead, r.tail).unwrap();
+        } else if word(&mut rest).contains('.')
+            && !s.split_whitespace().next().unwrap_or("").contains(':')
         {
             let (a, b) = s
                 .split_once("->")
@@ -249,6 +258,19 @@ impl Expansion<'_> {
                 }
                 text.push_str(s);
                 s = text.trim()
+            }
+            if annotations::leads(s) {
+                let row = if prefix.is_empty() {
+                    raw.into()
+                } else {
+                    let r = annotations::scan(s, line)?;
+                    format!(
+                        "{} {prefix}{} -> {prefix}{} {}",
+                        r.lead, r.from, r.to, r.tail
+                    )
+                };
+                self.rows.push((line, row));
+                continue;
             }
             let head = word(&mut s);
             if head == "expose" {

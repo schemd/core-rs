@@ -251,3 +251,19 @@ fn crossings_do_not_connect_nets() {
     #[cfg(feature = "svg")]
     assert!(doc.to_svg().unwrap().contains("a5 5"));
 }
+
+#[cfg(feature = "svg")]
+#[test]
+fn uml_boxes_grow_with_their_text() {
+    let source = r#"class:C "A class with a rather long name" at (300,200) #blue [attributes="+ id: Uuid; + total: Money" operations="+ pay()" stereotype="entity"]"#;
+    let svg = compile(source)
+        .unwrap()
+        .render(RenderOptions::default())
+        .unwrap();
+    assert_eq!(svg.matches("schematic-uml-row").count(), 3);
+    assert!(svg.contains("«entity»") && svg.contains("+ total: Money"));
+    assert!(
+        svg.contains(r#"width="213.826" height="114" rx="2""#),
+        "{svg}"
+    );
+}

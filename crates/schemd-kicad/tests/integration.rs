@@ -392,3 +392,21 @@ fn cli_import_and_export_netlist_via_stdio() {
     assert!(net.contains("(export (version \"E\")"));
     assert!(net.contains("(comp (ref \"R1\")"));
 }
+
+#[test]
+fn directed_references_leave_exported_kicad_netlist_unchanged() {
+    let base = r#"
+source:V1 "5 V" at (80, 120) #blue [type=voltage-dc]
+resistor:R1 "1 k\Omega" at (240, 120) #amber
+ground:G1 at (400, 120) #slate
+V1.positive -> R1.in #blue [ortho]
+R1.out -> G1.in #slate [ortho]
+V1.negative -> G1.in #slate [ortho]
+"#;
+    let annotated = format!(
+        "{base}voltage \"V_R\" across R1.in -> R1.out [side=top]\nvoltage \"V_S\" across V1.negative -> V1.positive [style=signs]\ncurrent \"I\" along V1.positive -> R1.in [pos=mid]\n"
+    );
+    let a = export_kicad_netlist(base).unwrap();
+    let b = export_kicad_netlist(&annotated).unwrap();
+    assert_eq!(a, b);
+}

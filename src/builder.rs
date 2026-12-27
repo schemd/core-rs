@@ -33,6 +33,91 @@ macro_rules! relative {
     };
 }
 
+macro_rules! references {
+    ($($owner:ident . $field:ident),+) => {$(
+        impl $owner {
+            /// Add a voltage reference that is positive at `from` and negative at `to`.
+            #[must_use]
+            pub fn voltage(
+                mut self,
+                from: impl Into<Endpoint>,
+                to: impl Into<Endpoint>,
+                build: impl FnOnce(VoltageBuilder) -> VoltageBuilder,
+            ) -> Self {
+                let b = build(VoltageBuilder::new(from.into(), to.into()));
+                self.$field.annotations.push(b.decl);
+                self
+            }
+
+            /// Add a current reference that points from `from` to `to`.
+            #[must_use]
+            pub fn current(
+                mut self,
+                from: impl Into<Endpoint>,
+                to: impl Into<Endpoint>,
+                build: impl FnOnce(CurrentBuilder) -> CurrentBuilder,
+            ) -> Self {
+                let b = build(CurrentBuilder::new(from.into(), to.into()));
+                self.$field.annotations.push(b.decl);
+                self
+            }
+        }
+    )+};
+}
+macro_rules! reference_builder {
+    ($name:ident, $quantity:ident, $setter:ident, $ty:ident, $default:ident, $doc:literal) => {
+        #[doc = concat!("Fluent builder for a ", $doc, " [`AnnotationDecl`].")]
+        #[derive(Debug, Clone)]
+        pub struct $name {
+            decl: AnnotationDecl,
+        }
+
+        impl $name {
+            /// Create a reference between two terminals.
+            #[must_use]
+            pub fn new(from: Endpoint, to: Endpoint) -> Self {
+                Self {
+                    decl: AnnotationDecl {
+                        quantity: Quantity::$quantity($ty::$default),
+                        label: None,
+                        from,
+                        to,
+                        color: Color::Semantic(SemanticColor::Slate),
+                        side: AnnotationSide::Auto,
+                    },
+                }
+            }
+
+            /// Set the display label.
+            #[must_use]
+            pub fn label(mut self, label: impl Into<String>) -> Self {
+                self.decl.label = Some(label.into());
+                self
+            }
+
+            /// Set the reference color.
+            #[must_use]
+            pub fn color(mut self, color: impl Into<Color>) -> Self {
+                self.decl.color = color.into();
+                self
+            }
+
+            /// Choose the side of the measured path.
+            #[must_use]
+            pub fn side(mut self, side: AnnotationSide) -> Self {
+                self.decl.side = side;
+                self
+            }
+
+            #[doc = concat!("Set the ", stringify!($setter), " of the ", $doc, " reference.")]
+            #[must_use]
+            pub fn $setter(mut self, value: $ty) -> Self {
+                self.decl.quantity = Quantity::$quantity(value);
+                self
+            }
+        }
+    };
+}
 macro_rules! option_setter {
     ($name:ident, $ty:ty, $option:literal, $doc:literal) => {
         #[doc = $doc]
@@ -588,6 +673,24 @@ impl WireBuilder {
     }
 }
 
+reference_builder!(
+    VoltageBuilder,
+    Voltage,
+    style,
+    AnnotationStyle,
+    Arrow,
+    "voltage"
+);
+reference_builder!(
+    CurrentBuilder,
+    Current,
+    position,
+    AnnotationPosition,
+    Mid,
+    "current"
+);
+references!(SchematicBuilder.ast, SubcircuitBuilder.decl);
+
 /// Fluent builder for one reusable [`SubcircuitDecl`].
 #[derive(Debug, Clone)]
 pub struct SubcircuitBuilder {
@@ -605,6 +708,7 @@ impl SubcircuitBuilder {
                 components: Vec::new(),
                 instances: Vec::new(),
                 connections: Vec::new(),
+                annotations: Vec::new(),
                 exposes: Vec::new(),
             },
         }

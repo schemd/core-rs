@@ -2,17 +2,17 @@
 
 A native Rust compiler for [schemd](https://github.com/schemd/core) diagrams with **zero dependencies** (runtime, build, and tests all use only Rust's standard library).
 
-It targets full byte-for-byte compatibility with **`@schemd/core` 1.9.0**, providing both the schemd DSL and a strongly typed Rust AST & fluent builder API, `resvg` / `usvg`-compatible SVG output alongside `@schemd/core` figure modes, and rich source-annotated diagnostics.
+It targets full byte-for-byte compatibility with **`@schemd/core` 1.10.1**, providing both the schemd DSL and a strongly typed Rust AST & fluent builder API, `resvg` / `usvg`-compatible SVG output alongside `@schemd/core` figure modes, and rich source-annotated diagnostics.
 
 [Compile circuit diagrams to SVG in Rust](https://schemd.johnowolabiidogun.dev/packages/core-rs) · [API reference](https://docs.rs/schemd-core) · [Circuit playground](https://schemd.johnowolabiidogun.dev/playground)
 
 ## Features
 
 - **Zero dependencies** — no runtime, build, or dev-dependency crates; builds and tests completely offline.
-- **Full `@schemd/core` 1.9.0 parity** — 115 component kinds, IEC 60617 resistors/gates/fixed inductors (`values_by_type`), four-terminal `transformer`, parameterized `subcircuit` expansion, relative & draft placement, `fit=wires`, orthogonal routing with bridges and junctions, netlist audit, prose description, geometry snapshots, canonical formatting, source patching, and full-mode SVG decompilation (`parse_schematic_svg`).
+- **Full `@schemd/core` 1.10.1 parity** — 115 component kinds, IEC 60617 resistors/gates/fixed inductors (`values_by_type`), four-terminal `transformer`, parameterized `subcircuit` expansion, relative & draft placement, `fit=wires`, orthogonal routing with bridges and junctions, directed voltage and current references, netlist audit, prose description, geometry snapshots, canonical formatting, source patching, and full-mode SVG decompilation (`parse_schematic_svg`).
 - **Typed AST & Fluent Builder API** — strongly typed `ComponentKind` (all 115 kinds), `Orientation`, `SemanticColor`, `Color`, `Standard`, `Labels`, `LabelPosition`, `Curve`, `Marker`, `SignalKind`, `UmlRelation`, family variant enums (all implementing `Display`, `FromStr`, and `TryFrom<&str>`), `SchematicAst`, and `SchematicBuilder` with lossless round-tripping to/from the DSL.
 - **`resvg` / `usvg` compatibility** — `to_svg()`, `render_into()`, and `to_resvg_svg(Palette::Light | Palette::Dark | Palette::Custom(...))` emit bare standalone SVG with explicit concrete colors, no CSS `var(...)`, no `<style>`, no `currentColor`, inline colored wire markers, and numeric user-unit `<tspan>` geometry — verified in CI against real `usvg` + `resvg` rasterization.
-- **Rich error reporting** — 9 canonical error codes, 36 fine-grained `Subcode`s, 1-based line/column spans, typo suggestions (bounded Levenshtein distance), valid port/option hints, multi-error `diagnose()`, pure-geometry `check_label_overlaps()`, and rustc-style `Error::render_report(source)`.
+- **Rich error reporting** — 9 canonical error codes, 41 fine-grained `Subcode`s, 1-based line/column spans, typo suggestions (bounded Levenshtein distance), valid port/option hints, multi-error `diagnose()`, pure-geometry `check_label_overlaps()`, and rustc-style `Error::render_report(source)`.
 - **Fast & compact** — `#![forbid(unsafe_code)]`, Rust 2024 edition (MSRV 1.85). Exclude SVG rendering and symbol artwork with `--no-default-features`.
 
 ## Browser integration
@@ -52,6 +52,29 @@ assert!(doc.audit().is_empty());
 let svg = doc.to_resvg_svg(Palette::Light)?;
 # Ok::<(), schemd_core::Error>(())
 ```
+
+## Voltage and current references
+
+A reference gives a voltage or a current its name and direction. It does not change the netlist.
+
+```rust
+use schemd_core::{Quantity, compile};
+
+let doc = compile(r#"source:V1 "5 V" at (120,180) #blue [type=battery]
+resistor:R1 "1 k\Omega" at (320,180) #amber
+V1.out -> R1.in #blue [ortho]
+voltage "V_R" across R1.in -> R1.out
+current "I" along V1.out -> R1.in"#)?;
+
+let [v, i] = doc.annotations() else { unreachable!() };
+assert_eq!(doc.endpoint(v.from), "R1.in"); // positive terminal
+assert!(matches!(i.quantity, Quantity::Current(_)));
+assert_eq!(i.wire, Some(0));
+assert_eq!(doc.nets().len(), 1);
+# Ok::<(), schemd_core::Error>(())
+```
+
+The builder has the methods `voltage` and `current`. `Limits::annotations` allows 512 references by default.
 
 ## Typed AST & Fluent Builder API
 
@@ -95,7 +118,7 @@ target/small/schemd --emit json circuit.schemd
 
 - `--mode resvg|static|embedded-css|full`, `--palette light|dark`, `--standalone`
 - `--emit svg|json|snapshot|description|format|ast`
-- `--check` runs multi-error `Compiler::diagnose` and prints caret-annotated diagnostics and hints to stderr; `--warn-overlaps` reports geometric label overlaps.
+- `--check` runs multi-error `Compiler::diagnose` and prints caret-annotated diagnostics and hints to stderr; `--warn-overlaps` reports the labels and references that overlap another element.
 
 ## Companion Crates & Integrations (in-repo, excluded from published `schemd-core`)
 

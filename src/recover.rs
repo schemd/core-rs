@@ -45,6 +45,24 @@ pub struct RecoveredWire {
     /// Start and end marker names.
     pub markers: [String; 2],
 }
+/// A directed voltage or current reference recovered from a full-mode schemd SVG.
+#[derive(Debug)]
+pub struct RecoveredAnnotation {
+    /// Quantity with its style or position.
+    pub quantity: Quantity,
+    /// Display label (empty if none was supplied).
+    pub label: String,
+    /// First `component.port` endpoint.
+    pub from: String,
+    /// Second `component.port` endpoint.
+    pub to: String,
+    /// Original one-based source line.
+    pub line: usize,
+    /// Side requested in the source.
+    pub side: AnnotationSide,
+    /// Recovered color token or CSS value.
+    pub color: String,
+}
 /// Result of decompiling a full-mode schemd SVG via [`parse_schematic_svg`].
 #[derive(Debug)]
 pub struct Recovery {
@@ -52,6 +70,8 @@ pub struct Recovery {
     pub components: Vec<RecoveredNode>,
     /// Recovered wire connections.
     pub connections: Vec<RecoveredWire>,
+    /// Recovered directed voltage and current references.
+    pub annotations: Vec<RecoveredAnnotation>,
     /// Reconstructed schemd DSL source.
     pub source: String,
     /// Categories of source metadata not preserved in SVG attributes.
@@ -138,13 +158,16 @@ pub fn parse_schematic_svg(svg: &str) -> Result<Recovery> {
     }
     let mut components = Vec::new();
     let mut connections = Vec::new();
+    let mut annotations = Vec::new();
     let mut source = String::new();
     let mut tags = svg
         .split('<')
         .filter_map(|v| v.split_once('>').map(|pair| pair.0));
     while let Some(group) = tags.next() {
         if !group.starts_with("g ")
-            || !(class(group, "schematic-component") || class(group, "schematic-wire"))
+            || !["component", "wire", "annotation"]
+                .iter()
+                .any(|k| class(group, &format!("schematic-{k}")))
         {
             continue;
         }
@@ -251,6 +274,31 @@ pub fn parse_schematic_svg(svg: &str) -> Result<Recovery> {
                 width: attr(group, "data-bus-width").and_then(|s| s.parse().ok()),
                 trunk: data("data-wire-trunk").is_some(),
             })
+        } else if let (Some(name @ ("voltage" | "current")), Some(from), Some(to), Some(label)) = (
+            attr(group, "data-annotation-quantity"),
+            data("data-annotation-from"),
+            data("data-annotation-to"),
+            data("data-annotation-label"),
+        ) {
+            let raw = |k| attr(group, k);
+            let Ok(quantity) = Quantity::parse(
+                name,
+                raw("data-annotation-style"),
+                raw("data-annotation-pos"),
+            ) else {
+                continue;
+            };
+            annotations.push(RecoveredAnnotation {
+                quantity,
+                label,
+                from,
+                to,
+                line,
+                side: raw("data-annotation-side")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(AnnotationSide::Auto),
+                color,
+            })
         }
     }
     let mut lost = vec!["component-variant"];
@@ -286,10 +334,24 @@ pub fn parse_schematic_svg(svg: &str) -> Result<Recovery> {
         )
         .unwrap()
     }
+    if !annotations.is_empty() {
+        source.push('\n')
+    }
+    for a in &annotations {
+        source.push_str(&annotations::declaration(
+            a.quantity,
+            &a.label,
+            a.side,
+            [&a.from, &a.to],
+            &a.color,
+        ));
+        source.push('\n')
+    }
     source.pop();
     Ok(Recovery {
         components,
         connections,
+        annotations,
         source,
         lost,
     })

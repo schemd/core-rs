@@ -375,7 +375,10 @@ impl<'a> Component<'a> {
         .rotate(self.turn);
         Port {
             name: p.0,
-            point: pt.offset(self.center.x, self.center.y),
+            point: Point {
+                x: milli(pt.x + self.center.x),
+                y: milli(pt.y + self.center.y),
+            },
             normal: Point {
                 x: p.3 as f64,
                 y: p.4 as f64,

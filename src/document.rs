@@ -116,6 +116,11 @@ impl Component<'_> {
                 }
             }
             _ if c.family == Family::Quantum => {
+                let turn = |out: &mut String| {
+                    for key in ["orientation", "fit"] {
+                        field(out, key, raw(key))
+                    }
+                };
                 if matches!(
                     k,
                     "measure"
@@ -145,10 +150,13 @@ impl Component<'_> {
                         c.count("width").max(1)
                     )
                     .unwrap();
-                    field(out, "operator", c.option("operator"));
-                    field(out, "controlType", c.option("control").or(ty))
+                    turn(out);
+                    field(out, "controlType", c.option("control").or(ty));
+                    field(out, "operator", c.option("operator"))
+                } else {
+                    turn(out)
                 }
-                for key in ["parameter", "phase", "matrix"] {
+                for key in ["parameter", "matrix", "phase"] {
                     field(out, key, raw(key))
                 }
             }
@@ -180,6 +188,9 @@ impl Component<'_> {
             .unwrap()
         }
         if matches!(c.family, Family::Digital | Family::Uml) {
+            for key in ["orientation", "fit"] {
+                field(out, key, raw(key))
+            }
             field(out, "variant", ty);
             field(out, "stereotype", c.stereotype())
         }
@@ -189,7 +200,10 @@ impl Component<'_> {
             ("labels", "labels"),
             ("labelPos", "label-pos"),
         ] {
-            field(out, key, raw(attr))
+            let done = matches!(c.family, Family::Digital | Family::Quantum);
+            if !done || key.starts_with("label") {
+                field(out, key, raw(attr))
+            }
         }
         if raw("fit").is_some() {
             let side = |i| {
@@ -258,6 +272,29 @@ impl Document<'_> {
             s.push('}')
         }
         s.push(']');
+        for (i, a) in self.annotations.iter().enumerate() {
+            let (key, value, _) = a.quantity.setting();
+            write!(
+                s,
+                r#"{}{{"label":{},"from":{},"to":{},"color":{},"side":"{}","quantity":"{}","{key}":"{value}","line":{}"#,
+                if i == 0 { ",\"annotations\":[" } else { "," },
+                quote(a.label),
+                term(a.from),
+                term(a.to),
+                color(a.color),
+                a.side,
+                a.quantity.as_str(),
+                a.line
+            )
+            .unwrap();
+            if let Some(n) = a.wire {
+                write!(s, ",\"connectionIndex\":{n}").unwrap()
+            }
+            s.push('}')
+        }
+        if !self.annotations.is_empty() {
+            s.push(']')
+        }
         if self.options.standard == Standard::Iec {
             s.push_str(",\"standard\":\"iec\"")
         }

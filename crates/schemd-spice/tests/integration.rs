@@ -1035,3 +1035,26 @@ fn extreme_numbers_do_not_overflow_or_saturate() {
     assert!(parse_schemd_value(r"1e308 k\Omega").is_none());
     assert_eq!(format_spice_number(1e30), "1e30");
 }
+
+#[test]
+fn directed_references_leave_exported_spice_netlist_unchanged() {
+    let base = r#"
+source:V1 "5 V" at (80, 120) #blue [type=voltage-dc]
+resistor:R1 "1 k\Omega" at (240, 120) #amber
+ground:G1 at (400, 120) #slate
+V1.positive -> R1.in #blue [ortho]
+R1.out -> G1.in #slate [ortho]
+V1.negative -> G1.in #slate [ortho]
+"#;
+    let annotated = format!(
+        "{base}voltage \"V_R\" across R1.in -> R1.out [side=top]\nvoltage \"V_S\" across V1.negative -> V1.positive [style=signs]\ncurrent \"I\" along V1.positive -> R1.in [pos=mid]\n"
+    );
+    let opts = ExportOptions {
+        strict: true,
+        ..Default::default()
+    };
+    let a = export_source(base, &opts).unwrap();
+    let b = export_source(&annotated, &opts).unwrap();
+    assert_eq!(a.netlist, b.netlist);
+    assert_eq!(a.node_map, b.node_map);
+}

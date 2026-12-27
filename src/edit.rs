@@ -25,7 +25,7 @@ pub enum Edit<'a> {
     RemoveComponent {
         /// Component identifier to remove.
         id: &'a str,
-        /// Also remove any connections referencing `id`.
+        /// Also remove any connections and references that name `id`.
         remove_connections: bool,
     },
     /// Update a component's placement to explicit coordinates.
@@ -62,7 +62,7 @@ pub enum Edit<'a> {
         /// Bracketed connection tokens (e.g. `"ortho"`, `"net=VCC"`).
         options: &'a [&'a str],
     },
-    /// Remove connections matching `(from, to)`.
+    /// Remove the connection `(from, to)` and the currents that follow it.
     RemoveConnection {
         /// Source `component.port` endpoint.
         from: &'a str,
@@ -106,6 +106,44 @@ fn connection(s: &str) -> Option<(&str, &str)> {
     parse::endpoint(u, 0).ok()?;
     parse::endpoint(v, 0).ok()?;
     Some((u, v))
+}
+fn reference(s: &str) -> Option<annotations::Syntax<'_>> {
+    let s = s.trim();
+    annotations::leads(s)
+        .then(|| annotations::scan(s, 0).ok())
+        .flatten()
+}
+/// Rows of the current references that follow one wire. Compilation resolves
+/// port aliases and exposed terminals. In a source that does not compile, the
+/// endpoints are compared as written.
+fn currents(lines: &[&str], wire: usize, from: &str, to: &str) -> Vec<usize> {
+    let part = |s: &str| s.split_once('.').map(|v| v.0.to_owned());
+    let has_subcircuit = lines
+        .iter()
+        .any(|l| l.trim_start().starts_with("subcircuit "));
+    let crossing: Vec<_> = top(lines)
+        .filter_map(|i| Some((i, reference(lines[i])?)))
+        .filter(|(_, r)| r.current() && (has_subcircuit || part(r.from) != part(r.to)))
+        .collect();
+    if crossing.is_empty() {
+        return Vec::new();
+    }
+    let source = lines.join("\n");
+    let mut compiler = Compiler::default();
+    if let Ok(doc) = compiler.compile(&source) {
+        let along = |a: &&Annotation<'_>| a.wire.is_some_and(|w| doc.wires()[w].line == wire + 1);
+        return doc
+            .annotations()
+            .iter()
+            .filter(along)
+            .map(|a| a.line - 1)
+            .collect();
+    }
+    crossing
+        .iter()
+        .filter(|(_, r)| [(from, to), (to, from)].contains(&(r.from, r.to)))
+        .map(|(i, _)| *i)
+        .collect()
 }
 struct Decl<'a> {
     head: &'a str,
@@ -211,8 +249,13 @@ pub fn patch_source(source: &str, edits: &[Edit<'_>]) -> Result<String> {
                 let mut drop = vec![idx];
                 if remove_connections {
                     drop.extend(top(&lines).filter(|&i| {
-                        connection(lines[i]).is_some_and(|(a, b)| {
-                            [a, b].iter().any(|v| v.split_once('.').unwrap().0 == k)
+                        let ends = reference(lines[i])
+                            .map(|r| (r.from, r.to))
+                            .or_else(|| connection(lines[i]));
+                        ends.is_some_and(|(a, b)| {
+                            [a, b]
+                                .iter()
+                                .any(|v| v.split_once('.').is_some_and(|v| v.0 == k))
                         })
                     }))
                 }
@@ -262,7 +305,13 @@ pub fn patch_source(source: &str, edits: &[Edit<'_>]) -> Result<String> {
                 let i = top(&lines)
                     .find(|&i| connection(lines[i]) == Some((from, to)))
                     .ok_or_else(missing)?;
-                rows.remove(i);
+                let mut drop = currents(&lines, i, from, to);
+                drop.push(i);
+                drop.sort_unstable();
+                drop.dedup();
+                for i in drop.into_iter().rev() {
+                    rows.remove(i);
+                }
             }
         }
     }

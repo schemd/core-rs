@@ -545,6 +545,52 @@ fn wire(out: &mut Writer<'_>, w: &Wire<'_>, palette: Palette<'_>) -> fmt::Result
     out.write_str("</g>")
 }
 
+impl Annotation<'_> {
+    /// Path data of the arrow shaft, or of the plus and minus signs.
+    pub(crate) fn path(&self, out: &mut impl fmt::Write) -> fmt::Result {
+        let Mark {
+            start: p, end: q, ..
+        } = self.mark;
+        if !self.quantity.signs() {
+            return write!(out, "M {} {} L {} {}", p.x, p.y, q.x, q.y);
+        }
+        write!(
+            out,
+            "M {} {} H {} M {} {} V {} M {} {} H {}",
+            milli(p.x - 4.),
+            p.y,
+            milli(p.x + 4.),
+            p.x,
+            milli(p.y - 4.),
+            milli(p.y + 4.),
+            milli(q.x - 4.),
+            q.y,
+            milli(q.x + 4.)
+        )
+    }
+}
+fn reference(out: &mut Writer<'_>, a: &Annotation<'_>, palette: Palette<'_>) -> fmt::Result {
+    out.line = a.line;
+    let paint = palette.resolve(a.color);
+    out.write_str("<g stroke=\"")?;
+    escaped(out, paint)?;
+    out.write_str("\"><path d=\"")?;
+    a.path(out)?;
+    out.write_str("\"/>")?;
+    let Mark {
+        start,
+        end,
+        label,
+        anchor,
+        ..
+    } = a.mark;
+    if !a.quantity.signs() {
+        marker(out, end, start, "arrow", paint)?;
+    }
+    text_resvg(out, label.x, label.y, anchor, 11., palette.ink(), a.label)?;
+    out.write_str("</g>")
+}
+
 impl Document<'_> {
     /// Standalone `resvg` / `usvg`-compatible SVG using the default light palette
     /// (transparent background, no CSS variables, no `<style>`, no `currentColor`).
@@ -630,6 +676,9 @@ impl Document<'_> {
         }
         for c in &self.components {
             component(out, c, palette)?;
+        }
+        for a in &self.annotations {
+            reference(out, a, palette)?;
         }
         out.write_str("</svg>")
     }

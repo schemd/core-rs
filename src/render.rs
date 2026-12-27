@@ -138,14 +138,12 @@ impl RenderOptions<'_> {
                 out = out.replace(tag, value)
             }
         }
+        if c.family == Family::Quantum && out.contains(r#"font-size="14">VAL<"#) {
+            let fit = fit_text(c.label, 14., (c.half.x - 23.) * 2. - 12.);
+            out = out.replace(">VAL<", &format!("{fit}>VAL<"))
+        }
         if out.contains(">VAL<") {
-            out = out.replace(
-                ">VAL<",
-                &format!(
-                    ">{}<",
-                    render_math_label(if c.label.is_empty() { c.id } else { c.label })
-                ),
-            )
+            out = out.replace(">VAL<", &format!(">{}<", render_math_label(c.label)))
         }
         out
     }
@@ -271,6 +269,7 @@ impl Component<'_> {
         }
         if key.starts_with("quantum-shell") && self.details().next().is_some() {
             let w = milli(x - 23.);
+            let x = milli(x);
             let shell = format!(
                 r#"<rect @0 x="{}" y="{}" width="{}" height="{}" rx="3" /><path @0 d="M {} 0 H {} M {w} 0 H {x}" />"#,
                 -w,
@@ -286,7 +285,8 @@ impl Component<'_> {
                 .replace(" y=\"4\"", &format!(" y=\"{yy}\""));
             for d in self.details() {
                 yy += 15.;
-                write!(inside,r#"<text class="schematic-quantum-detail" {TEXT} x="0" y="{yy}" text-anchor="middle" font-size="10">{}</text>"#,render_math_label(d)).unwrap()
+                let fit = fit_text(d, 10., w * 2. - 12.);
+                write!(inside,r#"<text class="schematic-quantum-detail" {TEXT} x="0" y="{yy}" text-anchor="middle" font-size="10"{fit}>{}</text>"#,render_math_label(d)).unwrap()
             }
             inside.push_str("</g>");
             return (
@@ -295,43 +295,8 @@ impl Component<'_> {
                 inside,
             );
         }
-        if matches!(self.kind, "lifeline" | "artifact" | "component") {
-            let life = self.kind == "lifeline";
-            let rect = format!(
-                r#"<rect @3 x="{}" y="{}" width="{}" height="{}" rx="{}" />"#,
-                -x,
-                -y,
-                x * 2.,
-                if life { 32. } else { y * 2. },
-                if life { 2 } else { 1 }
-            );
-            let label = format!(
-                r#"<text class="schematic-uml-text" {TEXT} x="0" y="{}" text-anchor="middle" font-size="12">VAL</text>"#,
-                if life { 21. - y } else { 4. }
-            );
-            return (
-                String::new(),
-                if life {
-                    format!(
-                        r#"{rect}{label}<path @3 stroke-dasharray="6 5" d="M 0 {} V {y}" />"#,
-                        32. - y
-                    )
-                } else if self.kind == "component" {
-                    let a = x - 22.;
-                    let b = 10. - y;
-                    let c = 25. - y;
-                    format!(
-                        r#"{rect}<path @3 d="M {a} {b} h 14 v 10 h -14 z M {a} {c} h 14 v 10 h -14 z" />{label}"#
-                    )
-                } else {
-                    format!(
-                        r#"{rect}<path @3 d="M {} {} v 16 h 16" />{label}"#,
-                        x - 16.,
-                        -y
-                    )
-                },
-                String::new(),
-            );
+        if self.family == Family::Uml && self.defaults.iter().any(|o| o.0 == "width") {
+            return (String::new(), self.uml(), String::new());
         }
         if self.kind == "source" && !inner.is_empty() {
             let Point { x, y } = Point { x: 11., y: 0. }.rotate(self.turn);
@@ -353,6 +318,136 @@ impl Component<'_> {
             );
         }
         (key.into(), vector.into(), inner.into())
+    }
+    /// Classifiers, states and frames, which grow with their text.
+    fn uml(&self) -> String {
+        let Point { x, y } = self.half;
+        let u = milli;
+        let (l, t, w, h) = (u(-x), u(-y), u(x * 2.), u(y * 2.));
+        let shape = |extra: &str, h: f64, rx: &str| {
+            format!(r#"<rect @3{extra} x="{l}" y="{t}" width="{w}" height="{h}"{rx} />"#)
+        };
+        let line = |d: String| format!(r#"<path @3 d="{d}" />"#);
+        let label = |y: f64, size: u8, weight: &str| {
+            format!(
+                r#"<text class="schematic-uml-text" {TEXT} x="0" y="{}" text-anchor="middle" font-size="{size}"{weight}>VAL</text>"#,
+                u(y)
+            )
+        };
+        const BOLD: &str = r#" font-weight="600""#;
+        let list = |key| {
+            let rows = self.option(key).unwrap_or("").split(';').map(str::trim);
+            rows.filter(|r| !r.is_empty()).collect::<Vec<_>>()
+        };
+        let rows = |out: &mut String, list: &[&str], y: f64| {
+            for (i, row) in list.iter().enumerate() {
+                write!(out, r#"<text class="schematic-uml-text schematic-uml-row" {TEXT} x="{}" y="{}" font-size="12">{}</text>"#, u(8. - x), u(y + 16. * i as f64), render_math_label(row)).unwrap()
+            }
+        };
+        let r = u(x);
+        if self.defaults.iter().any(|o| o.0 == "attributes") {
+            let (attributes, operations) = (list("attributes"), list("operations"));
+            let stereotype = self.stereotype();
+            let a = 36. - y + if stereotype.is_some() { 14. } else { 0. };
+            let b = a + 24f64.max(attributes.len() as f64 * 16. + 8.);
+            let mut out = shape("", h, r#" rx="2""#);
+            out += &line(format!("M {l} {} H {r} M {l} {} H {r}", u(a), u(b)));
+            if let Some(s) = stereotype {
+                write!(out, r#"<text class="schematic-uml-text schematic-uml-stereotype" {TEXT} x="0" y="{}" text-anchor="middle" font-size="11">«{}»</text>"#, u(13. - y), render_math_label(s)).unwrap()
+            }
+            let name = if stereotype.is_some() { 32. } else { 23. };
+            out += &label(name - y, 13, BOLD);
+            rows(&mut out, &attributes, a + 17.);
+            rows(&mut out, &operations, b + 17.);
+            return out;
+        }
+        if self.kind == "state" {
+            let details = list("details");
+            let mut out = shape("", h, r#" rx="10""#);
+            if !details.is_empty() {
+                out += &line(format!("M {l} {} H {r}", u(32. - y)))
+            }
+            out += &label(21. - y, 13, BOLD);
+            rows(&mut out, &details, 49. - y);
+            return out;
+        }
+        let b = u(y);
+        let icon = match self.kind {
+            "usecase" => {
+                return format!(
+                    r#"<ellipse @3 cx="0" cy="0" rx="{r}" ry="{b}" />{}"#,
+                    label(4., 13, "")
+                );
+            }
+            "lifeline" => {
+                return format!(
+                    r#"{}{}<path @3 stroke-dasharray="6 5" d="M 0 {} V {b}" />"#,
+                    shape("", 32., r#" rx="2""#),
+                    label(21. - y, 12, ""),
+                    u(32. - y)
+                );
+            }
+            "note" => {
+                let (fold, drop) = (u(x - 14.), u(14. - y));
+                return line(format!(
+                    "M {l} {t} H {fold} L {r} {drop} V {b} H {l} Z M {fold} {t} V {drop} H {r}"
+                )) + &label(4., 12, "");
+            }
+            "package" => {
+                let tab = u(12. - y);
+                let (from, to) = (u(54f64.min(x) - x), u(64f64.min(x + 10.) - x));
+                return line(format!(
+                    "M {l} {tab} V {b} H {r} V {t} H {from} L {to} {tab} Z"
+                )) + &label(4., 13, "");
+            }
+            "activation" => return shape("", h, ""),
+            "fragment" | "interaction" => {
+                let word = if self.kind == "fragment" {
+                    "alt"
+                } else {
+                    "ref"
+                };
+                return format!(
+                    r#"{}{}<text class="schematic-uml-text" {TEXT} x="{}" y="{}" font-size="11">{word}</text>{}"#,
+                    shape("", h, ""),
+                    line(format!(
+                        "M {l} {} H {} L {} {} V {t}",
+                        u(20. - y),
+                        u(58. - x),
+                        u(68. - x),
+                        u(10. - y)
+                    )),
+                    u(6. - x),
+                    u(14. - y),
+                    label(4., 12, "")
+                );
+            }
+            "component" => {
+                let (a, b, c) = (u(x - 22.), u(10. - y), u(25. - y));
+                line(format!(
+                    "M {a} {b} h 14 v 10 h -14 z M {a} {c} h 14 v 10 h -14 z"
+                ))
+            }
+            "artifact" => line(format!("M {} {t} v 16 h 16", u(x - 16.))),
+            "node" | "device" | "execution" => line(format!(
+                "M {l} {} l 12 -10 h {w} l -12 10 M {r} {t} v {} l -12 10",
+                u(10. - y),
+                u(y * 2. - 10.)
+            )),
+            "partition" => line(format!("M {} {t} V {b}", u(28. - x))),
+            _ => String::new(),
+        };
+        let region = if self.kind == "region" {
+            r#" stroke-dasharray="6 4""#
+        } else {
+            ""
+        };
+        let round = if self.kind == "action" {
+            r#" rx="10""#
+        } else {
+            r#" rx="1""#
+        };
+        shape(region, h, round) + &icon + &label(4., 12, "")
     }
 }
 impl Document<'_> {
@@ -395,6 +490,44 @@ impl Document<'_> {
         );
         format!("schematic-{}", hash(&body))
     }
+    fn reference(
+        &self,
+        out: &mut String,
+        i: usize,
+        a: &Annotation<'_>,
+        p: &str,
+        r: RenderOptions<'_>,
+    ) {
+        out.push_str("<g class=\"schematic-annotation\"");
+        if r.mode == Mode::Full {
+            let (from, to) = (xml(&self.endpoint(a.from)), xml(&self.endpoint(a.to)));
+            let quantity = a.quantity.as_str();
+            let (key, value, _) = a.quantity.setting();
+            write!(out, r#" data-annotation-index="{i}" data-annotation-quantity="{quantity}" data-annotation-from="{from}" data-annotation-to="{to}" data-annotation-label="{}" data-annotation-side="{}" data-annotation-{key}="{value}" data-source-line="{}" role="group" aria-label="{quantity}"#, xml(a.label), a.side, a.line).unwrap();
+            if !a.label.is_empty() {
+                write!(out, " {}", xml(&math_label_text(a.label))).unwrap()
+            }
+            match a.quantity {
+                Quantity::Voltage(_) => write!(out, " positive at {from}, negative at {to}\""),
+                Quantity::Current(_) => write!(out, " from {from} to {to}\""),
+            }
+            .unwrap()
+        }
+        let class = format!("schematic-annotation--{}", a.quantity.as_str());
+        write!(out, "><path {} d=\"", r.paint(a.color, &class)).unwrap();
+        a.path(out).unwrap();
+        if !a.quantity.signs() {
+            write!(out, "\" marker-end=\"url(#{p}-marker-arrow)").unwrap()
+        }
+        out.push_str("\" />");
+        if !a.label.is_empty() {
+            let Point { x, y } = a.mark.label;
+            write!(out, r#"<text class="schematic-connection-label schematic-annotation-label" {TEXT} x="{x}" y="{y}" text-anchor="{}" font-size="11">"#, a.mark.anchor).unwrap();
+            spans(out, a.label).unwrap();
+            out.push_str("</text>")
+        }
+        out.push_str("</g>")
+    }
     /// Render an accessible figure or standalone SVG with optional semantic hooks.
     pub fn render(&self, r: RenderOptions<'_>) -> Result<String> {
         let max = self.options.limits.svg_output_bytes;
@@ -416,7 +549,8 @@ impl Document<'_> {
             if self.wires.iter().any(|w| {
                 let (a, b) = w.markers();
                 a == m || b == m
-            }) {
+            }) || m == "arrow" && self.annotations.iter().any(|a| !a.quantity.signs())
+            {
                 defs.push_str(&generated::MARKUP[i].replace("PROBE", &p))
             }
         }
@@ -534,6 +668,12 @@ impl Document<'_> {
                 }
             }
             body.push_str("</g>");
+            if body.len() + defs.len() > max {
+                return Err(fail());
+            }
+        }
+        for (i, a) in self.annotations.iter().enumerate() {
+            self.reference(&mut body, i, a, &p, r);
             if body.len() + defs.len() > max {
                 return Err(fail());
             }

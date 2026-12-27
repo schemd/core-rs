@@ -16,6 +16,7 @@ fuzz_target!(|data: &[u8]| {
             work: 50_000,
             wire_crossings: 256,
             terminals: 512,
+            annotations: 64,
         },
         ..Default::default()
     };

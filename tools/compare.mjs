@@ -21,7 +21,7 @@ import { parseSchematicSvg } from "../../core/dist/decompile.js";
 import { snapshotSchematic } from "../../core/dist/snapshot.js";
 import { formatSchematicDocument } from "../../core/dist/format.js";
 import { describeSchematic } from "../../core/dist/describe.js";
-const dir = process.argv[2] ?? "../web/src/lib/content/schemd/1.9";
+const dir = process.argv[2] ?? "../web/src/lib/content/schemd/1.10";
 const examples = [];
 for (const file of readdirSync(dir)
   .filter((f) => f.endsWith(".md"))

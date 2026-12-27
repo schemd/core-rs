@@ -151,6 +151,7 @@ fn run(mut data: &[u8]) -> Option<Vec<u8>> {
             svg_output_bytes: 2 * 1024 * 1024,
             work: 1_000_000,
             terminals: 16_384,
+            annotations: 512,
         },
     };
     let mut compiler = Compiler::default();
