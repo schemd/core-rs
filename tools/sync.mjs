@@ -61,9 +61,9 @@ for (const prefix of ["in", "out", "control", "target"]) {
       ";",
   );
 }
-const glyphs = new Map();
+// One row of artwork for each variant, in the same order.
+const glyphs = [];
 const variants = [],
-  pictures = [],
   schemas = [];
 const pools = new Map();
 function intern(name, type, values) {
@@ -180,11 +180,19 @@ for (const { kind, family, options, requiresOneOf, conflicts } of Object.values(
     const pin = ({ id, point: p, normal: n }) =>
       `Pin(${q(id)},${Math.round(p.x * 1000)},${Math.round(p.y * 1000)},${n.x},${n.y})`;
     const cond = Object.entries(attrs).map(([k, v]) => `(${q(k)},${q(v)})`);
-    const art = artwork(result.svg);
-    if (!glyphs.has(art)) glyphs.set(art, glyphs.size);
-    pictures.push(glyphs.get(art));
+    let art = artwork(result.svg);
+    // src/shape.rs draws the symbols that follow their counts, and src/component.rs
+    // places their terminals. Keep only the letters and the terminals with own names.
+    const has = (name) => options.some((o) => o.name === name);
+    const counted = !["buffer", "logic", "clock"].includes(kind) &&
+      ["outputs", "targets", "wires"].some(has);
+    if (counted || kind === "cnot") art = "\t\t" + art.split("\t")[2];
+    if (kind === "ic") art = "\t\t";
+    const fixed = ports.filter((p) =>
+      !counted || kind === "comparator" || !/^(in|out|control|target)\d*$/.test(p.id));
+    glyphs.push(art);
     variants.push(
-      `variant(&[${cond}],(${Math.round(maxX * 1000)},${Math.round(maxY * 1000)}),${intern("P", "Pin<'static>", ports.map(pin))},${intern("A", "(&str,&str)", aliases)},&[${extra.map(pin)}]),`,
+      `variant(&[${cond}],(${Math.round(maxX * 1000)},${Math.round(maxY * 1000)}),${intern("P", "Pin<'static>", fixed.map(pin))},${intern("A", "(&str,&str)", aliases)},&[${extra.map(pin)}]),`,
     );
   }
   schemas.push(
@@ -201,14 +209,11 @@ lines.push(
   ...variants,
   "];",
   '#[cfg(feature="svg")] include!(concat!(env!("OUT_DIR"),"/art.rs"));',
-  '#[cfg(feature="svg")] pub static GLYPH:&[u16]=&[',
-  pictures.join(","),
-  "];",
 );
 writeFileSync("src/generated.rs", lines.join("\n") + "\n");
 writeFileSync("tests/contract.json", raw);
 console.log(core, schemas.length, "kinds", variants.length, "variants");
 const words=['<path @0 d="','<path @3 d="','<circle @0 cx="','<rect @0 x="','<text class="schematic-','" fill="currentColor" stroke="none" x="','" text-anchor="middle" font-size="','" />','" y="','" height="','" width="','</text>','<g @3>','" cy="','" r="','" font-weight="600">','" rx="','<circle @1 cx="','<rect @3 x="'];
-const art=[...glyphs.keys()].join("\n")+"\n";
+const art=glyphs.join("\n")+"\n";
 assert(!art.includes("~"));
 writeFileSync("src/art.tsv",words.join("\t")+"\n"+words.reduce((s,word,i)=>s.replaceAll(word,"~"+String.fromCharCode(65+i)),art));

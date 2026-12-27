@@ -54,7 +54,6 @@ impl Component<'_> {
         )
         .unwrap();
         let raw = |key| get(&c.attrs, key);
-        let has = |key| c.defaults.iter().any(|e| e.0 == key);
         let ty = c.option("type");
         let mut dimensions = false;
         let mut inset = 0.;
@@ -107,7 +106,7 @@ impl Component<'_> {
                     c.count("outputs").max(1)
                 )
                 .unwrap();
-                if has("standard") {
+                if c.has("standard") {
                     field(out, "standard", c.option("standard"))
                 } else {
                     write!(out, ",\"width\":{}", c.count("width").max(1)).unwrap();
@@ -137,15 +136,11 @@ impl Component<'_> {
                         | "control"
                         | "controlled"
                 ) {
-                    let (nc, nt) = match k {
-                        "cz" | "cphase" => (1, 1),
-                        "toffoli" => (2, 1),
-                        "swap" => (0, 2),
-                        _ => (c.count("controls"), c.count("targets")),
-                    };
                     write!(
                         out,
-                        r#","controls":{nc},"targets":{nt},"wires":{},"width":{}"#,
+                        r#","controls":{},"targets":{},"wires":{},"width":{}"#,
+                        c.count("controls"),
+                        c.count("targets"),
                         c.count("wires").max(1),
                         c.count("width").max(1)
                     )
@@ -162,7 +157,7 @@ impl Component<'_> {
             }
             _ if c.family == Family::Uml => {
                 for key in ["attributes", "operations", "details"] {
-                    if has(key) {
+                    if c.has(key) {
                         let v = raw(key)
                             .unwrap_or("")
                             .split(';')
@@ -174,18 +169,17 @@ impl Component<'_> {
                         write!(out, ",\"{key}\":[{v}]").unwrap()
                     }
                 }
-                dimensions = has("width")
+                dimensions = c.has("width")
             }
             _ => field(out, "variant", ty),
         }
         if dimensions {
-            write!(
-                out,
-                r#","bodyWidth":{},"bodyHeight":{}"#,
-                milli((c.half.x - inset) * 2.),
-                milli((c.half.y - inset) * 2.)
-            )
-            .unwrap()
+            // Core does not round the size of a UML box here.
+            let [w, h] = [c.half.x, c.half.y].map(|v| match c.family {
+                Family::Uml => v * 2.,
+                _ => milli((v - inset) * 2.),
+            });
+            write!(out, r#","bodyWidth":{w},"bodyHeight":{h}"#).unwrap()
         }
         if matches!(c.family, Family::Digital | Family::Uml) {
             for key in ["orientation", "fit"] {
@@ -205,7 +199,7 @@ impl Component<'_> {
                 field(out, key, raw(attr))
             }
         }
-        if raw("fit").is_some() {
+        if c.fitted {
             let side = |i| {
                 c.offsets(i)
                     .iter()

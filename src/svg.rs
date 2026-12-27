@@ -191,117 +191,40 @@ fn text_resvg(
 }
 
 fn art(c: &Component<'_>) -> &'static str {
-    generated::ART[generated::GLYPH[c.variant] as usize]
+    generated::ART[c.variant]
 }
 
+/// A quantum gate with rows for its parameter, phase and matrix.
 fn quantum(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
-    if c.details().next().is_some() {
-        let w = c.half.x - 23.;
-        let h = c.half.y;
-        write!(
-            out,
-            r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"/><path d="M{} 0h23M{w} 0h23"/>"#,
-            -w,
-            -h,
-            2. * w,
-            2. * h,
-            -c.half.x
-        )?;
-        let mut y = 4. - 7.5 * c.details().count() as f64;
-        let symbol = art(c)
-            .split_once("<text ")
-            .and_then(|(_, x)| x.split_once('>'))
-            .and_then(|(_, x)| x.split_once('<'))
-            .map(|(s, _)| s)
-            .filter(|&s| s != "VAL")
-            .unwrap_or(c.label);
-        text_resvg(out, 0., y, "middle", 12., paint, symbol)?;
-        for row in c.details() {
-            y += 15.;
-            text_resvg(out, 0., y, "middle", 10., paint, row)?;
-        }
-        return Ok(());
+    let w = c.half.x - 23.;
+    let h = c.half.y;
+    write!(
+        out,
+        r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"/><path d="M{} 0h23M{w} 0h23"/>"#,
+        -w,
+        -h,
+        2. * w,
+        2. * h,
+        -c.half.x
+    )?;
+    let mut y = 4. - 7.5 * c.details().count() as f64;
+    let symbol = art(c)
+        .split_once("<text ")
+        .and_then(|(_, x)| x.split_once('>'))
+        .and_then(|(_, x)| x.split_once('<'))
+        .map(|(s, _)| s)
+        .filter(|&s| s != "VAL")
+        .unwrap_or(c.label);
+    text_resvg(out, 0., y, "middle", 12., paint, symbol)?;
+    for row in c.details() {
+        y += 15.;
+        text_resvg(out, 0., y, "middle", 10., paint, row)?;
     }
-    let mut top = f64::INFINITY;
-    let mut bottom = f64::NEG_INFINITY;
-    for (i, pin) in c.pins.iter().filter(|p| p.3 < 0).enumerate() {
-        let y = pin.2 as f64 / 1000.;
-        top = top.min(y);
-        bottom = bottom.max(y);
-        write!(out, r#"<path d="M-42 {y}H42"/>"#)?;
-        let control = i < if c.kind == "cnot" {
-            1
-        } else {
-            c.count("controls")
-        };
-        match c.kind {
-            "delay" | "barrier" => {}
-            "swap" => write!(out, r#"<path d="M-6 {}l12 12m0 -12l-12 12"/>"#, y - 6.)?,
-            _ if control && c.option("control") == Some("negative") => {
-                write!(out, r#"<circle cy="{y}" r="5"/>"#)?;
-            }
-            _ if control && c.option("control") == Some("classical") => {
-                write!(
-                    out,
-                    r#"<rect x="-5" y="{}" width="10" height="10" fill=""#,
-                    y - 5.
-                )?;
-                escaped(out, paint)?;
-                out.write_str("\"/>")?;
-            }
-            _ if control || c.kind == "cz" => {
-                write!(out, r#"<circle cy="{y}" r="4" fill=""#)?;
-                escaped(out, paint)?;
-                out.write_str("\"/>")?;
-            }
-            "controlled" | "cphase" => {
-                write!(
-                    out,
-                    r#"<rect x="-10" y="{}" width="20" height="20" rx="2"/>"#,
-                    y - 10.
-                )?;
-                text_resvg(
-                    out,
-                    0.,
-                    y + 4.,
-                    "middle",
-                    12.,
-                    paint,
-                    c.option("operator").unwrap_or(""),
-                )?;
-            }
-            _ => write!(
-                out,
-                r#"<circle cy="{y}" r="10"/><path d="M0 {}v14"/>"#,
-                y - 7.
-            )?,
-        }
-    }
-    match c.kind {
-        "barrier" => write!(
-            out,
-            r#"<path stroke-dasharray="4 3" d="M0 {}V{}"/>"#,
-            top - 8.,
-            bottom + 8.
-        ),
-        "delay" => write!(
-            out,
-            r#"<rect x="-12" y="{}" width="24" height="{}" rx="2"/>"#,
-            top - 7.,
-            bottom - top + 14.
-        ),
-        _ => write!(out, r#"<path d="M0 {top}V{bottom}"/>"#),
-    }
+    Ok(())
 }
 
-fn block(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
-    if c.family == Family::Quantum {
-        return quantum(out, c, paint);
-    }
-    let ic = c.kind == "ic";
-    let classical = c.family == Family::Digital && c.option("standard").is_some();
-    let w = c.half.x - 16.;
-    let h = if classical { c.half.y } else { c.half.y - 16. };
+fn chip(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
+    let (w, h) = (c.half.x - 16., c.half.y - 16.);
     write!(
         out,
         r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"/>"#,
@@ -314,32 +237,24 @@ fn block(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
         let (x, y) = (x as f64 / 1000., y as f64 / 1000.);
         let (u, v) = (x.clamp(-w, w), y.clamp(-h, h));
         write!(out, r#"<path d="M{x} {y}L{u} {v}"/>"#)?;
-        if ic {
-            text_resvg(
-                out,
-                u - 5. * nx as f64,
-                v - 10. * ny as f64 + 4.,
-                match nx {
-                    -1 => "start",
-                    1 => "end",
-                    _ => "middle",
-                },
-                10.,
-                paint,
-                name,
-            )?;
-        }
+        text_resvg(
+            out,
+            u - 5. * nx as f64,
+            v - 10. * ny as f64 + 4.,
+            match nx {
+                -1 => "start",
+                1 => "end",
+                _ => "middle",
+            },
+            10.,
+            paint,
+            name,
+        )?;
     }
-    text_resvg(
-        out,
-        0.,
-        4.,
-        "middle",
-        12.,
-        paint,
-        if ic { c.label } else { c.kind },
-    )
+    text_resvg(out, 0., 4., "middle", 12., paint, c.label)
 }
+
+const UML_ROWS: [&str; 3] = ["attributes", "operations", "details"];
 
 fn uml(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
     let Point { x: w, y: h } = c.half;
@@ -376,13 +291,13 @@ fn uml(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
         paint,
         if c.label.is_empty() { c.id } else { c.label },
     )?;
-    for k in ["attributes", "operations", "details"] {
+    for k in UML_ROWS {
         if let Some(rows) = c.option(k) {
             y += 8.;
             write!(out, r#"<path d="M{} {y}H{w}"/>"#, -w)?;
-            for row in rows.split(';') {
+            for row in rows.split(';').map(str::trim).filter(|r| !r.is_empty()) {
                 y += 16.;
-                text_resvg(out, 6. - w, y, "start", 11., paint, row.trim())?;
+                text_resvg(out, 6. - w, y, "start", 11., paint, row)?;
             }
         }
     }
@@ -404,12 +319,32 @@ fn component(out: &mut Writer<'_>, c: &Component<'_>, palette: Palette<'_>) -> f
         write!(out, r#"<g transform="rotate({})">"#, u16::from(c.turn) * 90)?;
     }
     if c.family == Family::Uml
-        && (matches!(c.pins, Cow::Owned(_)) || c.option("stereotype").is_some())
+        && (matches!(c.pins, Cow::Owned(_))
+            || c.option("stereotype").is_some()
+            || UML_ROWS.into_iter().any(|k| c.option(k).is_some()))
     {
         uml(out, c, paint)?;
-    } else if matches!(c.pins, Cow::Owned(_)) || c.option("operator").is_some() {
-        block(out, c, paint)?;
+    } else if c.kind == "ic" {
+        chip(out, c, paint)?;
+    } else if c.details().next().is_some() {
+        quantum(out, c, paint)?;
     } else {
+        // Counted symbols keep only their letters in the stored artwork.
+        const PLAIN: shape::Pen = shape::Pen {
+            line: "",
+            solid: r#" fill="currentColor" stroke="none""#,
+            text: "",
+            end: "/>",
+        };
+        if let Some((_, vector)) = c.shape(&PLAIN) {
+            write_with_paint(out, &vector, paint)?;
+            if let Some(name) = c.option("operator") {
+                for p in c.pins.iter().filter(|p| p.0.starts_with("target")) {
+                    let y = f64::from(p.2) / 1000. + 4.;
+                    text_resvg(out, 0., y, "middle", 12., paint, name)?
+                }
+            }
+        }
         let glyph = art(c);
         if let Some((left, right)) = glyph.split_once(">VAL<") {
             write_with_paint(out, left, paint)?;

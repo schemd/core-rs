@@ -1,8 +1,11 @@
 use super::*;
 use generated::{CONTROL_PINS, IN_PINS, OUT_PINS, TARGET_PINS};
 
-fn distributed(i: usize, n: usize, span: f64) -> i32 {
-    (((i + 1) as f64 / (n + 1) as f64 - 0.5) * span * 1000.).round() as i32
+/// Offset of pin `i` of `n` along `span`, all in thousandths. Halves round away from zero.
+pub(crate) fn distributed(i: usize, n: usize, span: i32) -> i32 {
+    let gaps = n as i64 + 1;
+    let v = (2 * i as i64 + 2 - gaps) * i64::from(span);
+    (v.signum() * ((v.abs() + gaps) / (2 * gaps))) as i32
 }
 fn valid(rule: Rule, v: &str) -> bool {
     match rule {
@@ -100,6 +103,7 @@ impl<'a> Component<'a> {
             family: s.family,
             pins: Cow::Borrowed(&[]),
             half: Point::default(),
+            fitted: false,
             labels: options.labels,
         };
         c.variant = (s.start..s.end)
@@ -154,6 +158,10 @@ impl<'a> Component<'a> {
                 .map(|a| a.2),
         }
     }
+    /// Whether this kind accepts the option at all.
+    pub(crate) fn has(&self, k: &str) -> bool {
+        self.defaults.iter().any(|o| o.0 == k)
+    }
     pub(crate) fn count(&self, k: &str) -> usize {
         self.option(k).and_then(|s| s.parse().ok()).unwrap_or(0)
     }
@@ -168,18 +176,20 @@ impl<'a> Component<'a> {
             matches!(self.kind, "interface" | "enumeration" | "datatype").then_some(self.kind)
         })
     }
+    /// Box width of a quantum gate, which grows with a parameter, phase or matrix.
+    pub(crate) fn gate_width(&self) -> f64 {
+        let title = if self.kind == "qgate" && self.details().next().is_some() {
+            text_width(self.label, 14., false)
+        } else {
+            16.
+        };
+        let rows = self.details().map(|s| text_width(s, 10., false));
+        (rows.fold(title, f64::max) + 20.).clamp(50., 104.)
+    }
     fn adapt(&mut self) -> Result<()> {
         if self.family == Family::Quantum && self.details().next().is_some() {
-            let width = self.details().map(|s| text_width(s, 10., false)).fold(
-                if self.kind == "qgate" {
-                    text_width(self.label, 14., false)
-                } else {
-                    16.
-                },
-                f64::max,
-            );
             self.half = Point {
-                x: (width + 20.).clamp(50., 104.) / 2. + 23.,
+                x: self.gate_width() / 2. + 23.,
                 y: 25. + self.details().count() as f64 * 7.5,
             };
             for p in self.pins.to_mut() {
@@ -192,10 +202,10 @@ impl<'a> Component<'a> {
         }
         if self.family == Family::Uml {
             let old = self.half;
-            if self.defaults.iter().any(|o| o.0 == "width") {
+            if self.has("width") {
                 let mut width = self.option("width").and_then(parse::decimal).unwrap_or(0.);
                 let mut height = self.option("height").and_then(parse::decimal).unwrap_or(0.);
-                if self.defaults.iter().any(|o| o.0 == "height") {
+                if self.has("height") {
                     width = width.max(text_width(self.label, 12., false) + 28.);
                 } else {
                     let mut widest = text_width(self.label, 13., true);
@@ -230,43 +240,29 @@ impl<'a> Component<'a> {
             }
             if old != self.half {
                 for pin in self.pins.to_mut() {
-                    pin.1 = (pin.3 as f64 * self.half.x * 1000.) as i32;
-                    pin.2 = (pin.4 as f64 * self.half.y * 1000.) as i32
+                    pin.1 = (pin.3 as f64 * self.half.x * 1000.).round() as i32;
+                    pin.2 = (pin.4 as f64 * self.half.y * 1000.).round() as i32
                 }
             }
             return Ok(());
         }
-        if self.family == Family::Digital
-            && self
-                .attrs
-                .iter()
-                .any(|a| matches!(a.0, "inputs" | "outputs"))
-            && !matches!(
-                self.kind,
-                "flipflop" | "comparator" | "logic" | "clock" | "buffer"
-            )
-        {
+        // The generated tables leave out the terminals that follow a count.
+        if self.family == Family::Digital && !matches!(self.kind, "logic" | "clock" | "buffer") {
             let (ni, no) = (self.count("inputs"), self.count("outputs"));
             let gate = self.option("standard").is_some();
             let h = if gate {
                 48.max(ni.max(no) * 16)
             } else {
                 52.max(ni.max(no) * 16 + 20)
-            } as f64;
-            self.half.y = h / 2. + if gate { 0. } else { 16. };
+            } as i32;
+            self.half.y = f64::from(h / 2 + if gate { 0 } else { 16 });
             let mut pins = Vec::with_capacity(ni + no + 3);
             for (n, names, side) in [(ni, IN_PINS, -1), (no, OUT_PINS, 1)] {
-                let mut side_names = &names[..n];
-                if self.kind == "bus" {
-                    side_names = match (self.option("type"), side) {
-                        (Some("tap"), 1) => &["tap"],
-                        (Some("joiner"), 1) => &["bus"],
-                        (Some("joiner"), _) => side_names,
-                        (_, -1) => &["bus"],
-                        _ => side_names,
-                    };
-                }
-                for (i, &name) in side_names.iter().enumerate() {
+                // A side with its own terminals keeps them. The counts set only the height.
+                let own = self.pins.iter().filter(|p| p.3 == side).map(|p| p.0);
+                let own: Vec<_> = own.collect();
+                let names = if own.is_empty() { &names[..n] } else { &own };
+                for (i, &name) in names.iter().enumerate() {
                     let name = if self.kind == "register" && i == 0 {
                         if side < 0 { "in" } else { "out" }
                     } else {
@@ -274,9 +270,9 @@ impl<'a> Component<'a> {
                     };
                     pins.push(Pin(
                         name,
-                        (self.half.x * 1000.) as i32 * side,
-                        distributed(i, side_names.len(), h),
-                        side as i8,
+                        (self.half.x * 1000.) as i32 * i32::from(side),
+                        distributed(i, names.len(), h * 1000),
+                        side,
                         0,
                     ))
                 }
@@ -287,12 +283,7 @@ impl<'a> Component<'a> {
             }));
             self.pins = Cow::Owned(pins);
         }
-        if self.family == Family::Quantum
-            && self
-                .attrs
-                .iter()
-                .any(|a| matches!(a.0, "targets" | "controls" | "wires"))
-        {
+        if self.family == Family::Quantum && (self.has("targets") || self.has("wires")) {
             let (nc, nt) = (self.count("controls"), self.count("targets"));
             let tracks = (nc + nt).max(self.count("wires"));
             let mut pins = Vec::with_capacity(3 * tracks);
@@ -302,16 +293,26 @@ impl<'a> Component<'a> {
                     pins.push(Pin(name, nx * 42000, y(i), nx as i8, 0))
                 }
             }
-            for (i, &name) in CONTROL_PINS[..nc].iter().enumerate() {
+            for (i, &name) in CONTROL_PINS[..nc]
+                .iter()
+                .chain(&TARGET_PINS[..nt])
+                .enumerate()
+            {
                 pins.push(Pin(name, 0, y(i), 0, -1))
-            }
-            for (i, &name) in TARGET_PINS[..nt].iter().enumerate() {
-                pins.push(Pin(name, 0, y(nc + i), 0, 1))
             }
             self.half.y = 24f64.max(9. * tracks as f64 + 5.);
             self.pins = Cow::Owned(pins);
+            self.aim()
         }
         Ok(())
+    }
+    /// The terminal on the lowest rail of a gate points down, and the others point up.
+    pub(crate) fn aim(&mut self) {
+        let low = self.pins.iter().map(|p| p.2).max();
+        let single = self.pins.iter().filter(|p| p.3 < 0).count() < 2;
+        for p in self.pins.to_mut().iter_mut().filter(|p| p.3 == 0) {
+            p.4 = if !single && Some(p.2) == low { 1 } else { -1 }
+        }
     }
     fn ic(&mut self) -> Result<()> {
         let sides = ["left", "right", "top", "bottom"].map(|s| self.option(s).unwrap_or("").trim());
@@ -346,14 +347,14 @@ impl<'a> Component<'a> {
                     Pin(
                         name,
                         (self.half.x * 1000.) as i32 * sign,
-                        distributed(i, sizes[side], h),
+                        distributed(i, sizes[side], h as i32 * 1000),
                         sign as i8,
                         0,
                     )
                 } else {
                     Pin(
                         name,
-                        distributed(i, sizes[side], w),
+                        distributed(i, sizes[side], w as i32 * 1000),
                         (self.half.y * 1000.) as i32 * sign,
                         0,
                         sign as i8,

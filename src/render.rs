@@ -3,6 +3,7 @@ use super::*;
 mod traces;
 use document::quote;
 use generated::{MARKERS, PAINT};
+use shape::Pen;
 use std::{
     collections::{HashMap, HashSet},
     fmt::Write,
@@ -84,6 +85,24 @@ fn hash(s: &str) -> String {
     }
     buf.into_iter().rev().collect()
 }
+/// Author text inside a template, kept apart from its placeholders until `expand` is done.
+fn math(s: &str) -> String {
+    render_math_label(s)
+        .replace('@', "\u{1}")
+        .replace("VAL", "\u{2}")
+}
+/// A gate is painted in place. The other shapes are shared symbols.
+const GATE: Pen = Pen {
+    line: " @3",
+    solid: "",
+    text: r#" class="schematic-gate-symbol""#,
+    end: " />",
+};
+const BLOCK: Pen = Pen {
+    line: " @0",
+    solid: " @1",
+    ..GATE
+};
 const TEXT: &str = r#"fill="currentColor" stroke="none""#;
 impl RenderOptions<'_> {
     fn paint(&self, s: &str, extra: &str) -> String {
@@ -139,11 +158,14 @@ impl RenderOptions<'_> {
             }
         }
         if c.family == Family::Quantum && out.contains(r#"font-size="14">VAL<"#) {
-            let fit = fit_text(c.label, 14., (c.half.x - 23.) * 2. - 12.);
+            let fit = fit_text(c.label, 14., c.gate_width() - 12.);
             out = out.replace(">VAL<", &format!("{fit}>VAL<"))
         }
         if out.contains(">VAL<") {
             out = out.replace(">VAL<", &format!(">{}<", render_math_label(c.label)))
+        }
+        if out.contains(['\u{1}', '\u{2}']) {
+            out = out.replace('\u{1}', "@").replace('\u{2}', "VAL")
         }
         out
     }
@@ -190,7 +212,7 @@ impl Component<'_> {
         v.join(", ")
     }
     fn template(&self) -> (String, String, String) {
-        let (key, vector, inner) = generated::TEMPLATE[generated::GLYPH[self.variant] as usize];
+        let (key, vector, inner) = generated::TEMPLATE[self.variant];
         let (x, y) = (self.half.x, self.half.y);
         if self.kind == "ic" {
             let (w, h) = (x - 16., y - 16.);
@@ -237,7 +259,8 @@ impl Component<'_> {
                     }
                 };
                 let fit = fit_text(name, 10., if n == 0 { h - 10. } else { w - 10. });
-                write!(out,r#"<path @3 d="{path}" /><text class="schematic-pin-label" {TEXT} x="{tx}" y="{}" text-anchor="{anchor}" font-size="10"{fit}{trans}>{name}</text>"#,milli(ty)).unwrap()
+                let shown = if name == "VAL" { "\u{2}" } else { name };
+                write!(out,r#"<path @3 d="{path}" /><text class="schematic-pin-label" {TEXT} x="{tx}" y="{}" text-anchor="{anchor}" font-size="10"{fit}{trans}>{shown}</text>"#,milli(ty)).unwrap()
             }
             let fit = fit_text(self.label, 12., 2. * w - 12.);
             return (
@@ -248,36 +271,24 @@ impl Component<'_> {
                 ),
             );
         }
-        if self.option("fit").is_some() && self.family == Family::Quantum {
-            let rails = self.offsets(-1);
-            if let [a, b] = rails.as_slice() {
-                let key = format!("{key}-{a}_{b}");
-                let path = if self.kind == "cnot" {
-                    format!(
-                        r#"<path @0 d="M -42 {a} H 42 M -42 {b} H 42 M 0 {a} V {b} M -7 {b} H 7 M 0 {} V {}" /><circle @1 cx="0" cy="{a}" r="4" /><circle @0 cx="0" cy="{b}" r="10" />"#,
-                        b - 7.,
-                        b + 7.
-                    )
-                } else {
-                    vector
-                        .replace("-9", &a.to_string())
-                        .replace(" 9", &format!(" {b}"))
-                        .replace("y=\"-1\"", &format!("y=\"{}\"", b - 10.))
-                };
-                return (key, path, inner.into());
-            }
+        let gate = self.family == Family::Digital && self.option("standard").is_some();
+        if let Some((key, vector)) = self.shape(if gate { &GATE } else { &BLOCK }) {
+            let inner = match self.option("operator") {
+                Some(v) => format!(
+                    r#"<text class="schematic-token schematic-token--blue schematic-gate-symbol" {TEXT} x="0" y="4" text-anchor="middle" font-size="11">{}</text>"#,
+                    math(v)
+                ),
+                None => inner.into(),
+            };
+            return (key, vector, inner);
         }
         if key.starts_with("quantum-shell") && self.details().next().is_some() {
-            let w = milli(x - 23.);
-            let x = milli(x);
+            let width = self.gate_width();
+            let (w, x) = (milli(width / 2.), milli(width / 2. + 23.));
+            let height = y * 2.;
             let shell = format!(
-                r#"<rect @0 x="{}" y="{}" width="{}" height="{}" rx="3" /><path @0 d="M {} 0 H {} M {w} 0 H {x}" />"#,
-                -w,
-                -y,
-                w * 2.,
-                y * 2.,
-                -x,
-                -w
+                r#"<rect @0 x="-{w}" y="-{y}" width="{}" height="{height}" rx="3" /><path @0 d="M -{x} 0 H -{w} M {w} 0 H {x}" />"#,
+                milli(width)
             );
             let mut yy = 4. - 7.5 * self.details().count() as f64;
             let mut inside = inner
@@ -285,17 +296,13 @@ impl Component<'_> {
                 .replace(" y=\"4\"", &format!(" y=\"{yy}\""));
             for d in self.details() {
                 yy += 15.;
-                let fit = fit_text(d, 10., w * 2. - 12.);
-                write!(inside,r#"<text class="schematic-quantum-detail" {TEXT} x="0" y="{yy}" text-anchor="middle" font-size="10"{fit}>{}</text>"#,render_math_label(d)).unwrap()
+                let fit = fit_text(d, 10., width - 12.);
+                write!(inside,r#"<text class="schematic-quantum-detail" {TEXT} x="0" y="{yy}" text-anchor="middle" font-size="10"{fit}>{}</text>"#,math(d)).unwrap()
             }
             inside.push_str("</g>");
-            return (
-                format!("quantum-shell-{}-{}", w * 2., y * 2.),
-                shell,
-                inside,
-            );
+            return (format!("quantum-shell-{width}-{height}"), shell, inside);
         }
-        if self.family == Family::Uml && self.defaults.iter().any(|o| o.0 == "width") {
+        if self.family == Family::Uml && self.has("width") {
             return (String::new(), self.uml(), String::new());
         }
         if self.kind == "source" && !inner.is_empty() {
@@ -341,11 +348,11 @@ impl Component<'_> {
         };
         let rows = |out: &mut String, list: &[&str], y: f64| {
             for (i, row) in list.iter().enumerate() {
-                write!(out, r#"<text class="schematic-uml-text schematic-uml-row" {TEXT} x="{}" y="{}" font-size="12">{}</text>"#, u(8. - x), u(y + 16. * i as f64), render_math_label(row)).unwrap()
+                write!(out, r#"<text class="schematic-uml-text schematic-uml-row" {TEXT} x="{}" y="{}" font-size="12">{}</text>"#, u(8. - x), u(y + 16. * i as f64), math(row)).unwrap()
             }
         };
         let r = u(x);
-        if self.defaults.iter().any(|o| o.0 == "attributes") {
+        if self.has("attributes") {
             let (attributes, operations) = (list("attributes"), list("operations"));
             let stereotype = self.stereotype();
             let a = 36. - y + if stereotype.is_some() { 14. } else { 0. };
@@ -353,7 +360,7 @@ impl Component<'_> {
             let mut out = shape("", h, r#" rx="2""#);
             out += &line(format!("M {l} {} H {r} M {l} {} H {r}", u(a), u(b)));
             if let Some(s) = stereotype {
-                write!(out, r#"<text class="schematic-uml-text schematic-uml-stereotype" {TEXT} x="0" y="{}" text-anchor="middle" font-size="11">«{}»</text>"#, u(13. - y), render_math_label(s)).unwrap()
+                write!(out, r#"<text class="schematic-uml-text schematic-uml-stereotype" {TEXT} x="0" y="{}" text-anchor="middle" font-size="11">«{}»</text>"#, u(13. - y), math(s)).unwrap()
             }
             let name = if stereotype.is_some() { 32. } else { 23. };
             out += &label(name - y, 13, BOLD);

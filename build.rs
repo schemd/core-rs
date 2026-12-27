@@ -7,7 +7,9 @@ fn main() {
     }
     let mut compact = Vec::new();
     let mut templates = Vec::new();
-    let (dict, data) = include_str!("src/art.tsv").split_once('\n').unwrap();
+    // Read at run time. An embedded copy can be older than the file.
+    let art = std::fs::read_to_string("src/art.tsv").unwrap();
+    let (dict, data) = art.split_once('\n').unwrap();
     let dict = dict.trim_end_matches('\r');
     let mut data = data.to_owned();
     for (letter, word) in ('A'..='Z').zip(dict.split('\t')) {

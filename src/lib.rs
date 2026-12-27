@@ -76,6 +76,8 @@ mod render;
 #[cfg(feature = "svg")]
 pub use recover::*;
 #[cfg(feature = "svg")]
+mod shape;
+#[cfg(feature = "svg")]
 mod svg;
 #[cfg(feature = "svg")]
 pub use render::{Mode, RenderOptions};
@@ -467,6 +469,7 @@ pub struct Component<'a> {
     variant: usize,
     pins: Cow<'a, [Pin<'a>]>,
     half: Point,
+    fitted: bool,
     turn: u8,
     labels: Labels,
 }

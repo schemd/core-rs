@@ -89,8 +89,8 @@ impl Component<'_> {
     fn size(&self) -> Point {
         let p = self.half.rotate(self.turn);
         Point {
-            x: p.x.abs(),
-            y: p.y.abs(),
+            x: milli(p.x.abs()),
+            y: milli(p.y.abs()),
         }
     }
     /// Resolved `[id, value]` label anchors relative to this component's center.
@@ -202,7 +202,8 @@ impl Component<'_> {
         for p in self.ports() {
             r.grow(Rect::at(p.point, 4., 4.))
         }
-        r
+        let [l, t, right, b] = [r.l, r.t, r.r, r.b].map(milli);
+        Rect { l, t, r: right, b }
     }
 }
 // Topological placement supports forward references without a recursive call stack.
@@ -693,13 +694,19 @@ pub(super) fn route<'a>(
             height: h as f64,
         });
     }
-    let x = extent.l.floor() - 24.;
-    let y = extent.t.floor() - 24.;
+    // A sheet below the smallest size grows evenly on both sides.
+    let axis = |from: f64, to: f64| {
+        let from = milli(from).floor() - 24.;
+        let size = milli(to).ceil() + 24. - from;
+        (from - ((64. - size).max(0.) / 2.).floor(), size.max(64.))
+    };
+    let (x, width) = axis(extent.l, extent.r);
+    let (y, height) = axis(extent.t, extent.b);
     Ok(Sheet {
         x,
         y,
-        width: (extent.r.ceil() + 24. - x).max(64.),
-        height: (extent.b.ceil() + 24. - y).max(64.),
+        width,
+        height,
     })
 }
 
