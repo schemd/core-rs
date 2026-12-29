@@ -15,7 +15,7 @@ categories = ["compilers", "parser-implementations", "hardware-support"]
 include = ["src/**", "tests/**", "LICENSE", "README.md", "Cargo.*"]
 
 [dependencies]
-schemd-core = { version = "0.3.0", path = "../..", default-features = false }
+schemd-core = { version = "0.4.0", path = "../..", default-features = false }
 
 [features]
 default = []
