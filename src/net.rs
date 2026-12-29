@@ -10,14 +10,14 @@ pub(super) struct Link<'a> {
 }
 
 // Path halving avoids recursion even on a long chain of aliased net names.
-fn root(parents: &mut [usize], mut i: usize) -> usize {
+pub(super) fn root(parents: &mut [usize], mut i: usize) -> usize {
     while parents[i] != i {
         parents[i] = parents[parents[i]];
         i = parents[i]
     }
     i
 }
-fn union(p: &mut [usize], a: usize, b: usize) {
+pub(super) fn union(p: &mut [usize], a: usize, b: usize) {
     let (a, b) = (root(p, a), root(p, b));
     p[a.max(b)] = a.min(b)
 }

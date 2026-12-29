@@ -87,13 +87,35 @@ impl Wire<'_> {
     }
 }
 impl Document<'_> {
+    /// The order in which the wires are painted. One that closes a loop, as a connection written twice does, lies on wire that
+    /// is drawn already, so there the color decides which is on top. Everywhere else the order of the source stays.
+    pub(crate) fn paint_order(&self) -> Vec<usize> {
+        let mut order: Vec<_> = (0..self.wires.len()).collect();
+        if self.wires.windows(2).all(|w| w[0].color == w[1].color) {
+            return order;
+        }
+        let mut pins = HashMap::new();
+        let mut nets = order.clone();
+        let mut looped = false;
+        for (i, w) in self.wires.iter().enumerate() {
+            let [a, b] = [w.from, w.to].map(|t| *pins.entry(t).or_insert(i));
+            looped |= net::root(&mut nets, a) == net::root(&mut nets, b) && a != i;
+            net::union(&mut nets, a, i);
+            net::union(&mut nets, b, i);
+        }
+        if looped {
+            order.sort_by_cached_key(|&i| format::color(self.wires[i].color).1)
+        }
+        order
+    }
     pub(super) fn traces(&self, p: &str, r: RenderOptions<'_>) -> Result<String> {
         let hook = r.mode == Mode::Full && r.wires;
         let embed = r.mode == Mode::EmbeddedCss;
         let ids = if hook { self.net_ids() } else { Vec::new() };
         let mut map = HashMap::new();
         let mut groups = Vec::<Vec<usize>>::new();
-        for (i, w) in self.wires.iter().enumerate() {
+        for i in self.paint_order() {
+            let w = &self.wires[i];
             let attr = w.marker_attrs(p, false);
             let key = (
                 format::color(w.color),
@@ -121,7 +143,7 @@ impl Document<'_> {
                 String::new()
             };
             let id = if hook {
-                format!("{p}-wire-{index}-vector")
+                format!("{p}-wire-{}-vector", g[0])
             } else {
                 format!("{p}-wire-batch-{index}-vector")
             };

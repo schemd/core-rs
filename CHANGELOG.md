@@ -10,12 +10,12 @@ This release follows the test point changes of `@schemd/core` `1.11.0`.
 
 ### Before you upgrade
 
-- Drawings with a test point are different now. A stored drawing can therefore change. Junctions keep theirs, unless a connection is written twice.
+- Drawings with a test point are different now. A stored drawing can therefore change. Junctions keep theirs, unless connections close a loop.
 - A test point with a long name near the right edge of the sheet can be refused, because its text is on that side.
 
 ### Changed
 
-- The name and the value of a test point stand at its upper right, where a junction has them. Use `label-pos=top` to put them above the circle.
+- The name and the value of a test point stand at its upper right, where a junction has them. Use `label-pos=top` to put them above the circle. A part placed beside a test point keeps its gap from this text.
 
 ### Fixed
 
@@ -24,6 +24,7 @@ This release follows the test point changes of `@schemd/core` `1.11.0`.
 - A fifth wire at a junction or a test point joins its net beside it. A junction with five wires had no route in `0.3.1`.
 - A net without a route is drawn again with the wires that carry a marker first, so they get a side of their own.
 - When a connection is written twice, the order of the two lines does not change the drawing of the pair. The second one follows the wires of its net if it has no way of its own.
+- Where connections close a loop, the color decides which wire is on top. The order of the lines decided it before.
 
 ## [0.3.1] - 2026-12-27
 

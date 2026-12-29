@@ -90,6 +90,10 @@ impl Component<'_> {
     pub(crate) fn meets(&self) -> bool {
         matches!(self.kind, "junction" | "testpoint")
     }
+    /// Whether its text stands at its upper right. Relative placement measures that of a junction above and below it.
+    fn beside(&self, centred: bool) -> bool {
+        self.kind == "testpoint" || (!centred && self.kind == "junction")
+    }
     fn size(&self) -> Point {
         let p = self.half.rotate(self.turn);
         Point {
@@ -143,7 +147,7 @@ impl Component<'_> {
                     if l { "end" } else { "start" },
                 )
             }
-            _ if !centred && self.meets() => (10., -27., -10., "start"),
+            _ if self.beside(centred) => (10., -27., -10., "start"),
             _ => (0., -h - 10., h + 19., "middle"),
         };
         [
@@ -178,7 +182,7 @@ impl Component<'_> {
     fn measure(&self, centred: bool, labels: Labels) -> Rect {
         let mut r = self.body();
         if self.family != Family::Uml {
-            if (centred || !self.meets())
+            if !self.beside(centred)
                 && self.mode(labels) == "both"
                 && self.option("label-pos") == Some("auto")
                 && self.label.is_empty()

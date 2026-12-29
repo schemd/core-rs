@@ -181,6 +181,109 @@ fn the_name_stands_beside_the_circle() {
     assert!(compile_with(&wide.replace("310", "260"), fence()).is_ok());
 }
 
+#[test]
+fn a_part_beside_a_test_point_keeps_the_gap_from_its_text() {
+    let place = |kind: &str| {
+        let source = format!(
+            "{kind}:X \"OUTPUT VOLTAGE\" at (160,150) #slate\nresistor:R right-of X by 20 #amber"
+        );
+        let doc = compile(&source).unwrap();
+        let [x, r] = [0, 1].map(|i| doc.components()[i].rectangle());
+        (r.l - x.r, doc.components()[1].center.x)
+    };
+    assert!(
+        (place("testpoint").0 - 20.).abs() < 0.01,
+        "{:?}",
+        place("testpoint")
+    );
+    // A junction keeps the place that it has always had.
+    assert_eq!(place("junction").1, 284.78);
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn the_same_color_is_on_top_whichever_line_comes_first() {
+    let parts = "testpoint:X at (260,300) #slate [labels=none]\nresistor:A at (240,440) #amber [orientation=down]\nresistor:B at (240,240) #amber [orientation=up]\n";
+    let colors = |lines: [&str; 3], mode| {
+        let source = parts.to_owned() + &lines.join("\n");
+        let options = RenderOptions {
+            mode,
+            ..RenderOptions::default()
+        };
+        let svg = compile(&source).unwrap().render(options).unwrap();
+        let mut all: Vec<_> = svg
+            .split("schematic-token--")
+            .filter_map(|s| s.split_once(" schematic-trace").map(|s| s.0.to_owned()))
+            .filter(|s| s.len() < 10)
+            .collect();
+        all.dedup();
+        all
+    };
+    let repeated = [
+        "A.out -> X.node #blue [ortho]",
+        "A.out -> B.out #blue [ortho]",
+        "A.out -> X.node #emerald [ortho]",
+    ];
+    let looped = [
+        "A.out -> X.node #emerald [ortho]",
+        "X.node -> B.out #blue [ortho]",
+        "B.out -> A.out #cyan [ortho]",
+    ];
+    for mode in [Mode::Full, Mode::EmbeddedCss, Mode::Static] {
+        for [i, j, k] in [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ] {
+            assert_eq!(
+                colors([repeated[i], repeated[j], repeated[k]], mode),
+                ["blue", "emerald"]
+            );
+            assert_eq!(
+                colors([looped[i], looped[j], looped[k]], mode),
+                ["blue", "cyan", "emerald"]
+            );
+        }
+    }
+    // Without a loop the order of the lines stays, in both renderers.
+    let tree = [
+        "A.out -> X.node #emerald [ortho]",
+        "B.out -> X.node #blue [ortho]",
+        "",
+    ];
+    assert_eq!(colors(tree, Mode::Static), ["emerald", "blue"]);
+    let plain = |lines: [&str; 3]| {
+        let source = parts.to_owned() + &lines.join("\n");
+        let svg = compile(&source).unwrap().to_svg().unwrap();
+        let mut all: Vec<_> = svg
+            .split("<g stroke=\"")
+            .skip(1)
+            .take(lines.iter().filter(|l| !l.is_empty()).count())
+            .map(|s| s.split('"').next().unwrap().to_owned())
+            .collect();
+        all.dedup();
+        all
+    };
+    let [emerald, blue] = [0, 1].map(|i| plain(tree)[i].clone());
+    assert_ne!(emerald, blue);
+    for [i, j, k] in [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ] {
+        assert_eq!(
+            plain([repeated[i], repeated[j], repeated[k]]),
+            [blue.clone(), emerald.clone()]
+        );
+    }
+}
+
 /// Nets with loops and repeated connections: every wire ends at the centre, enters the circle along a line through it, and
 /// comes to a triangle or a diamond from its back.
 #[test]
