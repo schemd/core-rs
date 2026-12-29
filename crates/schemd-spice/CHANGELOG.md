@@ -6,6 +6,12 @@ All notable changes to `schemd-spice` are documented in this file. The compiler 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The crate requires `schemd-core` 0.4.0, which follows `@schemd/core` 1.11.0.
+
 ## [0.3.0] - 2026-12-27
 
 ### Changed

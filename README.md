@@ -2,14 +2,14 @@
 
 A native Rust compiler for [schemd](https://github.com/schemd/core) diagrams with **zero dependencies** (runtime, build, and tests all use only Rust's standard library).
 
-It targets full byte-for-byte compatibility with **`@schemd/core` 1.10.1**, providing both the schemd DSL and a strongly typed Rust AST & fluent builder API, `resvg` / `usvg`-compatible SVG output alongside `@schemd/core` figure modes, and rich source-annotated diagnostics.
+It targets full byte-for-byte compatibility with **`@schemd/core` 1.11.0**, providing both the schemd DSL and a strongly typed Rust AST & fluent builder API, `resvg` / `usvg`-compatible SVG output alongside `@schemd/core` figure modes, and rich source-annotated diagnostics.
 
 [Compile circuit diagrams to SVG in Rust](https://schemd.johnowolabiidogun.dev/packages/core-rs) · [API reference](https://docs.rs/schemd-core) · [Circuit playground](https://schemd.johnowolabiidogun.dev/playground)
 
 ## Features
 
 - **Zero dependencies** — no runtime, build, or dev-dependency crates; builds and tests completely offline.
-- **Full `@schemd/core` 1.10.1 parity** — 115 component kinds, IEC 60617 resistors/gates/fixed inductors (`values_by_type`), four-terminal `transformer`, parameterized `subcircuit` expansion, relative & draft placement, `fit=wires`, orthogonal routing with bridges and junctions, directed voltage and current references, netlist audit, prose description, geometry snapshots, canonical formatting, source patching, and full-mode SVG decompilation (`parse_schematic_svg`).
+- **Full `@schemd/core` 1.11.0 parity** — 115 component kinds, IEC 60617 resistors/gates/fixed inductors (`values_by_type`), four-terminal `transformer`, parameterized `subcircuit` expansion, relative & draft placement, `fit=wires`, orthogonal routing with bridges and junctions, directed voltage and current references, netlist audit, prose description, geometry snapshots, canonical formatting, source patching, and full-mode SVG decompilation (`parse_schematic_svg`).
 - **Typed AST & Fluent Builder API** — strongly typed `ComponentKind` (all 115 kinds), `Orientation`, `SemanticColor`, `Color`, `Standard`, `Labels`, `LabelPosition`, `Curve`, `Marker`, `SignalKind`, `UmlRelation`, family variant enums (all implementing `Display`, `FromStr`, and `TryFrom<&str>`), `SchematicAst`, and `SchematicBuilder` with lossless round-tripping to/from the DSL.
 - **`resvg` / `usvg` compatibility** — `to_svg()`, `render_into()`, and `to_resvg_svg(Palette::Light | Palette::Dark | Palette::Custom(...))` emit bare standalone SVG with explicit concrete colors, no CSS `var(...)`, no `<style>`, no `currentColor`, inline colored wire markers, and numeric user-unit `<tspan>` geometry — verified in CI against real `usvg` + `resvg` rasterization.
 - **Rich error reporting** — 9 canonical error codes, 41 fine-grained `Subcode`s, 1-based line/column spans, typo suggestions (bounded Levenshtein distance), valid port/option hints, multi-error `diagnose()`, pure-geometry `check_label_overlaps()`, and rustc-style `Error::render_report(source)`.

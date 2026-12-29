@@ -4,6 +4,30 @@ All notable changes to `schemd-core` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-28
+
+This release follows `@schemd/core` `1.11.0`, which changes how wires meet at a test point.
+
+### Before you upgrade
+
+- Drawings with a test point are different now. A stored drawing can therefore change. Junctions keep theirs, unless connections close a loop or a wire covered the marker of another one.
+- A test point with a long name near the right edge of the sheet can be refused, because its text is on that side.
+
+### Changed
+
+- The name and the value of a test point stand at its upper right, where a junction has them. Use `label-pos=top` to put them above the circle. A part placed beside a test point keeps its gap from this text.
+
+### Fixed
+
+- Wires written to a test point meet at its centre, from any side. Only the first one reached it before, and the others joined that wire nearby.
+- A wire that carries a `triangle` or a `diamond` to a test point enters the marker from its back.
+- A fifth wire at a junction or a test point joins its net beside it. A junction with five wires had no route in `0.3.1`.
+- A net without a route is drawn again with the wires that carry a marker first, so they get a side of their own.
+- A wire to a test point goes round its name and its value. Both can stand in the way when `label-pos` is set.
+- When a connection is written twice, the order of the two lines does not change the drawing of the pair, also when only the stroke, the width or the label differs. The second one follows the wires of its net if it has no way of its own.
+- A trunk in one net no longer changes how the wires of a net with a test point or a loop are ordered. The other nets keep the order of the source, and are drawn again in another order only when a wire has no route.
+- In a net where connections close a loop, the color decides which wire is on top. The order of the lines decided it before. All other nets keep that order.
+
 ## [0.3.1] - 2026-12-27
 
 ### Before you upgrade

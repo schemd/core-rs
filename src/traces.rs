@@ -87,13 +87,18 @@ impl Wire<'_> {
     }
 }
 impl Document<'_> {
+    /// See [`net::paint_order`].
+    pub(crate) fn paint_order(&self) -> Vec<usize> {
+        net::paint_order(&self.wires)
+    }
     pub(super) fn traces(&self, p: &str, r: RenderOptions<'_>) -> Result<String> {
         let hook = r.mode == Mode::Full && r.wires;
         let embed = r.mode == Mode::EmbeddedCss;
         let ids = if hook { self.net_ids() } else { Vec::new() };
         let mut map = HashMap::new();
         let mut groups = Vec::<Vec<usize>>::new();
-        for (i, w) in self.wires.iter().enumerate() {
+        for i in self.paint_order() {
+            let w = &self.wires[i];
             let attr = w.marker_attrs(p, false);
             let key = (
                 format::color(w.color),
@@ -121,7 +126,7 @@ impl Document<'_> {
                 String::new()
             };
             let id = if hook {
-                format!("{p}-wire-{index}-vector")
+                format!("{p}-wire-{}-vector", g[0])
             } else {
                 format!("{p}-wire-batch-{index}-vector")
             };

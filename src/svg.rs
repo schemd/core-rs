@@ -606,7 +606,7 @@ impl Document<'_> {
                 out.write_str("\"/>")?;
             }
         }
-        for w in &self.wires {
+        for w in self.paint_order().into_iter().map(|i| &self.wires[i]) {
             wire(out, w, palette)?;
         }
         for c in &self.components {
