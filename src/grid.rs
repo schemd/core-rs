@@ -16,7 +16,7 @@ impl Rect {
 }
 
 impl Component<'_> {
-    fn obstacles(&self) -> impl Iterator<Item = Rect> + '_ {
+    pub(super) fn obstacles(&self) -> impl Iterator<Item = Rect> + '_ {
         self.text()
             .into_iter()
             .filter(|l| !l.text.is_empty())
@@ -212,6 +212,15 @@ impl Grid<'_, '_> {
             .flat_map(|r| [Point { x: r.l, y: r.t }, Point { x: r.r, y: r.b }])
             .chain([a, b])
             .collect();
+        // Two runs of the net are also joined where they cross.
+        for h in runs.iter().filter(|r| r.t == r.b) {
+            for v in runs.iter().filter(|r| r.l == r.r) {
+                let p = Point { x: v.l, y: h.t };
+                if h.contains(p) && v.contains(p) {
+                    nodes.push(p)
+                }
+            }
+        }
         nodes.sort_unstable_by(|p, q| p.x.total_cmp(&q.x).then(p.y.total_cmp(&q.y)));
         nodes.dedup();
         let mut left: Vec<_> = nodes.iter().map(|&p| (p, f64::INFINITY, p)).collect();
@@ -224,7 +233,11 @@ impl Grid<'_, '_> {
         let mut parent = HashMap::new();
         while let Some(at) = (0..left.len())
             .filter(|&i| left[i].1.is_finite())
-            .min_by(|&i, &j| left[i].1.total_cmp(&left[j].1))
+            .min_by(|&i, &j| {
+                let (p, q) = (left[i], left[j]);
+                let place = p.0.x.total_cmp(&q.0.x).then(p.0.y.total_cmp(&q.0.y));
+                p.1.total_cmp(&q.1).then(place)
+            })
         {
             index.work = index
                 .work

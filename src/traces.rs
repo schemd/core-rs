@@ -94,16 +94,7 @@ impl Document<'_> {
         if self.wires.windows(2).all(|w| w[0].color == w[1].color) {
             return order;
         }
-        let mut pins = HashMap::new();
-        let mut nets = order.clone();
-        let mut looped = false;
-        for (i, w) in self.wires.iter().enumerate() {
-            let [a, b] = [w.from, w.to].map(|t| *pins.entry(t).or_insert(i));
-            looped |= net::root(&mut nets, a) == net::root(&mut nets, b) && a != i;
-            net::union(&mut nets, a, i);
-            net::union(&mut nets, b, i);
-        }
-        if looped {
+        if !net::looped(&self.wires).is_empty() {
             order.sort_by_cached_key(|&i| format::color(self.wires[i].color).1)
         }
         order

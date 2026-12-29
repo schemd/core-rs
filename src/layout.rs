@@ -1,5 +1,5 @@
 use super::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Parsed component placement strategy stored on [`Document::placements`].
 #[derive(Debug)]
@@ -442,7 +442,16 @@ fn ortho(a: Port<'_>, b: Port<'_>, index: &mut Index, grid: Grid<'_, '_>) -> Res
                     && x + y > 0.
                     && !(run.contains(a.point) && run.contains(b.point))
             });
+        // The line may lead through the text of a test point, which `Grid::path` goes round.
+        let covered = grid.owners.iter().any(|&i| {
+            let part = &grid.parts[i];
+            part.kind == "testpoint"
+                && part
+                    .obstacles()
+                    .any(|l| own.l < l.r && own.r > l.l && own.t < l.b && own.b > l.t)
+        });
         if !stacked
+            && !covered
             && forward(a, b)
             && forward(b, a)
             && !index.query(rect, line, |r, _| {
@@ -581,12 +590,50 @@ pub(super) fn route<'a>(
         } else {
             first != First::Long && alone
         };
-        let look = ["label", "marker-start", "marker-end"].map(|key| w.option(key));
-        (!early, a.min(b), a.max(b), a > b, look, w.color)
+        let look = (
+            w.label(),
+            start,
+            end,
+            w.color,
+            w.option("width"),
+            w.dashed(),
+        );
+        (!early, a.min(b), a.max(b), a > b, look)
     };
-    let sorted = tree && !wires.iter().any(|w| w.trunk.is_some());
-    if sorted {
-        wires.sort_by_cached_key(|w| (w.net, order(w, First::Long)))
+    // A trunk branches from a wire that is written before it, so its net keeps the order of the source. The other nets of
+    // such a document keep it too, unless they have a test point or a loop, or some wire has no route.
+    let mut kept: HashSet<_> = wires
+        .iter()
+        .filter(|w| w.trunk.is_some())
+        .map(|w| w.net)
+        .collect();
+    let trunks = kept.clone();
+    if !kept.is_empty() {
+        kept.extend(wires.iter().map(|w| w.net));
+        for net in super::net::looped(wires) {
+            kept.remove(&net);
+        }
+        for w in wires.iter() {
+            if [w.from, w.to]
+                .iter()
+                .any(|t| parts[t.component].kind == "testpoint")
+            {
+                kept.remove(&w.net);
+            }
+        }
+        kept.extend(&trunks)
+    }
+    let arrange = |wires: &mut [Wire<'a>], kept: &HashSet<_>| {
+        wires.sort_by_cached_key(|w| {
+            if kept.contains(&w.net) {
+                (None, w.ordinal, None)
+            } else {
+                (Some(w.net), 0, Some(order(w, First::Long)))
+            }
+        })
+    };
+    if tree {
+        arrange(wires, &kept)
     }
     let mut attached = HashMap::new();
     let mut leads = Vec::new();
@@ -676,7 +723,8 @@ pub(super) fn route<'a>(
             (spare, index.work) = (left, to)
         }
     };
-    let mut before = index.work;
+    let whole = index.work;
+    let mut before = whole;
     while i < wires.len() {
         if wires[i].net != wires[start].net {
             (start, first, before) = (i, First::Long, index.work)
@@ -695,11 +743,9 @@ pub(super) fn route<'a>(
         };
         let (a, b) = (resolve(w.from)?, resolve(w.to)?);
         let mut branch = w.trunk;
-        let mut again = false;
         if tree && w.curve == Curve::Ortho && w.option("relation").is_none() {
             let seen_a = attached.insert(w.from, i).is_some();
             let seen_b = attached.insert(w.to, i).is_some();
-            again = seen_a && seen_b;
             if !seen_a && seen_b && w.markers().1 == "none" {
                 branch = Some(Branch::End)
             }
@@ -750,7 +796,7 @@ pub(super) fn route<'a>(
                     refund(&mut index, work);
                     found = ortho(a, b, &mut index, grid(beside))
                 }
-                if blocked(&found) && sorted {
+                if blocked(&found) && tree && !kept.contains(&w.net) {
                     // Draw the whole net again with other wires first.
                     let end = i + rest.iter().take_while(|r| r.net == w.net).count();
                     let next = first.rest().iter().copied().find(|&next| {
@@ -767,11 +813,28 @@ pub(super) fn route<'a>(
                         continue;
                     }
                 }
-                if blocked(&found) && again {
-                    // Both ends are in the net already, so its wires lead from one to the other.
+                // A connection that is written twice may follow the wires of its net. Any other one needs a way of its own.
+                let again = || {
+                    let twice = |p: &Wire<'_>| {
+                        p.curve == Curve::Ortho
+                            && ((p.from, p.to) == (w.from, w.to)
+                                || (p.to, p.from) == (w.from, w.to))
+                    };
+                    tree && w.option("relation").is_none() && previous.iter().any(twice)
+                };
+                if blocked(&found) && again() {
                     if let Some(path) = grid(None).follow(a.point, b.point, &mut index)? {
                         found = Ok(path)
                     }
+                }
+                if blocked(&found) && tree && kept.len() > trunks.len() {
+                    // Draw the whole document again with all other nets in their own order.
+                    kept.clone_from(&trunks);
+                    arrange(wires, &kept);
+                    attached.clear();
+                    refund(&mut index, whole);
+                    (i, start, first, before) = (0, 0, First::Long, index.work);
+                    continue;
                 }
                 found?
             }

@@ -1,5 +1,5 @@
 use super::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub(super) struct Link<'a> {
     pub from: (&'a str, &'a str),
@@ -10,14 +10,29 @@ pub(super) struct Link<'a> {
 }
 
 // Path halving avoids recursion even on a long chain of aliased net names.
-pub(super) fn root(parents: &mut [usize], mut i: usize) -> usize {
+/// The nets in which connections close a loop, as a connection that is written twice does.
+pub fn looped(wires: &[Wire<'_>]) -> HashSet<Option<usize>> {
+    let mut pins = HashMap::new();
+    let mut nets: Vec<_> = (0..wires.len()).collect();
+    let mut all = HashSet::new();
+    for (i, w) in wires.iter().enumerate() {
+        let [a, b] = [w.from, w.to].map(|t| *pins.entry(t).or_insert(i));
+        if a != i && root(&mut nets, a) == root(&mut nets, b) {
+            all.insert(w.net);
+        }
+        union(&mut nets, a, i);
+        union(&mut nets, b, i)
+    }
+    all
+}
+fn root(parents: &mut [usize], mut i: usize) -> usize {
     while parents[i] != i {
         parents[i] = parents[parents[i]];
         i = parents[i]
     }
     i
 }
-pub(super) fn union(p: &mut [usize], a: usize, b: usize) {
+fn union(p: &mut [usize], a: usize, b: usize) {
     let (a, b) = (root(p, a), root(p, b));
     p[a.max(b)] = a.min(b)
 }

@@ -160,6 +160,107 @@ fn a_connection_written_again_follows_its_net_without_a_side_left() {
     assert_eq!(wires[4], wires[0]);
 }
 
+/// A net of three parts, one of which joins it by a trunk.
+const TRUNK: &str = "resistor:T1 at (100,480) #amber\nresistor:T2 at (300,480) #amber\nresistor:T3 at (300,550) #amber\nT1.out -> T2.in #blue [ortho]\nT3.in -> T1.out #blue [ortho trunk]\n";
+
+#[test]
+fn a_trunk_in_another_net_does_not_change_a_star() {
+    let mut four = ["none"; 5];
+    four[4] = "arrow";
+    for point in [
+        "testpoint:X at (340,220) #slate",
+        "junction:X at (340,220) #slate",
+    ] {
+        for markers in [four, ["none", "arrow", "none", "arrow", "none"]] {
+            let alone = draw(&star(point, &markers)).unwrap();
+            let both = draw(&(star(point, &markers) + TRUNK)).unwrap();
+            assert_eq!(both[..5], alone[..], "{point} {markers:?}");
+        }
+    }
+}
+
+#[test]
+fn a_document_with_a_trunk_keeps_its_order_until_a_wire_has_no_route() {
+    // Release 0.3.1 has no route for the last wire.
+    let parts = "resistor:A at (400,370) #amber\nresistor:B at (120,370) #amber\nresistor:C at (540,230) #amber\nresistor:D at (400,230) #amber\nresistor:E at (260,230) #amber\nresistor:F at (260,370) #amber\n";
+    let wires = "A.in -> B.in #blue [ortho]\nC.in -> A.in #blue [ortho trunk]\nD.in -> E.out #cyan [ortho]\nE.out -> F.in #cyan [ortho]";
+    assert!(draw(&format!("{parts}{wires}")).is_ok());
+    // These routes are the ones of 0.3.1.
+    let source = "resistor:A at (120,510) #amber\nresistor:B at (680,370) #amber\nresistor:C at (540,510) #amber\nresistor:D at (400,510) #amber\nresistor:E at (260,370) #amber\nresistor:F at (120,370) #amber\nA.in -> B.out #blue [ortho]\nC.in -> A.in #blue [ortho trunk]\nD.out -> E.in #cyan [ortho]\nE.in -> F.out #cyan [ortho]";
+    let wires = draw(source).unwrap();
+    let last = [(206., 388.), (192., 388.), (192., 370.), (162., 370.)];
+    assert_eq!(wires[3], last);
+}
+
+#[test]
+fn a_marker_never_takes_a_side_that_has_one() {
+    // The wire to RA closes a loop, but the last connection is written once, so it may not lie on another marker.
+    let four = ["arrow"; 4];
+    for point in [
+        "testpoint:X at (340,220) #slate",
+        "junction:X at (340,220) #slate",
+    ] {
+        let source = star(point, &four)
+            + PARTS[4]
+            + "\nRE.in -> RA.out #rose [ortho]\nRE.in -> X.node #rose [ortho marker-end=arrow]\n";
+        // The third net has a trunk itself, so its wires keep the order of the source.
+        let own = "\nresistor:G at (600,480) #amber\nG.in -> RA.out #rose [ortho trunk]\n";
+        for source in [source.clone(), source.clone() + TRUNK, source + own] {
+            let error = draw(&source).unwrap_err();
+            assert_eq!(error.subcode, Subcode::WireNoRoute);
+        }
+    }
+}
+
+#[test]
+fn a_straight_wire_goes_round_the_text_of_a_test_point() {
+    for (place, i) in [("top", 2), ("bottom", 3), ("left", 0), ("right", 1)] {
+        let source = format!(
+            "testpoint:X at (340,220) #slate [label-pos={place}]\n{}\n{} -> X.node #amber [ortho]",
+            PARTS[i], PINS[i]
+        );
+        assert!(draw(&source).unwrap()[0].len() > 2, "{place}");
+        let doc = compile_with(&source, parse_fence(SHEET).unwrap()).unwrap();
+        let overlaps = doc.check_label_overlaps();
+        assert!(overlaps.iter().all(|o| o.component != 0), "{place}");
+    }
+}
+
+#[test]
+fn a_dashed_and_a_solid_wire_keep_their_places() {
+    let parts = "testpoint:X at (260,300) #slate [labels=none]\nresistor:A at (240,440) #amber [orientation=down]\nresistor:B at (240,240) #amber [orientation=up]\nA.out -> B.out #blue [ortho]\n";
+    for other in ["dashed", "width=1", "label=\"a\""] {
+        let lines = [
+            "A.out -> X.node #blue [ortho]".to_owned(),
+            format!("A.out -> X.node #blue [ortho {other}]"),
+        ];
+        let one = draw(&format!("{parts}{}\n{}", lines[0], lines[1])).unwrap();
+        let two = draw(&format!("{parts}{}\n{}", lines[1], lines[0])).unwrap();
+        assert_ne!(one[1], one[2], "{other}");
+        assert_eq!((&one[1], &one[2]), (&two[2], &two[1]), "{other}");
+    }
+}
+
+#[test]
+fn a_wire_that_follows_its_net_may_turn_where_two_wires_cross() {
+    let parts = "junction:X at (260,510) #slate [labels=none]\nresistor:A at (540,510) #amber\nresistor:B at (400,510) #amber\nresistor:C at (680,230) #amber\n";
+    let star = "A.in -> X.node #amber [ortho marker-end=triangle]\nB.in -> X.node #amber [ortho]\nC.in -> X.node #amber [ortho]\n";
+    let wires = draw(&format!(
+        "{parts}{star}{}",
+        "A.in -> B.in #blue [ortho]\n".repeat(3)
+    ))
+    .unwrap();
+    let last = [
+        (498., 510.),
+        (454., 510.),
+        (454., 540.),
+        (346., 540.),
+        (346., 510.),
+        (358., 510.),
+    ];
+    assert_eq!(wires[5], last);
+}
+
 #[test]
 fn the_name_stands_beside_the_circle() {
     let part = |kind| {

@@ -62,7 +62,7 @@ pub(crate) fn bracket(options: &[String]) -> String {
         format!(" [{}]", options.join(" "))
     }
 }
-impl Wire<'_> {
+impl<'a> Wire<'a> {
     /// Anchor point for this wire's callout label.
     #[must_use]
     pub fn label_point(&self) -> Point {
@@ -120,7 +120,7 @@ impl Wire<'_> {
     }
     /// Resolved `(start_marker, end_marker)` names for this wire.
     #[must_use]
-    pub fn markers(&self) -> (&str, &str) {
+    pub fn markers(&self) -> (&'a str, &'a str) {
         let rel = self.option("relation").unwrap_or("");
         (
             self.option("marker-start").unwrap_or(match rel {
@@ -151,7 +151,7 @@ impl Wire<'_> {
     }
     /// Effective callout label text (explicit `label=...` or UML stereotype).
     #[must_use]
-    pub fn label(&self) -> Option<&str> {
+    pub fn label(&self) -> Option<&'a str> {
         self.option("label").or(match self.option("relation") {
             Some("include") => Some("«include»"),
             Some("extend") => Some("«extend»"),
