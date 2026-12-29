@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-This release follows the test point changes of `@schemd/core` `1.11.0`.
+This release follows `@schemd/core` `1.11.0`, which changes how wires meet at a test point.
 
 ### Before you upgrade
 
