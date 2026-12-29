@@ -609,13 +609,13 @@ pub(super) fn route<'a>(
                     .labels
                     .query(grid::span(p, q), w.line, &mut index.work, |r, i| {
                         if parts[i].kind == "testpoint" && r.hit(grid::span(p, q)) {
-                            if p.x < r.l {
+                            if p.x <= r.l {
                                 q.x = r.l;
-                            } else if p.x > r.r {
+                            } else if p.x >= r.r {
                                 q.x = r.r;
-                            } else if p.y < r.t {
+                            } else if p.y <= r.t {
                                 q.y = r.t;
-                            } else if p.y > r.b {
+                            } else if p.y >= r.b {
                                 q.y = r.b;
                             }
                         }
