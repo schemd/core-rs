@@ -4,6 +4,27 @@ All notable changes to `schemd-core` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+This release follows the test point changes of `@schemd/core` `1.11.0`.
+
+### Before you upgrade
+
+- Drawings with a test point are different now. A stored drawing can therefore change. Junctions keep theirs, unless a connection is written twice.
+- A test point with a long name near the right edge of the sheet can be refused, because its text is on that side.
+
+### Changed
+
+- The name and the value of a test point stand at its upper right, where a junction has them. Use `label-pos=top` to put them above the circle.
+
+### Fixed
+
+- Wires written to a test point meet at its centre, from any side. Only the first one reached it before, and the others joined that wire nearby.
+- A wire that carries a `triangle` or a `diamond` to a test point enters the marker from its back.
+- A fifth wire at a junction or a test point joins its net beside it. A junction with five wires had no route in `0.3.1`.
+- A net without a route is drawn again with the wires that carry a marker first, so they get a side of their own.
+- When a connection is written twice, the order of the two lines does not change the drawing of the pair. The second one follows the wires of its net if it has no way of its own.
+
 ## [0.3.1] - 2026-12-27
 
 ### Before you upgrade

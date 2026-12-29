@@ -86,6 +86,10 @@ pub struct Label<'a> {
     pub anchor: &'static str,
 }
 impl Component<'_> {
+    /// Whether wires meet at the centre of this part from any side.
+    pub(crate) fn meets(&self) -> bool {
+        matches!(self.kind, "junction" | "testpoint")
+    }
     fn size(&self) -> Point {
         let p = self.half.rotate(self.turn);
         Point {
@@ -139,7 +143,7 @@ impl Component<'_> {
                     if l { "end" } else { "start" },
                 )
             }
-            _ if !centred && self.kind == "junction" => (10., -27., -10., "start"),
+            _ if !centred && self.meets() => (10., -27., -10., "start"),
             _ => (0., -h - 10., h + 19., "middle"),
         };
         [
@@ -174,7 +178,7 @@ impl Component<'_> {
     fn measure(&self, centred: bool, labels: Labels) -> Rect {
         let mut r = self.body();
         if self.family != Family::Uml {
-            if (centred || self.kind != "junction")
+            if (centred || !self.meets())
                 && self.mode(labels) == "both"
                 && self.option("label-pos") == Some("auto")
                 && self.label.is_empty()
@@ -352,6 +356,25 @@ pub(super) fn place(
     }
     Ok(())
 }
+/// Which wires of a net are drawn first. A net without a route is drawn again with the next choice.
+#[derive(Clone, Copy, PartialEq)]
+enum First {
+    /// Those with a triangle or a diamond at a test point.
+    Long,
+    /// The others with a marker at a junction or a test point, as they cannot join their net beside it.
+    Short,
+    Both,
+}
+impl First {
+    /// The choices left after this one.
+    fn rest(self) -> &'static [Self] {
+        match self {
+            Self::Long => &[Self::Short, Self::Both],
+            Self::Short => &[Self::Both],
+            Self::Both => &[],
+        }
+    }
+}
 struct Index {
     boxes: Vec<(Rect, usize)>,
     right: Vec<f64>,
@@ -404,7 +427,19 @@ fn ortho(a: Port<'_>, b: Port<'_>, index: &mut Index, grid: Grid<'_, '_>) -> Res
         let forward = |p: Port<'_>, q: Port<'_>| {
             (q.point.x - p.point.x) * p.normal.x + (q.point.y - p.point.y) * p.normal.y >= 0.
         };
-        if forward(a, b)
+        // At a junction or a test point a marker has a side of its own.
+        let own = grid::span(a.point, b.point);
+        let stacked = grid.owners.iter().any(|&i| grid.parts[i].meets())
+            && grid.runs().any(|(marked, run)| {
+                let x = run.r.min(own.r) - run.l.max(own.l);
+                let y = run.b.min(own.b) - run.t.max(own.t);
+                (marked || grid.marked)
+                    && x.min(y) >= 0.
+                    && x + y > 0.
+                    && !(run.contains(a.point) && run.contains(b.point))
+            });
+        if !stacked
+            && forward(a, b)
             && forward(b, a)
             && !index.query(rect, line, |r, _| {
                 !r.contains(a.point) && !r.contains(b.point)
@@ -526,11 +561,28 @@ pub(super) fn route<'a>(
         let p = c.escape(c.port(t.port).unwrap(), bounds);
         ((p.x * 1000.).round() as i64, (p.y * 1000.).round() as i64)
     };
-    if tree && !wires.iter().any(|w| w.trunk.is_some()) {
-        wires.sort_by_cached_key(|w| {
-            let (a, b) = (key(w.from), key(w.to));
-            (w.net, a.min(b), a.max(b))
+    // Wires between the same two pins are ordered by how they look, so the order of their lines does not matter.
+    let order = |w: &Wire<'a>, first: First| {
+        let (a, b) = (key(w.from), key(w.to));
+        let (start, end) = w.markers();
+        let ends = [(w.from, start), (w.to, end)];
+        let long = ends.iter().any(|(t, m)| {
+            parts[t.component].kind == "testpoint" && matches!(*m, "triangle" | "diamond")
         });
+        let alone = ends
+            .iter()
+            .any(|(t, m)| parts[t.component].meets() && *m != "none");
+        let early = if long {
+            first != First::Short
+        } else {
+            first != First::Long && alone
+        };
+        let look = ["label", "marker-start", "marker-end"].map(|key| w.option(key));
+        (!early, a.min(b), a.max(b), a > b, look, w.color)
+    };
+    let sorted = tree && !wires.iter().any(|w| w.trunk.is_some());
+    if sorted {
+        wires.sort_by_cached_key(|w| (w.net, order(w, First::Long)))
     }
     let mut attached = HashMap::new();
     let mut leads = Vec::new();
@@ -598,9 +650,35 @@ pub(super) fn route<'a>(
         }
     }
 
-    for i in 0..wires.len() {
-        let (previous, rest) = wires.split_at_mut(i);
-        let w = &mut rest[0];
+    // Ends with a marker as long as the run inside the circle of a test point.
+    let mut far = Vec::new();
+    for w in wires.iter().filter(|w| w.curve == Curve::Ortho) {
+        let (start, end) = w.markers();
+        for (term, marker) in [(w.from, start), (w.to, end)] {
+            let c = &parts[term.component];
+            if c.kind == "testpoint" && matches!(marker, "triangle" | "diamond") {
+                far.push((w.net, w.ordinal, c.center))
+            }
+        }
+    }
+
+    let mut i = 0;
+    let mut start = 0;
+    let mut first = First::Long;
+    // Work spent on a try without a route is taken from an allowance of its own, as large as the limit.
+    let mut spare = o.limits.work;
+    let mut refund = |index: &mut Index, to: usize| {
+        if let Some(left) = spare.checked_sub(to - index.work) {
+            (spare, index.work) = (left, to)
+        }
+    };
+    let mut before = index.work;
+    while i < wires.len() {
+        if wires[i].net != wires[start].net {
+            (start, first, before) = (i, First::Long, index.work)
+        }
+        let (previous, rest) = wires.split_at(i);
+        let w = &rest[0];
         let resolve = |t: Terminal<'_>| {
             parts[t.component]
                 .port(t.port)
@@ -612,30 +690,28 @@ pub(super) fn route<'a>(
                 .ok_or_else(|| err(Reference, w.line, "unresolved terminal"))
         };
         let (a, b) = (resolve(w.from)?, resolve(w.to)?);
-        let mut branch = match w.trunk {
-            Some(Branch::Start) if parts[w.from.component].kind == "junction" => None,
-            Some(Branch::End) if parts[w.to.component].kind == "junction" => None,
-            other => other,
-        };
+        let mut branch = w.trunk;
+        let mut again = false;
         if tree && w.curve == Curve::Ortho && w.option("relation").is_none() {
             let seen_a = attached.insert(w.from, i).is_some();
             let seen_b = attached.insert(w.to, i).is_some();
-            if !seen_a
-                && seen_b
-                && w.markers().1 == "none"
-                && parts[w.to.component].kind != "junction"
-            {
+            again = seen_a && seen_b;
+            if !seen_a && seen_b && w.markers().1 == "none" {
                 branch = Some(Branch::End)
             }
-            if seen_a
-                && !seen_b
-                && w.markers().0 == "none"
-                && parts[w.from.component].kind != "junction"
-            {
+            if seen_a && !seen_b && w.markers().0 == "none" {
                 branch = Some(Branch::Start)
             }
         }
-        w.points = match w.curve {
+        // At a junction or a test point the wire goes to the centre, and joins its net beside it only without a side left.
+        let beside = branch.filter(|side| {
+            let end = if *side == Branch::Start { w.from } else { w.to };
+            parts[end.component].meets()
+        });
+        if beside.is_some() {
+            branch = None
+        }
+        let points = match w.curve {
             Curve::Line => vec![a.point, b.point],
             Curve::Bezier => {
                 let x = milli((a.point.x + b.point.x) / 2.);
@@ -646,29 +722,66 @@ pub(super) fn route<'a>(
                     b.point,
                 ]
             }
-            Curve::Ortho => ortho(
-                a,
-                b,
-                &mut index,
-                Grid {
+            Curve::Ortho => {
+                let grid = |branch| Grid {
                     parts,
                     previous,
                     branch,
                     leads: &leads,
                     fixed: &fixed,
+                    far: &far,
                     bounds,
                     line: w.line,
+                    wire: w.ordinal,
+                    marked: w.markers() != ("none", "none"),
                     owners: [w.from.component, w.to.component],
                     net: w.net,
-                },
-            )?,
+                };
+                let blocked = |r: &Result<Vec<Point>>| {
+                    r.as_ref().is_err_and(|e| e.subcode == Subcode::WireNoRoute)
+                };
+                let work = index.work;
+                let mut found = ortho(a, b, &mut index, grid(branch));
+                if beside.is_some() && blocked(&found) {
+                    refund(&mut index, work);
+                    found = ortho(a, b, &mut index, grid(beside))
+                }
+                if blocked(&found) && sorted {
+                    // Draw the whole net again with other wires first.
+                    let end = i + rest.iter().take_while(|r| r.net == w.net).count();
+                    let next = first.rest().iter().copied().find(|&next| {
+                        let mut rank: Vec<_> = (start..end).collect();
+                        rank.sort_by_cached_key(|&k| order(&wires[k], next));
+                        !rank.is_sorted()
+                    });
+                    if let Some(next) = next {
+                        first = next;
+                        wires[start..end].sort_by_cached_key(|w| order(w, next));
+                        attached.retain(|_, &mut j| j < start);
+                        refund(&mut index, before);
+                        i = start;
+                        continue;
+                    }
+                }
+                if blocked(&found) && again {
+                    // Both ends are in the net already, so its wires lead from one to the other.
+                    if let Some(path) = grid(None).follow(a.point, b.point, &mut index)? {
+                        found = Ok(path)
+                    }
+                }
+                found?
+            }
         };
-        for p in &mut w.points {
-            *p = Point {
+        wires[i].points = points
+            .into_iter()
+            .map(|p| Point {
                 x: milli(p.x),
                 y: milli(p.y),
-            }
-        }
+            })
+            .collect();
+        i += 1
+    }
+    for w in wires.iter() {
         if let Some(l) = w.label_rect() {
             extent.grow(l)
         }

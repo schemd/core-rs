@@ -32,7 +32,7 @@ impl Component<'_> {
             })
     }
     pub(super) fn escape(&self, p: Port<'_>, bounds: Option<Rect>) -> Point {
-        if self.kind == "junction" || p.normal == Point::default() {
+        if self.meets() || p.normal == Point::default() {
             return p.point;
         }
         let r = self.body().pad(12.);
@@ -93,7 +93,7 @@ fn axis(mut v: Vec<f64>, low: f64, high: f64, gap: f64) -> Vec<f64> {
     }
     out
 }
-fn span(p: Point, q: Point) -> Rect {
+pub(super) fn span(p: Point, q: Point) -> Rect {
     Rect {
         l: p.x.min(q.x),
         r: p.x.max(q.x),
@@ -108,6 +108,16 @@ fn direction(p: Point, q: Point) -> usize {
         2
     } else {
         0
+    }
+}
+fn straighten(path: &mut Vec<Point>) {
+    let mut j = 1;
+    while j + 1 < path.len() {
+        if direction(path[j - 1], path[j]) == direction(path[j], path[j + 1]) {
+            path.remove(j);
+        } else {
+            j += 1
+        }
     }
 }
 fn estimate(p: Point, t: Point, d: usize, end: usize, face: f64) -> i64 {
@@ -145,9 +155,13 @@ pub(super) struct Grid<'a, 'b> {
     pub branch: Option<Branch>,
     pub leads: &'a [(Option<usize>, Point, Point)],
     pub fixed: &'a [(Option<usize>, Point, Point)],
+    /// Net, wire and centre for each end at a test point with a marker 12 units long.
+    pub far: &'a [(Option<usize>, usize, Point)],
     pub previous: &'a [Wire<'b>],
     pub bounds: Option<Rect>,
     pub line: usize,
+    pub wire: usize,
+    pub marked: bool,
     pub owners: [usize; 2],
     pub net: Option<usize>,
 }
@@ -180,6 +194,65 @@ fn segments_intersect(a: Point, b: Point, c: Point, d: Point) -> bool {
         || (d4 == 0. && on_seg(c, d, b))
 }
 impl Grid<'_, '_> {
+    /// The runs that its net has already, and whether their wire has a marker.
+    pub fn runs(&self) -> impl Iterator<Item = (bool, Rect)> + '_ {
+        self.previous
+            .iter()
+            .filter(|w| w.curve == Curve::Ortho && w.net == self.net)
+            .flat_map(|w| {
+                let marked = w.markers() != ("none", "none");
+                w.points.windows(2).map(move |p| (marked, span(p[0], p[1])))
+            })
+    }
+    /// The shortest way from `a` to `b` along the wires that its net has already.
+    pub fn follow(&self, a: Point, b: Point, index: &mut Index) -> Result<Option<Vec<Point>>> {
+        let runs: Vec<_> = self.runs().map(|(_, run)| run).collect();
+        let mut nodes: Vec<_> = runs
+            .iter()
+            .flat_map(|r| [Point { x: r.l, y: r.t }, Point { x: r.r, y: r.b }])
+            .chain([a, b])
+            .collect();
+        nodes.sort_unstable_by(|p, q| p.x.total_cmp(&q.x).then(p.y.total_cmp(&q.y)));
+        nodes.dedup();
+        let mut left: Vec<_> = nodes.iter().map(|&p| (p, f64::INFINITY, p)).collect();
+        for n in &mut left {
+            if n.0 == b {
+                n.1 = 0.
+            }
+        }
+        // From `b` to `a`, so the parents read in the order of the wire.
+        let mut parent = HashMap::new();
+        while let Some(at) = (0..left.len())
+            .filter(|&i| left[i].1.is_finite())
+            .min_by(|&i, &j| left[i].1.total_cmp(&left[j].1))
+        {
+            index.work = index
+                .work
+                .checked_sub(left.len() * runs.len())
+                .ok_or_else(|| err(Limit, self.line, "routing work limit"))?;
+            let (p, cost, to) = left.swap_remove(at);
+            parent.insert((p.x.to_bits(), p.y.to_bits()), to);
+            if p == a {
+                let mut path = vec![a];
+                while let Some(&next) = path
+                    .last()
+                    .and_then(|p| parent.get(&(p.x.to_bits(), p.y.to_bits())))
+                    .filter(|next| Some(*next) != path.last())
+                {
+                    path.push(next)
+                }
+                straighten(&mut path);
+                return Ok(Some(path));
+            }
+            for n in &mut left {
+                let next = cost + (p.x - n.0.x).abs() + (p.y - n.0.y).abs();
+                if next < n.1 && runs.iter().any(|r| r.contains(p) && r.contains(n.0)) {
+                    (n.1, n.2) = (next, p)
+                }
+            }
+        }
+        Ok(None)
+    }
     pub fn path(
         &self,
         a: Point,
@@ -225,8 +298,16 @@ impl Grid<'_, '_> {
                 xs.extend([z.l, z.r]);
                 ys.extend([z.t, z.b]);
             }
-            if !own || self.parts[i].kind != "junction" {
+            if !own || !self.parts[i].meets() {
                 obs.push((body, 2))
+            } else if self.parts[i].kind == "testpoint" {
+                // Its net enters the circle along the two lines through the centre alone.
+                let c = self.parts[i].center;
+                for x in [body.l, body.r] {
+                    for y in [body.t, body.b] {
+                        obs.push((span(c, Point { x, y }), 2))
+                    }
+                }
             }
             if !outer.inside(s) && !outer.inside(t) {
                 obs.push((outer, if own { 1 } else { 2 }))
@@ -259,6 +340,26 @@ impl Grid<'_, '_> {
                 ys.extend([r.t, r.b]);
             }
         }
+
+        let far: Vec<_> = self
+            .far
+            .iter()
+            .filter(|(net, ..)| *net == self.net)
+            .map(|&(_, wire, p)| (p, wire == self.wire))
+            .collect();
+        for &(p, own) in &far {
+            if own {
+                xs.extend([p.x - 13., p.x + 13.]);
+                ys.extend([p.y - 13., p.y + 13.]);
+            }
+        }
+        // The price of a turn there on top of its bend. The marker needs the run at it to be longer than 12 units, so the
+        // wire that carries it has no turn closer. The others of the net avoid one, and leave that side to it.
+        let shut = |q: Point| {
+            far.iter()
+                .filter(|(p, _)| (p.x - q.x).abs() + (p.y - q.y).abs() < 12.0005)
+                .try_fold(0, |sum, &(_, own)| (!own).then_some(sum + 200000))
+        };
 
         let limit = || err(Limit, self.line, "routing work limit");
         for w in self.previous {
@@ -360,14 +461,7 @@ impl Grid<'_, '_> {
                 }
                 path.reverse();
                 path.dedup();
-                let mut j = 1;
-                while j + 1 < path.len() {
-                    if direction(path[j - 1], path[j]) == direction(path[j], path[j + 1]) {
-                        path.remove(j);
-                    } else {
-                        j += 1
-                    }
-                }
+                straighten(&mut path);
                 return Ok(path);
             }
             'step: for (edge, next) in [
@@ -392,6 +486,14 @@ impl Grid<'_, '_> {
                     i64::from(d != 0 && d != nd) + i64::from(next == goal && end != 0 && end != nd);
                 let len = (((q.x - p.x).abs() + (q.y - p.y).abs()) * 1000.).round() as i64;
                 let mut cost = g + len + 100000 * bend;
+                if d != 0 && d != nd {
+                    let Some(price) = shut(p) else { continue };
+                    cost += price
+                }
+                if next == goal && end != 0 && end != nd {
+                    let Some(price) = shut(q) else { continue };
+                    cost += price
+                }
                 if cost >= dist[st].0 {
                     continue;
                 }
