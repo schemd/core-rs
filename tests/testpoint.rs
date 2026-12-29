@@ -408,7 +408,14 @@ P.out -> Q.in #blue [ortho]";
         .iter()
         .map(|w| (w.line, w.color.as_str(), w.trunk))
         .collect();
-    assert_eq!(got, [(4, "#cyan", false), (5, "#amber", true), (6, "#blue", false)]);
+    assert_eq!(
+        got,
+        [
+            (4, "#cyan", false),
+            (5, "#amber", true),
+            (6, "#blue", false)
+        ]
+    );
     assert!(compile(&recovered.source).is_ok(), "{}", recovered.source);
 }
 
@@ -481,7 +488,38 @@ RC.out -> RD.in #amber [ortho]";
         "{:?}",
         doc.check_label_overlaps()
     );
-    assert!(doc.wires()[0].points.len() > 2, "{:?}", doc.wires()[0].points);
+    assert!(
+        doc.wires()[0].points.len() > 2,
+        "{:?}",
+        doc.wires()[0].points
+    );
+}
+
+#[test]
+fn a_lead_turns_before_testpoint_text() {
+    for (x, y, u, v) in [
+        (420, 140, 420, 380),
+        (420, 141, 420, 380),
+        (420, 150, 420, 380),
+        (420, 154, 420, 380),
+        (420, 80, 420, 270),
+        (294, 185, 550, 185),
+        (120, 185, 414, 185),
+    ] {
+        let turn = if x == u { "orientation=down " } else { "" };
+        let value = if x == u { "\"OUTPUT VOLTAGE\" " } else { "" };
+        for wire in ["A.out -> B.in", "B.in -> A.out"] {
+            let source = format!(
+                "\
+testpoint:X {value}at (340,220) #slate
+resistor:A at ({x},{y}) #amber [{turn}labels=none]
+resistor:B at ({u},{v}) #amber [{turn}labels=none]
+{wire} #amber [ortho]"
+            );
+            let doc = compile_with(&source, parse_fence(SHEET).unwrap()).unwrap();
+            assert!(doc.check_label_overlaps().is_empty(), "{source}");
+        }
+    }
 }
 
 /// Nets with loops and repeated connections: every wire ends at the centre, enters the circle along a line through it, and

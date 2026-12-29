@@ -2,7 +2,7 @@ use super::*;
 use std::{cmp::Reverse, collections::BinaryHeap};
 
 impl Rect {
-    fn pad(self, d: f64) -> Rect {
+    pub(super) fn pad(self, d: f64) -> Rect {
         Rect {
             l: self.l - d,
             r: self.r + d,
@@ -327,12 +327,14 @@ impl Grid<'_, '_> {
             }
             false
         })?;
-        index.labels.query(win.pad(12.), self.line, &mut index.work, |label, _| {
-            if !label.inside(s) && !label.inside(t) {
-                obs.push((label, 2))
-            }
-            false
-        })?;
+        index
+            .labels
+            .query(win.pad(12.), self.line, &mut index.work, |label, _| {
+                if !label.inside(s) && !label.inside(t) {
+                    obs.push((label, 2))
+                }
+                false
+            })?;
         let mut copper = Vec::new();
         let mut pins = Vec::new();
         let mut avoid = Vec::new();

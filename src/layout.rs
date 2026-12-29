@@ -436,11 +436,14 @@ impl Index {
 #[path = "grid.rs"]
 mod grid;
 use grid::Grid;
-fn ortho(a: Port<'_>, b: Port<'_>, index: &mut Index, grid: Grid<'_, '_>) -> Result<Vec<Point>> {
+fn ortho(
+    a: Port<'_>,
+    b: Port<'_>,
+    [s, t]: [Point; 2],
+    index: &mut Index,
+    grid: Grid<'_, '_>,
+) -> Result<Vec<Point>> {
     let line = grid.line;
-    let [u, v] = grid.owners;
-    let s = grid.parts[u].escape(a, grid.bounds);
-    let t = grid.parts[v].escape(b, grid.bounds);
     if let Some(side) = grid.branch {
         if side == Branch::End {
             let mut path = grid.path(b.point, t, s, a.point, index)?;
@@ -469,11 +472,9 @@ fn ortho(a: Port<'_>, b: Port<'_>, index: &mut Index, grid: Grid<'_, '_>) -> Res
                     && !(run.contains(a.point) && run.contains(b.point))
             });
         // The line may lead through any component's text, which `Grid::path` goes round.
-        let covered = index
-            .labels
-            .query(rect, line, &mut index.work, |l, _| {
-                !l.inside(s) && !l.inside(t)
-            })?;
+        let covered = index.labels.query(rect, line, &mut index.work, |l, _| {
+            !l.inside(s) && !l.inside(t)
+        })?;
         if !stacked
             && !covered
             && forward(a, b)
@@ -522,11 +523,17 @@ pub(super) fn route<'a>(
         extent.grow(e);
         boxes.push((c.body(), i))
     }
-    let labels: Vec<_> = parts
-        .iter()
-        .enumerate()
-        .flat_map(|(i, c)| c.obstacles().map(move |l| (l, i)))
-        .collect();
+    let mut labels = Vec::new();
+    for (i, c) in parts.iter().enumerate() {
+        for label in c.obstacles() {
+            labels.push((label, i));
+            // A pin can lie inside the four units of clearance. Keep the
+            // text itself as an obstacle when the grid relaxes that margin.
+            if c.kind == "testpoint" {
+                labels.push((label.pad(-4.), i));
+            }
+        }
+    }
     let mut index = Index {
         bodies: SpanIndex::new(boxes),
         labels: SpanIndex::new(labels),
@@ -585,13 +592,52 @@ pub(super) fn route<'a>(
             }
         }
     }
+    // Stop a lead at the near edge of test-point text. A label containing
+    // the exit would otherwise be ignored for the whole path.
+    let mut exits = HashMap::new();
+    if parts.iter().any(|c| c.kind == "testpoint") {
+        for w in wires.iter().filter(|w| w.curve == Curve::Ortho) {
+            for term in [w.from, w.to] {
+                let std::collections::hash_map::Entry::Vacant(slot) = exits.entry(term) else {
+                    continue;
+                };
+                let c = &parts[term.component];
+                let pin = c.port(term.port).unwrap();
+                let p = pin.point;
+                let mut q = c.escape(pin, bounds);
+                index
+                    .labels
+                    .query(grid::span(p, q), w.line, &mut index.work, |r, i| {
+                        if parts[i].kind == "testpoint" && r.hit(grid::span(p, q)) {
+                            if p.x < r.l {
+                                q.x = r.l;
+                            } else if p.x > r.r {
+                                q.x = r.r;
+                            } else if p.y < r.t {
+                                q.y = r.t;
+                            } else if p.y > r.b {
+                                q.y = r.b;
+                            }
+                        }
+                        false
+                    })?;
+                slot.insert(q);
+            }
+        }
+    }
+    let escape = |t: Terminal<'_>, pin: Port<'_>| {
+        exits
+            .get(&t)
+            .copied()
+            .unwrap_or_else(|| parts[t.component].escape(pin, bounds))
+    };
     let tree = wires
         .iter()
         .enumerate()
         .any(|(i, w)| w.net != Some(i) && w.curve == Curve::Ortho);
     let key = |t: Terminal<'_>| {
         let c = &parts[t.component];
-        let p = c.escape(c.port(t.port).unwrap(), bounds);
+        let p = escape(t, c.port(t.port).unwrap());
         ((p.x * 1000.).round() as i64, (p.y * 1000.).round() as i64)
     };
     // Wires between the same two pins are ordered by how they look, so the order of their lines does not matter.
@@ -671,7 +717,7 @@ pub(super) fn route<'a>(
             for term in [w.from, w.to] {
                 let c = &parts[term.component];
                 let pin = c.port(term.port).unwrap();
-                leads.push((w.net, pin.point, c.escape(pin, bounds)))
+                leads.push((w.net, pin.point, escape(term, pin)))
             }
         }
     }
@@ -811,10 +857,11 @@ pub(super) fn route<'a>(
                     r.as_ref().is_err_and(|e| e.subcode == Subcode::WireNoRoute)
                 };
                 let work = index.work;
-                let mut found = ortho(a, b, &mut index, grid(branch));
+                let ends = [escape(w.from, a), escape(w.to, b)];
+                let mut found = ortho(a, b, ends, &mut index, grid(branch));
                 if beside.is_some() && blocked(&found) {
                     refund(&mut index, work);
-                    found = ortho(a, b, &mut index, grid(beside))
+                    found = ortho(a, b, ends, &mut index, grid(beside))
                 }
                 if blocked(&found) && tree && !kept.contains(&w.net) {
                     // Draw the whole net again with other wires first.
