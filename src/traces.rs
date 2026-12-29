@@ -87,8 +87,7 @@ impl Wire<'_> {
     }
 }
 impl Document<'_> {
-    /// The order in which the wires are painted. One that closes a loop, as a connection written twice does, lies on wire that
-    /// is drawn already, so there the color decides which is on top. Everywhere else the order of the source stays.
+    /// See [`net::paint_order`].
     pub(crate) fn paint_order(&self) -> Vec<usize> {
         net::paint_order(&self.wires)
     }

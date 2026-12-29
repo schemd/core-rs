@@ -26,7 +26,7 @@ This release follows the test point changes of `@schemd/core` `1.11.0`.
 - A wire to a test point goes round its name and its value. Both can stand in the way when `label-pos` is set.
 - When a connection is written twice, the order of the two lines does not change the drawing of the pair, also when only the stroke, the width or the label differs. The second one follows the wires of its net if it has no way of its own.
 - A trunk in one net no longer changes how the wires of a net with a test point or a loop are ordered. The other nets keep the order of the source, and are drawn again in another order only when a wire has no route.
-- Where connections close a loop, the color decides which wire is on top. The order of the lines decided it before.
+- In a net where connections close a loop, the color decides which wire is on top. The order of the lines decided it before. All other nets keep that order.
 
 ## [0.3.1] - 2026-12-27
 

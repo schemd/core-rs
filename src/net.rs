@@ -9,34 +9,45 @@ pub(super) struct Link<'a> {
     pub attrs: Attrs<'a>,
 }
 
-// Path halving avoids recursion even on a long chain of aliased net names.
-/// The nets in which connections close a loop, as a connection that is written twice does.
-pub fn looped(wires: &[Wire<'_>]) -> HashSet<Option<usize>> {
+/// Whether each wire is in a net in which connections close a loop, as a connection that is written twice does. A UML
+/// connector has a net of its own, so there the connectors that share their ends stand for it.
+pub fn looped(wires: &[Wire<'_>]) -> Vec<bool> {
     let mut pins = HashMap::new();
     let mut nets: Vec<_> = (0..wires.len()).collect();
-    let mut all = HashSet::new();
+    let mut closing = Vec::new();
     for (i, w) in wires.iter().enumerate() {
         let [a, b] = [w.from, w.to].map(|t| *pins.entry(t).or_insert(i));
         if a != i && root(&mut nets, a) == root(&mut nets, b) {
-            all.insert(w.net);
+            closing.push(i)
         }
         union(&mut nets, a, i);
         union(&mut nets, b, i)
     }
-    all
+    let mut key = |i: usize| match wires[i].option("relation") {
+        Some(_) => (None, root(&mut nets, i)),
+        None => (wires[i].net, 0),
+    };
+    let all: HashSet<_> = closing.into_iter().map(&mut key).collect();
+    (0..wires.len()).map(|i| all.contains(&key(i))).collect()
 }
-/// The order in which the wires are painted. One that closes a loop, as a connection written twice does, lies on wire that
-/// is drawn already, so there the color decides which is on top. Everywhere else the order of the source stays.
+/// The order in which the wires are painted. A net with a loop, as a connection written twice makes one, has wires that lie
+/// on each other, so there the color decides which is on top. All other nets keep the order of the source.
 pub fn paint_order(wires: &[Wire<'_>]) -> Vec<usize> {
     let mut order: Vec<_> = (0..wires.len()).collect();
     if wires.windows(2).all(|w| w[0].color == w[1].color) {
         return order;
     }
-    if !looped(wires).is_empty() {
-        order.sort_by_cached_key(|&i| format::color(wires[i].color).1)
+    let nets = looped(wires);
+    let mut places = order.clone();
+    places.retain(|&i| nets[i]);
+    let mut sorted = places.clone();
+    sorted.sort_by_cached_key(|&i| format::color(wires[i].color).1);
+    for (place, wire) in places.into_iter().zip(sorted) {
+        order[place] = wire
     }
     order
 }
+// Path halving avoids recursion even on a long chain of aliased net names.
 fn root(parents: &mut [usize], mut i: usize) -> usize {
     while parents[i] != i {
         parents[i] = parents[parents[i]];

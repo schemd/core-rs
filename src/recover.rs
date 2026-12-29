@@ -262,7 +262,16 @@ pub fn parse_schematic_svg(svg: &str) -> Result<Recovery> {
             } else {
                 Curve::Line
             };
-            connections.push(RecoveredWire {
+            let place = attr(trace, "id")
+                .and_then(|v| {
+                    v.strip_suffix("-vector")?
+                        .rsplit_once("-wire-")?
+                        .1
+                        .parse()
+                        .ok()
+                })
+                .unwrap_or(line);
+            let wire = RecoveredWire {
                 from,
                 to,
                 line,
@@ -273,7 +282,8 @@ pub fn parse_schematic_svg(svg: &str) -> Result<Recovery> {
                 signal: data("data-signal-kind"),
                 width: attr(group, "data-bus-width").and_then(|s| s.parse().ok()),
                 trunk: data("data-wire-trunk").is_some(),
-            })
+            };
+            connections.push((place, wire))
         } else if let (Some(name @ ("voltage" | "current")), Some(from), Some(to), Some(label)) = (
             attr(group, "data-annotation-quantity"),
             data("data-annotation-from"),
@@ -301,7 +311,10 @@ pub fn parse_schematic_svg(svg: &str) -> Result<Recovery> {
             })
         }
     }
-    connections.sort_by_key(|w| w.line);
+    // Wires that lie on each other are painted by color, and a trunk needs the order of the source. The id of a trace has its
+    // place there. The line does not suffice, as every instance of a subcircuit has the same lines.
+    connections.sort_by_key(|w: &(usize, RecoveredWire)| w.0);
+    let connections: Vec<_> = connections.into_iter().map(|w| w.1).collect();
     let mut lost = vec!["component-variant"];
     if connections.iter().any(|w| w.net.is_some()) {
         lost.push("net-name")

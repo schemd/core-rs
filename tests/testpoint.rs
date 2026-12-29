@@ -475,6 +475,114 @@ resistor:D at (350,450) #amber [orientation=down]
     }
 }
 
+#[cfg(feature = "svg")]
+#[test]
+fn a_loop_in_one_net_does_not_change_how_other_wires_are_painted() {
+    let colors = |parts: &str, wires: &[&str]| {
+        let source = format!("{parts}{}", wires.join("\n"));
+        let doc = compile_with(&source, parse_fence(SHEET).unwrap()).unwrap();
+        let svg = doc.to_svg().unwrap();
+        let full = doc
+            .render(RenderOptions {
+                mode: Mode::Full,
+                ..RenderOptions::default()
+            })
+            .unwrap();
+        let tokens: Vec<_> = full
+            .split("schematic-token--")
+            .filter_map(|s| s.split_once(" schematic-trace").map(|s| s.0.to_owned()))
+            .filter(|s| s.len() < 10)
+            .collect();
+        let plain: Vec<_> = svg
+            .split("<g stroke=\"")
+            .skip(1)
+            .take(wires.len())
+            .map(|s| s.split('"').next().unwrap().to_owned())
+            .collect();
+        (tokens, plain)
+    };
+    let mut parts = String::new();
+    for (i, id) in ["A", "B", "C", "D", "E", "F"].iter().enumerate() {
+        let (x, y) = ([120, 400][i % 2], 100 + 100 * (i / 2));
+        parts += &format!("resistor:{id} at ({x},{y}) #slate\n");
+    }
+    let wires = [
+        "E.out -> F.in #emerald [ortho]",
+        "A.out -> B.in #slate [ortho]",
+        "E.out -> F.in #cyan [ortho]",
+        "C.out -> D.in #amber [ortho]",
+    ];
+    let (tokens, plain) = colors(&parts, &wires);
+    assert_eq!(tokens, ["cyan", "slate", "emerald", "amber"]);
+    // The same places, whichever line of the loop comes first.
+    let swapped = [wires[2], wires[1], wires[0], wires[3]];
+    assert_eq!(colors(&parts, &swapped), (tokens, plain));
+
+    let boxes = "class:A \"A\" at (160,120) #slate\nclass:B \"B\" at (460,120) #slate\nclass:C \"C\" at (160,400) #slate\nclass:D \"D\" at (460,400) #slate\n";
+    let wires = [
+        "A.right -> B.left #slate [ortho association]",
+        "C.right -> D.left #emerald [ortho association]",
+        "C.right -> D.left #blue [ortho dependency]",
+    ];
+    assert_eq!(colors(boxes, &wires).0, ["slate", "blue", "emerald"]);
+}
+
+#[test]
+fn a_wire_between_two_stacked_parts_is_straight() {
+    // The names stand on this wire. It has no other way, so they may not refuse it.
+    for (first, second) in [
+        ("resistor:A \"220\"", "diode:B \"LED\""),
+        ("capacitor:A \"OUTPUT VOLTAGE\"", "resistor:B \"10k\""),
+        ("resistor:A", "resistor:B"),
+    ] {
+        for gap in [90, 95, 100, 105, 110] {
+            let end = if second.starts_with("diode") {
+                "anode"
+            } else {
+                "in"
+            };
+            let source = format!(
+                "{first} at (200,100) #amber [orientation=down]\n{second} at (200,{}) #amber [orientation=down]\nA.out -> B.{end} #amber [ortho]",
+                100 + gap
+            );
+            let wires = draw(&source).unwrap_or_else(|e| panic!("{source}\n{e}"));
+            assert_eq!(wires[0].len(), 2, "{source}");
+        }
+    }
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn recovery_keeps_the_wires_of_each_subcircuit_together() {
+    // Every instance has the same source lines, so the line cannot order them.
+    let source = "subcircuit cell {\nresistor:R at (0,0) #amber\nresistor:S at (200,0) #amber\nR.out -> S.in #slate [ortho]\nR.out -> S.in #blue [ortho]\n}\ncell:U1 at (120,100)\ncell:U2 at (120,300)";
+    let mut compiler = Compiler::default();
+    let svg = compiler
+        .compile(source)
+        .unwrap()
+        .render(RenderOptions {
+            mode: Mode::Full,
+            ..RenderOptions::default()
+        })
+        .unwrap();
+    let wires = |svg: &str| -> Vec<_> {
+        let found = parse_schematic_svg(svg).unwrap().connections;
+        found.into_iter().map(|w| (w.from, w.color)).collect()
+    };
+    let list = |all: [(&str, &str); 4]| all.map(|(a, b)| (a.to_owned(), b.to_owned())).to_vec();
+    let [a, b] = ["U1_R.out", "U2_R.out"];
+    assert_eq!(
+        wires(&svg),
+        list([(a, "#slate"), (a, "#blue"), (b, "#slate"), (b, "#blue")])
+    );
+    // Without the ids of the traces, the line is all there is.
+    let bare = svg.replace("-vector\"", "\"");
+    assert_eq!(
+        wires(&bare),
+        list([(a, "#slate"), (b, "#slate"), (a, "#blue"), (b, "#blue")])
+    );
+}
+
 #[test]
 fn unrelated_wires_route_around_third_party_testpoint_text() {
     let source = "\

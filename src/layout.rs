@@ -471,7 +471,7 @@ fn ortho(
                     && x + y > 0.
                     && !(run.contains(a.point) && run.contains(b.point))
             });
-        // The line may lead through any component's text, which `Grid::path` goes round.
+        // The line may lead through the text of a test point, which `Grid::path` goes round.
         let covered = index.labels.query(rect, line, &mut index.work, |l, _| {
             !l.inside(s) && !l.inside(t)
         })?;
@@ -523,14 +523,14 @@ pub(super) fn route<'a>(
         extent.grow(e);
         boxes.push((c.body(), i))
     }
+    // The text of the test points alone. That of another part stops a wire only on a detour, in `Grid::path`.
     let mut labels = Vec::new();
     for (i, c) in parts.iter().enumerate() {
-        for label in c.obstacles() {
-            labels.push((label, i));
-            // A pin can lie inside the four units of clearance. Keep the
-            // text itself as an obstacle when the grid relaxes that margin.
-            if c.kind == "testpoint" {
-                labels.push((label.pad(-4.), i));
+        if c.kind == "testpoint" {
+            for label in c.obstacles() {
+                // A pin can lie inside the four units of clearance. Keep the
+                // text itself as an obstacle when the grid relaxes that margin.
+                labels.extend([(label, i), (label.pad(-4.), i)])
             }
         }
     }
@@ -595,7 +595,7 @@ pub(super) fn route<'a>(
     // Stop a lead at the near edge of test-point text. A label containing
     // the exit would otherwise be ignored for the whole path.
     let mut exits = HashMap::new();
-    if parts.iter().any(|c| c.kind == "testpoint") {
+    if !index.labels.boxes.is_empty() {
         for w in wires.iter().filter(|w| w.curve == Curve::Ortho) {
             for term in [w.from, w.to] {
                 let std::collections::hash_map::Entry::Vacant(slot) = exits.entry(term) else {
@@ -607,8 +607,8 @@ pub(super) fn route<'a>(
                 let mut q = c.escape(pin, bounds);
                 index
                     .labels
-                    .query(grid::span(p, q), w.line, &mut index.work, |r, i| {
-                        if parts[i].kind == "testpoint" && r.hit(grid::span(p, q)) {
+                    .query(grid::span(p, q), w.line, &mut index.work, |r, _| {
+                        if r.hit(grid::span(p, q)) {
                             if p.x <= r.l {
                                 q.x = r.l;
                             } else if p.x >= r.r {
@@ -676,13 +676,11 @@ pub(super) fn route<'a>(
     let trunks = kept.clone();
     if !kept.is_empty() {
         kept.extend(wires.iter().map(|w| w.net));
-        for net in super::net::looped(wires) {
-            kept.remove(&net);
-        }
-        for w in wires.iter() {
-            if [w.from, w.to]
-                .iter()
-                .any(|t| parts[t.component].kind == "testpoint")
+        for (w, looped) in wires.iter().zip(super::net::looped(wires)) {
+            if looped
+                || [w.from, w.to]
+                    .iter()
+                    .any(|t| parts[t.component].kind == "testpoint")
             {
                 kept.remove(&w.net);
             }

@@ -325,6 +325,13 @@ impl Grid<'_, '_> {
             if !outer.inside(s) && !outer.inside(t) {
                 obs.push((outer, if own { 1 } else { 2 }))
             }
+            if self.parts[i].kind != "testpoint" {
+                for label in self.parts[i].obstacles() {
+                    if !label.inside(s) && !label.inside(t) {
+                        obs.push((label, 2))
+                    }
+                }
+            }
             false
         })?;
         index
