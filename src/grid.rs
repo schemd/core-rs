@@ -10,7 +10,7 @@ impl Rect {
             b: self.b + d,
         }
     }
-    fn inside(self, p: Point) -> bool {
+    pub(super) fn inside(self, p: Point) -> bool {
         self.l < p.x && p.x < self.r && self.t < p.y && p.y < self.b
     }
 }
@@ -325,10 +325,11 @@ impl Grid<'_, '_> {
             if !outer.inside(s) && !outer.inside(t) {
                 obs.push((outer, if own { 1 } else { 2 }))
             }
-            for label in self.parts[i].obstacles() {
-                if !label.inside(s) && !label.inside(t) {
-                    obs.push((label, 2))
-                }
+            false
+        })?;
+        index.labels.query(win.pad(12.), self.line, &mut index.work, |label, _| {
+            if !label.inside(s) && !label.inside(t) {
+                obs.push((label, 2))
             }
             false
         })?;
@@ -347,7 +348,7 @@ impl Grid<'_, '_> {
                 copper.push((u, v))
             }
         }
-        for p in index.boxes.iter().map(|v| v.0) {
+        for p in index.bodies.boxes.iter().map(|v| v.0) {
             for r in [p, p.pad(12.)] {
                 xs.extend([r.l, r.r]);
                 ys.extend([r.t, r.b]);

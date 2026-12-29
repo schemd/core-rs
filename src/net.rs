@@ -25,6 +25,18 @@ pub fn looped(wires: &[Wire<'_>]) -> HashSet<Option<usize>> {
     }
     all
 }
+/// The order in which the wires are painted. One that closes a loop, as a connection written twice does, lies on wire that
+/// is drawn already, so there the color decides which is on top. Everywhere else the order of the source stays.
+pub fn paint_order(wires: &[Wire<'_>]) -> Vec<usize> {
+    let mut order: Vec<_> = (0..wires.len()).collect();
+    if wires.windows(2).all(|w| w[0].color == w[1].color) {
+        return order;
+    }
+    if !looped(wires).is_empty() {
+        order.sort_by_cached_key(|&i| format::color(wires[i].color).1)
+    }
+    order
+}
 fn root(parents: &mut [usize], mut i: usize) -> usize {
     while parents[i] != i {
         parents[i] = parents[parents[i]];

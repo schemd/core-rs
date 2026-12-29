@@ -301,6 +301,7 @@ pub fn parse_schematic_svg(svg: &str) -> Result<Recovery> {
             })
         }
     }
+    connections.sort_by_key(|w| w.line);
     let mut lost = vec!["component-variant"];
     if connections.iter().any(|w| w.net.is_some()) {
         lost.push("net-name")

@@ -90,14 +90,7 @@ impl Document<'_> {
     /// The order in which the wires are painted. One that closes a loop, as a connection written twice does, lies on wire that
     /// is drawn already, so there the color decides which is on top. Everywhere else the order of the source stays.
     pub(crate) fn paint_order(&self) -> Vec<usize> {
-        let mut order: Vec<_> = (0..self.wires.len()).collect();
-        if self.wires.windows(2).all(|w| w[0].color == w[1].color) {
-            return order;
-        }
-        if !net::looped(&self.wires).is_empty() {
-            order.sort_by_cached_key(|&i| format::color(self.wires[i].color).1)
-        }
-        order
+        net::paint_order(&self.wires)
     }
     pub(super) fn traces(&self, p: &str, r: RenderOptions<'_>) -> Result<String> {
         let hook = r.mode == Mode::Full && r.wires;

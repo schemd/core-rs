@@ -385,6 +385,105 @@ fn the_same_color_is_on_top_whichever_line_comes_first() {
     }
 }
 
+#[cfg(feature = "svg")]
+#[test]
+fn svg_recovery_restores_wire_declaration_order() {
+    let source = "\
+port:P at (100,100) #blue
+port:Q at (600,100) #amber
+resistor:R at (350,350) #cyan [orientation=down]
+P.out -> Q.in #cyan [ortho]
+P.out -> R.in #amber [ortho trunk]
+P.out -> Q.in #blue [ortho]";
+    let svg = compile(source)
+        .unwrap()
+        .render(RenderOptions {
+            mode: Mode::Full,
+            ..RenderOptions::default()
+        })
+        .unwrap();
+    let recovered = parse_schematic_svg(&svg).unwrap();
+    let got: Vec<_> = recovered
+        .connections
+        .iter()
+        .map(|w| (w.line, w.color.as_str(), w.trunk))
+        .collect();
+    assert_eq!(got, [(4, "#cyan", false), (5, "#amber", true), (6, "#blue", false)]);
+    assert!(compile(&recovered.source).is_ok(), "{}", recovered.source);
+}
+
+#[test]
+fn a_crossing_junction_is_deduplicated_and_uses_top_paint_color() {
+    let parts = "\
+resistor:A at (100,250) #amber
+resistor:B at (600,250) #amber
+resistor:C at (350,90) #amber [orientation=down]
+resistor:D at (350,450) #amber [orientation=down]
+";
+    for (v_color, expected) in [("amber", "#emerald"), ("slate", "#slate")] {
+        let v_line = format!("C.out -> D.in #{v_color} [ortho net=N]");
+        let lines = [
+            v_line.as_str(),
+            "A.out -> B.in #blue [ortho net=N]",
+            "A.out -> B.in #emerald [ortho net=N]",
+        ];
+        for [i, j, k] in [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ] {
+            let source = format!("{parts}{}\n{}\n{}", lines[i], lines[j], lines[k]);
+            let doc = compile_with(&source, parse_fence(SHEET).unwrap()).unwrap();
+            let dots: Vec<_> = doc
+                .wires()
+                .iter()
+                .flat_map(|w| w.joins.iter().map(move |&pt| (w.color, pt)))
+                .collect();
+            assert_eq!(dots.len(), 1, "{source}\n{dots:?}");
+            assert_eq!(dots[0].0, expected, "{source}\n{dots:?}");
+            assert_eq!(dots[0].1, Point { x: 350., y: 250. });
+            #[cfg(feature = "svg")]
+            {
+                let token = expected.trim_start_matches('#');
+                let full = doc
+                    .render(RenderOptions {
+                        mode: Mode::Full,
+                        ..RenderOptions::default()
+                    })
+                    .unwrap();
+                assert!(
+                    full.contains(&format!(
+                        "schematic-token--{token} schematic-node-fill schematic-junction\" fill=\"currentColor\" cx=\"350\" cy=\"250\""
+                    )),
+                    "{full}"
+                );
+                let resvg = doc.to_svg().unwrap();
+                let count = resvg.matches("cx=\"350\" cy=\"250\" r=\"3\"").count();
+                assert_eq!(count, 1, "{resvg}");
+            }
+        }
+    }
+}
+
+#[test]
+fn unrelated_wires_route_around_third_party_testpoint_text() {
+    let source = "\
+testpoint:X \"OUTPUT VOLTAGE\" at (340,220) #slate
+resistor:RC at (420,80) #amber [orientation=down labels=none]
+resistor:RD at (420,380) #amber [orientation=down labels=none]
+RC.out -> RD.in #amber [ortho]";
+    let doc = compile_with(source, parse_fence(SHEET).unwrap()).unwrap();
+    assert!(
+        doc.check_label_overlaps().is_empty(),
+        "{:?}",
+        doc.check_label_overlaps()
+    );
+    assert!(doc.wires()[0].points.len() > 2, "{:?}", doc.wires()[0].points);
+}
+
 /// Nets with loops and repeated connections: every wire ends at the centre, enters the circle along a line through it, and
 /// comes to a triangle or a diamond from its back.
 #[test]

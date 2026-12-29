@@ -1,5 +1,5 @@
 use super::*;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Parsed component placement strategy stored on [`Document::placements`].
 #[derive(Debug)]
@@ -379,16 +379,28 @@ impl First {
         }
     }
 }
-struct Index {
+struct SpanIndex {
     boxes: Vec<(Rect, usize)>,
     right: Vec<f64>,
-    work: usize,
 }
-impl Index {
+impl SpanIndex {
+    fn new(mut boxes: Vec<(Rect, usize)>) -> Self {
+        boxes.sort_unstable_by(|a, b| a.0.l.total_cmp(&b.0.l).then(a.1.cmp(&b.1)));
+        let mut edge = f64::NEG_INFINITY;
+        let right = boxes
+            .iter()
+            .map(|(r, _)| {
+                edge = edge.max(r.r);
+                edge
+            })
+            .collect();
+        Self { boxes, right }
+    }
     fn query(
-        &mut self,
+        &self,
         area: Rect,
         line: usize,
+        work: &mut usize,
         mut visit: impl FnMut(Rect, usize) -> bool,
     ) -> Result<bool> {
         let start = self.right.partition_point(|&x| x <= area.l);
@@ -396,8 +408,7 @@ impl Index {
             if rect.l >= area.r {
                 break;
             }
-            self.work = self
-                .work
+            *work = work
                 .checked_sub(1)
                 .ok_or_else(|| err(Limit, line, "geometry comparison limit"))?;
             if rect.hit(area) && visit(rect, i) {
@@ -405,6 +416,21 @@ impl Index {
             }
         }
         Ok(false)
+    }
+}
+struct Index {
+    bodies: SpanIndex,
+    labels: SpanIndex,
+    work: usize,
+}
+impl Index {
+    fn query(
+        &mut self,
+        area: Rect,
+        line: usize,
+        visit: impl FnMut(Rect, usize) -> bool,
+    ) -> Result<bool> {
+        self.bodies.query(area, line, &mut self.work, visit)
     }
 }
 #[path = "grid.rs"]
@@ -442,14 +468,12 @@ fn ortho(a: Port<'_>, b: Port<'_>, index: &mut Index, grid: Grid<'_, '_>) -> Res
                     && x + y > 0.
                     && !(run.contains(a.point) && run.contains(b.point))
             });
-        // The line may lead through the text of a test point, which `Grid::path` goes round.
-        let covered = grid.owners.iter().any(|&i| {
-            let part = &grid.parts[i];
-            part.kind == "testpoint"
-                && part
-                    .obstacles()
-                    .any(|l| own.l < l.r && own.r > l.l && own.t < l.b && own.b > l.t)
-        });
+        // The line may lead through any component's text, which `Grid::path` goes round.
+        let covered = index
+            .labels
+            .query(rect, line, &mut index.work, |l, _| {
+                !l.inside(s) && !l.inside(t)
+            })?;
         if !stacked
             && !covered
             && forward(a, b)
@@ -498,18 +522,14 @@ pub(super) fn route<'a>(
         extent.grow(e);
         boxes.push((c.body(), i))
     }
-    boxes.sort_unstable_by(|a, b| a.0.l.total_cmp(&b.0.l).then(a.1.cmp(&b.1)));
-    let mut edge = f64::NEG_INFINITY;
-    let right = boxes
+    let labels: Vec<_> = parts
         .iter()
-        .map(|(r, _)| {
-            edge = edge.max(r.r);
-            edge
-        })
+        .enumerate()
+        .flat_map(|(i, c)| c.obstacles().map(move |l| (l, i)))
         .collect();
     let mut index = Index {
-        boxes,
-        right,
+        bodies: SpanIndex::new(boxes),
+        labels: SpanIndex::new(labels),
         work: o.limits.work,
     };
     for (i, c) in parts.iter().enumerate() {
@@ -910,6 +930,11 @@ fn crossings(wires: &mut [Wire<'_>], mut work: usize, mut remaining: usize) -> R
         }
     }
     segments.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+    let mut rank = vec![0usize; wires.len()];
+    for (at, i) in net::paint_order(wires).into_iter().enumerate() {
+        rank[i] = at;
+    }
+    let mut joins = BTreeMap::<(u64, u64), (usize, Point)>::new();
     let mut active = Vec::<usize>::new();
     for (idx, &(left, _, i, s, a, b)) in segments.iter().enumerate() {
         active.retain(|&k| segments[k].1 >= left);
@@ -938,7 +963,16 @@ fn crossings(wires: &mut [Wire<'_>], mut work: usize, mut remaining: usize) -> R
                     remaining = remaining
                         .checked_sub(1)
                         .ok_or_else(|| err(Limit, wires[i].line, "wire crossing limit"))?;
-                    wires[i.max(j)].joins.push(Point { x: p.x, y: r.y });
+                    let owner = if rank[i] > rank[j] { i } else { j };
+                    let pt = Point { x: p.x, y: r.y };
+                    joins
+                        .entry((pt.x.to_bits(), pt.y.to_bits()))
+                        .and_modify(|e| {
+                            if rank[owner] > rank[e.0] {
+                                e.0 = owner;
+                            }
+                        })
+                        .or_insert((owner, pt));
                 }
             }
             if wires[i].net == wires[j].net
@@ -984,6 +1018,9 @@ fn crossings(wires: &mut [Wire<'_>], mut work: usize, mut remaining: usize) -> R
             }
         }
         active.push(idx);
+    }
+    for (owner, pt) in joins.into_values() {
+        wires[owner].joins.push(pt);
     }
     for w in wires.iter_mut().filter(|w| !w.bridges.is_empty()) {
         w.bridges.sort_unstable_by(|(i, p), (j, q)| {
