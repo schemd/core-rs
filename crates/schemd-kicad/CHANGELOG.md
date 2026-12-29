@@ -6,11 +6,12 @@ All notable changes to `schemd-kicad` are documented in this file. The compiler 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-29
 
 ### Changed
 
-- The crate requires `schemd-core` 0.4.0, which follows `@schemd/core` 1.11.0.
+- The crate requires `schemd-core` 0.4.0, which follows `@schemd/core` 1.11.0. Types of `schemd-core` are part
+  of the API here, so a program that uses both crates has to update them together.
 
 ## [0.2.0] - 2026-12-27
 
