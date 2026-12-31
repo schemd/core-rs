@@ -1,7 +1,7 @@
 //! Standalone, zero-CSS, `resvg` / `usvg`-compatible SVG renderer and built-in palettes.
 
 use super::*;
-use math::Num as N;
+use math::{Num as N, Raw as R};
 use std::fmt::Write;
 
 /// Built-in and custom color palettes matching `@schemd/core`'s `SCHEMATIC_PALETTES`.
@@ -144,7 +144,7 @@ impl fmt::Display for Esc<'_> {
 
 #[inline]
 fn wn(out: &mut Writer<'_>, n: f64) -> fmt::Result {
-    math::write_scaled(out, (n * 1000.).round(), 1000, false)
+    math::write_raw(out, n + 0.)
 }
 
 #[inline]
@@ -215,12 +215,12 @@ fn quantum(
     write!(
         out,
         r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"/><path d="M{} 0h23M{} 0h23"/>"#,
-        N(-w),
-        N(-h),
-        N(2. * w),
-        N(2. * h),
-        N(-c.half.x),
-        N(w)
+        R(-w),
+        R(-h),
+        R(2. * w),
+        R(2. * h),
+        R(-c.half.x),
+        R(w)
     )?;
     let mut y = 4. - 7.5 * c.details().count() as f64;
     let glyph = art(c, art_cache);
@@ -244,15 +244,15 @@ fn chip(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
     write!(
         out,
         r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"/>"#,
-        N(-w),
-        N(-h),
-        N(w * 2.),
-        N(h * 2.)
+        R(-w),
+        R(-h),
+        R(w * 2.),
+        R(h * 2.)
     )?;
     for &Pin(name, x, y, nx, ny) in c.pins.iter() {
         let (x, y) = (x as f64 / 1000., y as f64 / 1000.);
         let (u, v) = (x.max(-w).min(w), y.max(-h).min(h));
-        write!(out, r#"<path d="M{} {}L{} {}"/>"#, N(x), N(y), N(u), N(v))?;
+        write!(out, r#"<path d="M{} {}L{} {}"/>"#, R(x), R(y), R(u), R(v))?;
         text_resvg(
             out,
             u - 5. * nx as f64,
@@ -275,23 +275,23 @@ const UML_ROWS: [&str; 3] = ["attributes", "operations", "details"];
 fn uml(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
     let Point { x: w, y: h } = c.half;
     match c.kind {
-        "usecase" => write!(out, r#"<ellipse rx="{}" ry="{}"/>"#, N(w), N(h))?,
+        "usecase" => write!(out, r#"<ellipse rx="{}" ry="{}"/>"#, R(w), R(h))?,
         "lifeline" => write!(
             out,
             r#"<rect x="{}" y="{}" width="{}" height="32"/><path stroke-dasharray="6 5" d="M0 {}V{}"/>"#,
-            N(-w),
-            N(-h),
-            N(w * 2.),
-            N(32. - h),
-            N(h)
+            R(-w),
+            R(-h),
+            R(w * 2.),
+            R(32. - h),
+            R(h)
         )?,
         _ => write!(
             out,
             r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"/>"#,
-            N(-w),
-            N(-h),
-            N(w * 2.),
-            N(h * 2.)
+            R(-w),
+            R(-h),
+            R(w * 2.),
+            R(h * 2.)
         )?,
     }
     let mut y = 20. - h;
@@ -311,7 +311,7 @@ fn uml(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
     for k in UML_ROWS {
         if let Some(rows) = c.option(k) {
             y += 8.;
-            write!(out, r#"<path d="M{} {}H{}"/>"#, N(-w), N(y), N(w))?;
+            write!(out, r#"<path d="M{} {}H{}"/>"#, R(-w), R(y), R(w))?;
             for row in rows.split(';').map(str::trim).filter(|r| !r.is_empty()) {
                 y += 16.;
                 text_resvg(out, 6. - w, y, "start", 11., paint, row)?;
@@ -401,8 +401,8 @@ fn marker(out: &mut Writer<'_>, p: Point, q: Point, kind: &str, paint: &str) -> 
     write!(
         out,
         r#"<g transform="translate({} {}) rotate({})">{body}"#,
-        N(p.x),
-        N(p.y),
+        R(p.x),
+        R(p.y),
         N(angle)
     )?;
     if fill {
@@ -441,9 +441,9 @@ fn wire(out: &mut Writer<'_>, w: &Wire<'_>, palette: Palette<'_>) -> fmt::Result
             write!(
                 out,
                 "V{}a5 5 0 0 {} 0 {}",
-                N(center.y - d),
+                R(center.y - d),
                 u8::from(d > 0.),
-                N(2. * d)
+                R(2. * d)
             )?;
         }
         out.write_char(if w.curve == Curve::Bezier {
@@ -459,8 +459,8 @@ fn wire(out: &mut Writer<'_>, w: &Wire<'_>, palette: Palette<'_>) -> fmt::Result
         write!(
             out,
             r#"<circle cx="{}" cy="{}" r="3" stroke="none" fill="{}"/>"#,
-            N(j.x),
-            N(j.y),
+            R(j.x),
+            R(j.y),
             Esc(paint)
         )
     };
@@ -489,7 +489,7 @@ impl Annotation<'_> {
             start: p, end: q, ..
         } = self.mark;
         if !self.quantity.signs() {
-            return write!(out, "M {} {} L {} {}", N(p.x), N(p.y), N(q.x), N(q.y));
+            return write!(out, "M {} {} L {} {}", R(p.x), R(p.y), R(q.x), R(q.y));
         }
         write!(
             out,

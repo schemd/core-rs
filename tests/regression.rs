@@ -346,3 +346,28 @@ fn independent_row_with_one_distant_pair_fits_default_work_limit() {
     let doc = compile(&source).unwrap();
     assert_eq!(doc.wires().len(), 2251);
 }
+
+#[cfg(feature = "svg")]
+#[test]
+fn detailed_quantum_gate_preserves_symbol_id_and_reference() {
+    let doc = compile(r#"qgate:T "Encode" at (250,200) #blue [parameter="θ"]"#).unwrap();
+    for mode in [Mode::Static, Mode::EmbeddedCss, Mode::Full] {
+        let svg = doc
+            .render(RenderOptions {
+                mode,
+                id_prefix: "test",
+                ..Default::default()
+            })
+            .unwrap();
+        let key = "test-symbol-quantum-shell-67.74000000000001-65";
+        assert!(svg.contains(&format!("id=\"{key}\"")), "{mode:?}");
+        assert!(svg.contains(&format!("href=\"#{key}\"")), "{mode:?}");
+    }
+    let standalone = doc.to_svg().unwrap();
+    assert!(standalone.contains(r#"width="67.74000000000001""#));
+    let note = compile(r#"note:T "Database completed" at (250,200) #blue"#)
+        .unwrap()
+        .to_svg()
+        .unwrap();
+    assert!(note.contains(r#"width="138.51999999999998""#));
+}

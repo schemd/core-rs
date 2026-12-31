@@ -1,5 +1,5 @@
 use super::*;
-use math::Num as N;
+use math::{Num as N, Raw as R};
 
 fn trim(m: &str) -> f64 {
     match m {
@@ -33,39 +33,39 @@ impl Wire<'_> {
         } else {
             pts[n]
         };
-        w!(out, "M {} {}", N(start.x), N(start.y));
+        w!(out, "M {} {}", R(start.x), R(start.y));
         match self.curve {
-            Curve::Line => w!(out, " L {} {}", N(end.x), N(end.y)),
+            Curve::Line => w!(out, " L {} {}", R(end.x), R(end.y)),
             Curve::Bezier => w!(
                 out,
                 " C {} {}, {} {}, {} {}",
-                N(pts[1].x),
-                N(pts[1].y),
-                N(pts[2].x),
-                N(pts[2].y),
-                N(end.x),
-                N(end.y)
+                R(pts[1].x),
+                R(pts[1].y),
+                R(pts[2].x),
+                R(pts[2].y),
+                R(end.x),
+                R(end.y)
             ),
             Curve::Ortho => {
                 let mut bridges = self.bridges.iter().peekable();
                 for (i, p) in pts.windows(2).enumerate() {
                     let b = if i + 1 == n { end } else { p[1] };
                     if p[0].y == p[1].y {
-                        w!(out, " H {}", N(b.x));
+                        w!(out, " H {}", R(b.x));
                         continue;
                     }
                     let mut y = p[0].y;
                     while let Some(&&(_, q)) = bridges.peek().filter(|z| z.0 == i) {
                         let dr = 5. * (p[1].y - p[0].y).signum();
                         if y != q.y - dr {
-                            w!(out, " V {}", N(q.y - dr));
+                            w!(out, " V {}", R(q.y - dr));
                         }
                         y = q.y + dr;
-                        w!(out, " A 5 5 0 0 {} {} {}", u8::from(dr < 0.), N(q.x), N(y));
+                        w!(out, " A 5 5 0 0 {} {} {}", u8::from(dr < 0.), R(q.x), R(y));
                         bridges.next();
                     }
                     if y != b.y {
-                        w!(out, " V {}", N(b.y));
+                        w!(out, " V {}", R(b.y));
                     }
                 }
             }
@@ -258,8 +258,8 @@ impl Document<'_> {
                         out,
                         r#"<circle {} cx="{}" cy="{}" r="3" />"#,
                         Paint(r, first.color, cls, None),
-                        N(q.x),
-                        N(q.y)
+                        R(q.x),
+                        R(q.y)
                     );
                 }
             } else if !dots.is_empty() {
@@ -274,7 +274,7 @@ impl Document<'_> {
                         "{}M {} {} a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0",
                         if k > 0 { " " } else { "" },
                         N(q.x - 3.),
-                        N(q.y)
+                        R(q.y)
                     );
                 }
                 out.push_str("\" />");

@@ -344,6 +344,26 @@ fmt_num!(Num, false);
 fmt_num!(Fixed3, true);
 
 #[cfg(feature = "svg")]
+#[inline(never)]
+pub(crate) fn write_raw(out: &mut dyn fmt::Write, v: f64) -> fmt::Result {
+    let s = (v * 1000.).round();
+    if s.abs() <= 4_000_000_000_000.0 && s / 1000. == v && !(v == 0. && v.is_sign_negative()) {
+        write_scaled(out, s, 1000, false)
+    } else {
+        write!(out, "{v}")
+    }
+}
+
+#[cfg(feature = "svg")]
+pub(crate) struct Raw(pub f64);
+#[cfg(feature = "svg")]
+impl fmt::Display for Raw {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write_raw(f, self.0)
+    }
+}
+
+#[cfg(feature = "svg")]
 pub(crate) fn spans(out: &mut impl fmt::Write, s: &str) -> fmt::Result {
     if !special(s) {
         return svg::escaped(out, s);

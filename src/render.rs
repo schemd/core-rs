@@ -493,11 +493,7 @@ impl Component<'_> {
                 w!(&mut inside, ">{}</text>", math(d));
             }
             inside.push_str("</g>");
-            return (
-                format!("quantum-shell-{}-{}", N(width), N(height)),
-                shell,
-                inside,
-            );
+            return (format!("quantum-shell-{width}-{height}"), shell, inside);
         }
         if self.family == Family::Uml && self.has("width") {
             return (String::new(), self.uml(), String::new());
