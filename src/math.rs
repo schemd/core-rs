@@ -210,6 +210,159 @@ pub fn text_width(s: &str, size: f64, bold: bool) -> f64 {
 pub fn milli(n: f64) -> f64 {
     (n * 1000.).round() / 1000. + 0.
 }
+
+trait Sortable {
+    fn cmp(&mut self, i: usize, j: usize) -> std::cmp::Ordering;
+    fn swap(&mut self, i: usize, j: usize);
+}
+
+#[inline(never)]
+fn sort_dyn(n: usize, s: &mut dyn Sortable) {
+    if n < 2 || (1..n).all(|i| !s.cmp(i, i - 1).is_lt()) {
+        return;
+    }
+    for pass in 0..2 {
+        for idx in (if pass == 0 { 0..n / 2 } else { 1..n }).rev() {
+            let (mut r, len) = if pass == 0 {
+                (idx, n)
+            } else {
+                s.swap(0, idx);
+                (0, idx)
+            };
+            while 2 * r + 1 < len {
+                let l = 2 * r + 1;
+                let mut b = if s.cmp(r, l).is_lt() { l } else { r };
+                if l + 1 < len && s.cmp(b, l + 1).is_lt() {
+                    b = l + 1;
+                }
+                if b == r {
+                    break;
+                }
+                s.swap(r, b);
+                r = b;
+            }
+        }
+    }
+}
+
+pub(crate) fn sort_slice<T>(s: &mut [T], cmp: impl FnMut(&T, &T) -> std::cmp::Ordering) {
+    struct W<'a, T, F>(&'a mut [T], F);
+    impl<T, F: FnMut(&T, &T) -> std::cmp::Ordering> Sortable for W<'_, T, F> {
+        fn cmp(&mut self, i: usize, j: usize) -> std::cmp::Ordering {
+            (self.1)(&self.0[i], &self.0[j])
+        }
+        fn swap(&mut self, i: usize, j: usize) {
+            self.0.swap(i, j);
+        }
+    }
+    sort_dyn(s.len(), &mut W(s, cmp));
+}
+
+pub(crate) fn sort_by_cached_key<T, K: Ord>(s: &mut [T], mut key: impl FnMut(&T) -> K) {
+    let mut pairs: Vec<(K, usize)> = s.iter().enumerate().map(|(i, x)| (key(x), i)).collect();
+    sort_slice(&mut pairs, Ord::cmp);
+    for i in 0..pairs.len() {
+        let mut cur = i;
+        while pairs[cur].1 != i {
+            let next = pairs[cur].1;
+            s.swap(cur, next);
+            pairs[cur].1 = cur;
+            cur = next;
+        }
+        pairs[cur].1 = cur;
+    }
+}
+
+pub(crate) fn sort_f64(v: &mut [f64]) {
+    sort_slice(v, f64::total_cmp);
+}
+
+#[inline(never)]
+pub(crate) fn write_scaled(
+    out: &mut dyn fmt::Write,
+    scaled: f64,
+    scale: u64,
+    fixed: bool,
+) -> fmt::Result {
+    if !scaled.is_finite() || scaled.abs() > 4_000_000_000_000.0 {
+        let v = scaled / scale as f64 + 0.;
+        return if fixed {
+            write!(out, "{v:.3}")
+        } else {
+            write!(out, "{v}")
+        };
+    }
+    let scaled = scaled as i64;
+    let (mut buf, mut p, abs) = ([0u8; 32], 32, scaled.unsigned_abs());
+    let (mut w, mut f) = (abs / scale, abs % scale);
+    if fixed || f != 0 {
+        let mut d = if scale == 1000 {
+            3
+        } else if scale == 100 {
+            2
+        } else {
+            4
+        };
+        while !fixed && f % 10 == 0 {
+            f /= 10;
+            d -= 1;
+        }
+        for _ in 0..d {
+            p -= 1;
+            buf[p] = b'0' + (f % 10) as u8;
+            f /= 10;
+        }
+        p -= 1;
+        buf[p] = b'.';
+    }
+    loop {
+        p -= 1;
+        buf[p] = b'0' + (w % 10) as u8;
+        w /= 10;
+        if w == 0 {
+            break;
+        }
+    }
+    if scaled < 0 {
+        p -= 1;
+        buf[p] = b'-';
+    }
+    out.write_str(std::str::from_utf8(&buf[p..]).unwrap())
+}
+
+macro_rules! fmt_num {
+    ($name:ident, $fixed:expr) => {
+        pub(crate) struct $name(pub f64);
+        impl fmt::Display for $name {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                write_scaled(f, (self.0 * 1000.).round(), 1000, $fixed)
+            }
+        }
+    };
+}
+fmt_num!(Num, false);
+fmt_num!(Fixed3, true);
+
+#[cfg(feature = "svg")]
+#[inline(never)]
+pub(crate) fn write_raw(out: &mut dyn fmt::Write, v: f64) -> fmt::Result {
+    let s = (v * 1000.).round();
+    if s.abs() <= 4_000_000_000_000.0 && s / 1000. == v && !(v == 0. && v.is_sign_negative()) {
+        write_scaled(out, s, 1000, false)
+    } else {
+        write!(out, "{v}")
+    }
+}
+
+#[cfg(feature = "svg")]
+pub(crate) struct Raw(pub f64);
+#[cfg(feature = "svg")]
+impl fmt::Display for Raw {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write_raw(f, self.0)
+    }
+}
+
 #[cfg(feature = "svg")]
 pub(crate) fn spans(out: &mut impl fmt::Write, s: &str) -> fmt::Result {
     if !special(s) {
@@ -220,24 +373,25 @@ pub(crate) fn spans(out: &mut impl fmt::Write, s: &str) -> fmt::Result {
         return svg::escaped(out, s);
     }
     let mut prev = 0.;
-    let dy = |v: f64| (v * 1e4).round() / 1e4 + 0.;
     for seg in parts {
-        write!(
+        out.write_str(r#"<tspan dy=""#)?;
+        write_scaled(
             out,
-            r#"<tspan dy="{}em" font-size="{}%">"#,
-            dy((seg.shift - prev) / seg.scale),
-            (seg.scale * 1e4).round() / 100.
+            (((seg.shift - prev) / seg.scale) * 1e4).round(),
+            10000,
+            false,
         )?;
+        out.write_str(r#"em" font-size=""#)?;
+        write_scaled(out, (seg.scale * 1e4).round(), 100, false)?;
+        out.write_str(r#"%">"#)?;
         svg::escaped(out, &seg.value)?;
         out.write_str("</tspan>")?;
         prev = seg.shift
     }
     if prev != 0. {
-        write!(
-            out,
-            r#"<tspan dy="{}em" font-size="100%"></tspan>"#,
-            dy(-prev)
-        )?
+        out.write_str(r#"<tspan dy=""#)?;
+        write_scaled(out, (-prev * 1e4).round(), 10000, false)?;
+        out.write_str(r#"em" font-size="100%"></tspan>"#)?;
     }
     Ok(())
 }
@@ -263,18 +417,17 @@ pub(crate) fn spans_resvg(out: &mut impl fmt::Write, s: &str, base_size: f64) ->
     }
     let mut prev_y = 0.0f64;
     for seg in parts {
-        let size = milli(base_size * seg.scale);
-        let y = seg.shift * base_size;
+        let (size, y) = (milli(base_size * seg.scale), seg.shift * base_size);
         let dy = milli(y - prev_y);
         if dy == 0.0 && (size - base_size).abs() < 1e-6 {
             svg::escaped(out, &seg.value)?;
         } else {
             out.write_str("<tspan")?;
             if dy != 0.0 {
-                write!(out, " dy=\"{dy}\"")?;
+                write!(out, " dy=\"{}\"", Num(dy))?;
             }
             if (size - base_size).abs() >= 1e-6 {
-                write!(out, " font-size=\"{size}\"")?;
+                write!(out, " font-size=\"{}\"", Num(size))?;
             }
             out.write_char('>')?;
             svg::escaped(out, &seg.value)?;

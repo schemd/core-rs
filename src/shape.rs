@@ -1,5 +1,6 @@
 //! Symbols that follow their terminal counts and fitted rows: gates, digital blocks and rails.
 use super::*;
+use math::Num as N;
 use std::fmt::Write;
 
 /// Attributes for outlines and solid marks, and the end of an empty element.
@@ -16,16 +17,26 @@ impl Sketch<'_> {
         write!(self.0, r#"<path{} d="{d}"{}"#, p.line, p.end).unwrap()
     }
     fn rect(&mut self, paint: &str, [x, y, w, h]: [f64; 4], extra: &str) {
-        let (y, h, end) = (milli(y), milli(h), self.1.end);
+        let end = self.1.end;
         write!(
             self.0,
-            r#"<rect{paint} x="{x}" y="{y}" width="{w}" height="{h}"{extra}{end}"#
+            r#"<rect{paint} x="{}" y="{}" width="{}" height="{}"{extra}{end}"#,
+            N(x),
+            N(y),
+            N(w),
+            N(h)
         )
         .unwrap()
     }
     fn circle(&mut self, paint: &str, x: f64, y: f64, r: u8) {
-        let (x, end) = (milli(x), self.1.end);
-        write!(self.0, r#"<circle{paint} cx="{x}" cy="{y}" r="{r}"{end}"#).unwrap()
+        let end = self.1.end;
+        write!(
+            self.0,
+            r#"<circle{paint} cx="{}" cy="{}" r="{r}"{end}"#,
+            N(x),
+            N(y)
+        )
+        .unwrap()
     }
 }
 impl Component<'_> {
@@ -41,7 +52,11 @@ impl Component<'_> {
             String::new()
         } else {
             let rows = |side| {
-                let list: Vec<_> = self.offsets(side).iter().map(f64::to_string).collect();
+                let list: Vec<_> = self
+                    .offsets(side)
+                    .iter()
+                    .map(|&v| N(v).to_string())
+                    .collect();
                 format!("-{}", list.join("_"))
             };
             let mut key = if self.family == Family::Digital {
@@ -78,16 +93,21 @@ impl Component<'_> {
             s.rect(pen.line, [-32., -h, 64., 2. * h], r#" rx="2""#);
             write!(s.0, r#"<text{} fill="currentColor" stroke="none" x="0" y="4" text-anchor="middle" font-size="14">{sign}</text>"#, pen.text).unwrap()
         } else if or {
+            let hn = N(h);
             s.path(format_args!(
-                "M -32 -{h} Q 3 -{h} 32 0 Q 3 {h} -32 {h} Q -12 0 -32 -{h} Z"
+                "M -32 -{hn} Q 3 -{hn} 32 0 Q 3 {hn} -32 {hn} Q -12 0 -32 -{hn} Z"
             ));
             if x {
-                s.path(format_args!("M -38 -{h} Q -18 0 -38 {h}"))
+                s.path(format_args!("M -38 -{hn} Q -18 0 -38 {hn}"))
             }
         } else if kind == "not" {
-            s.path(format_args!("M -30 -{h} L 30 0 L -30 {h} Z"))
+            let hn = N(h);
+            s.path(format_args!("M -30 -{hn} L 30 0 L -30 {hn} Z"))
         } else {
-            s.path(format_args!("M -32 -{h} H 0 A 32 {h} 0 0 1 0 {h} H -32 Z"))
+            let hn = N(h);
+            s.path(format_args!(
+                "M -32 -{hn} H 0 A 32 {hn} 0 0 1 0 {hn} H -32 Z"
+            ))
         }
         // Where the outline meets a terminal at height `y`.
         let edge = |y: f64, side: i8| {
@@ -120,9 +140,9 @@ impl Component<'_> {
         for (y, side) in pins {
             let x = edge(y, side);
             if side < 0 {
-                s.path(format_args!("M -48 {y} H {}", milli(x)))
+                s.path(format_args!("M -48 {} H {}", N(y), N(x)))
             } else {
-                s.path(format_args!("M {} {y} H 48", milli(x + bubble)))
+                s.path(format_args!("M {} {} H 48", N(x + bubble), N(y)))
             }
         }
     }
@@ -133,26 +153,39 @@ impl Component<'_> {
         for p in self.pins.iter() {
             let (x, y) = (f64::from(p.1) / 1000., f64::from(p.2) / 1000.);
             if p.3 == 0 {
-                s.path(format_args!("M {x} {y} V {}", f64::from(p.4) * h))
+                s.path(format_args!(
+                    "M {} {} V {}",
+                    N(x),
+                    N(y),
+                    N(f64::from(p.4) * h)
+                ))
             } else {
-                s.path(format_args!("M {x} {y} H {}", f64::from(p.3) * w))
+                s.path(format_args!(
+                    "M {} {} H {}",
+                    N(x),
+                    N(y),
+                    N(f64::from(p.3) * w)
+                ))
             }
         }
         format!(
-            "digital-{}-{}-{}-{}-{width}-{height}",
+            "digital-{}-{}-{}-{}-{}-{}",
             self.kind,
             self.option("type").unwrap_or(""),
             self.count("inputs"),
-            self.count("outputs")
+            self.count("outputs"),
+            N(width),
+            N(height)
         )
     }
     fn rails(&self, s: &mut Sketch<'_>) -> String {
         let (rails, pen) = (self.offsets(-1), s.1);
         if let ("cnot", [a, b]) = (self.kind, &rails[..]) {
+            let (an, bn) = (N(*a), N(*b));
             s.path(format_args!(
-                "M -42 {a} H 42 M -42 {b} H 42 M 0 {a} V {b} M -7 {b} H 7 M 0 {} V {}",
-                milli(b - 7.),
-                milli(b + 7.)
+                "M -42 {an} H 42 M -42 {bn} H 42 M 0 {an} V {bn} M -7 {bn} H 7 M 0 {} V {}",
+                N(b - 7.),
+                N(b + 7.)
             ));
             s.circle(pen.solid, 0., *a, 4);
             s.circle(pen.line, 0., *b, 10);
@@ -162,7 +195,7 @@ impl Component<'_> {
         for &y in &rails {
             top = y.min(top);
             low = y.max(low);
-            s.path(format_args!("M -42 {y} H 42"))
+            s.path(format_args!("M -42 {} H 42", N(y)))
         }
         // One rail alone still has a mark of this height.
         if rails.len() == 1 && !self.fitted {
@@ -171,24 +204,24 @@ impl Component<'_> {
         let nc = self.count("controls");
         let control = self.option("control").unwrap_or("");
         match self.kind {
-            "barrier" => {
-                let (a, b) = (milli(top - 8.), milli(low + 8.));
-                write!(
-                    s.0,
-                    r#"<path{} stroke-dasharray="4 3" d="M 0 {a} V {b}"{}"#,
-                    pen.line, pen.end
-                )
-                .unwrap()
-            }
+            "barrier" => write!(
+                s.0,
+                r#"<path{} stroke-dasharray="4 3" d="M 0 {} V {}"{}"#,
+                pen.line,
+                N(top - 8.),
+                N(low + 8.),
+                pen.end
+            )
+            .unwrap(),
             "delay" => s.rect(
                 pen.line,
                 [-12., top - 7., 24., low - top + 14.],
                 r#" rx="2""#,
             ),
             kind => {
-                s.path(format_args!("M 0 {top} V {low}"));
+                s.path(format_args!("M 0 {} V {}", N(top), N(low)));
                 for (i, &y) in rails.iter().enumerate() {
-                    let near = |d: f64| (milli(y - d), milli(y + d));
+                    let near = |d: f64| (N(y - d), N(y + d));
                     match (kind, i < nc, control) {
                         ("swap", ..) => {
                             let (a, b) = near(6.);
@@ -203,7 +236,7 @@ impl Component<'_> {
                         _ => {
                             let (a, b) = near(7.);
                             s.circle(pen.line, 0., y, 10);
-                            s.path(format_args!("M -7 {y} H 7 M 0 {a} V {b}"))
+                            s.path(format_args!("M -7 {} H 7 M 0 {a} V {b}", N(y)))
                         }
                     }
                 }

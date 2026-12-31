@@ -1,5 +1,4 @@
 use super::*;
-use std::collections::{HashMap, HashSet};
 
 pub(super) struct Link<'a> {
     pub from: (&'a str, &'a str),
@@ -9,8 +8,7 @@ pub(super) struct Link<'a> {
     pub attrs: Attrs<'a>,
 }
 
-/// Whether each wire is in a net in which connections close a loop, as a connection that is written twice does. A UML
-/// connector has a net of its own, so there the connectors that share their ends stand for it.
+/// Whether each wire belongs to a net with a closed loop.
 pub fn looped(wires: &[Wire<'_>]) -> Vec<bool> {
     let mut pins = HashMap::new();
     let mut nets: Vec<_> = (0..wires.len()).collect();
@@ -30,8 +28,7 @@ pub fn looped(wires: &[Wire<'_>]) -> Vec<bool> {
     let all: HashSet<_> = closing.into_iter().map(&mut key).collect();
     (0..wires.len()).map(|i| all.contains(&key(i))).collect()
 }
-/// The order in which the wires are painted. A net with a loop, as a connection written twice makes one, has wires that lie
-/// on each other, so there the color decides which is on top. All other nets keep the order of the source.
+/// Paint order for wires (looped nets sorted by color; others keep source order).
 pub fn paint_order(wires: &[Wire<'_>]) -> Vec<usize> {
     let mut order: Vec<_> = (0..wires.len()).collect();
     if wires.windows(2).all(|w| w[0].color == w[1].color) {
@@ -41,7 +38,7 @@ pub fn paint_order(wires: &[Wire<'_>]) -> Vec<usize> {
     let mut places = order.clone();
     places.retain(|&i| nets[i]);
     let mut sorted = places.clone();
-    sorted.sort_by_cached_key(|&i| format::color(wires[i].color).1);
+    math::sort_by_cached_key(&mut sorted, |&i| format::color(wires[i].color).1);
     for (place, wire) in places.into_iter().zip(sorted) {
         order[place] = wire
     }
@@ -101,6 +98,7 @@ pub(super) fn connect<'a>(
     let mut names = HashMap::new();
     let mut parents: Vec<_> = (0..links.len()).collect();
     let mut wires = Vec::with_capacity(links.len());
+    let mut meta = Vec::with_capacity(links.len());
     for (
         i,
         Link {
@@ -140,7 +138,8 @@ pub(super) fn connect<'a>(
         } else {
             None
         };
-        for term in [from, to] {
+        let mut fresh = [true; 2];
+        for (term, first) in [from, to].into_iter().zip(&mut fresh) {
             let expected = parts[term.component].width(term.port);
             if expected != width {
                 let sub = if expected > 1 && width == 1 {
@@ -161,11 +160,13 @@ pub(super) fn connect<'a>(
             }
             if signal {
                 if let Some(j) = pins.insert(term, i) {
+                    *first = false;
                     union(&mut parents, i, j)
                 }
             }
         }
-        if let Some(n) = get(&attrs, "net") {
+        let net_name = get(&attrs, "net");
+        if let Some(n) = net_name {
             if !signal {
                 return Err(err(Topology, line, "UML relations cannot name a net"));
             }
@@ -178,6 +179,8 @@ pub(super) fn connect<'a>(
             Some("bezier") => Curve::Bezier,
             _ => Curve::Line,
         };
+        let sig_kind = get(&attrs, "signal").unwrap_or("electrical");
+        meta.push((fresh, net_name, sig_kind, width as u16));
         wires.push(Wire {
             ordinal: i,
             from,
@@ -193,16 +196,12 @@ pub(super) fn connect<'a>(
             attrs,
         });
     }
+    drop(pins);
+    drop(names);
     let mut nets = Vec::<Net>::new();
     for i in 0..wires.len() {
-        let relation = wires[i].option("relation").is_some();
+        let (fresh, name, signal, width) = meta[i];
         let j = root(&mut parents, i);
-        let name = wires[i].option("net");
-        let signal = wires[i].option("signal").unwrap_or("electrical");
-        let width = wires[i]
-            .option("width")
-            .and_then(|w| w.parse().ok())
-            .unwrap_or(1);
         let idx = if let Some(idx) = wires[j].net {
             idx
         } else {
@@ -227,8 +226,8 @@ pub(super) fn connect<'a>(
             ));
         }
         net.name = net.name.or(name);
-        for t in [wires[i].from, wires[i].to] {
-            if relation || pins.remove(&t).is_some() {
+        for (t, first) in [wires[i].from, wires[i].to].into_iter().zip(fresh) {
+            if first {
                 net.terminals.push(t)
             }
         }
@@ -237,35 +236,35 @@ pub(super) fn connect<'a>(
     Ok((wires, nets))
 }
 
-/// Optional design-rule checks. Indices refer to the originating document.
+/// Optional design-rule checks.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Finding {
-    /// Two or more power/supply sources are tied to the same net.
+    /// Multiple power/supply sources on one net.
     ShortedSupply {
-        /// Index into [`Document::nets`].
+        /// Net index.
         net: usize,
     },
-    /// Multiple active drivers share one net.
+    /// Multiple active drivers on one net.
     MultipleDrivers {
-        /// Index into [`Document::nets`].
+        /// Net index.
         net: usize,
     },
-    /// Duplicate connection between the same pair of endpoints.
+    /// Duplicate connection between the same endpoints.
     DuplicateConnection {
-        /// Line number of the first occurrence.
+        /// First occurrence line.
         first: usize,
-        /// Line number of the duplicate occurrence.
+        /// Duplicate occurrence line.
         line: usize,
     },
-    /// Component has no attached wires.
+    /// Component without wires.
     UnconnectedComponent {
-        /// Index into [`Document::components`].
+        /// Component index.
         component: usize,
     },
-    /// Circuit splits into multiple disconnected electrical subgraphs.
+    /// Multiple disconnected electrical subgraphs.
     DisconnectedSubcircuit {
-        /// Number of disconnected component groups.
+        /// Disconnected group count.
         groups: usize,
     },
 }

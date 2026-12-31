@@ -1,72 +1,71 @@
 use super::*;
 use layout::Place;
 use parse::{placement, quoted, tail, word};
-use std::collections::HashMap;
 
 /// Semantic source edit operation applied by [`patch_source`].
 #[derive(Debug, Clone, Copy)]
 pub enum Edit<'a> {
-    /// Insert a new component declaration.
+    /// Insert a component declaration.
     AddComponent {
-        /// Component kind (e.g. `"resistor"`).
+        /// Component kind.
         kind: &'a str,
-        /// Unique component identifier.
+        /// Component ID.
         id: &'a str,
-        /// Optional display label (empty for none).
+        /// Display label.
         label: &'a str,
-        /// Optional explicit center coordinates (draft placement when `None`).
+        /// Center coordinates (`None` for draft).
         at: Option<Point>,
         /// Color token, alias, or CSS color.
         color: &'a str,
         /// Bracketed `key=value` options.
         options: &'a [(&'a str, &'a str)],
     },
-    /// Remove an existing component declaration by ID.
+    /// Remove a component by ID.
     RemoveComponent {
-        /// Component identifier to remove.
+        /// Target component ID.
         id: &'a str,
-        /// Also remove any connections and references that name `id`.
+        /// Also remove attached connections and references.
         remove_connections: bool,
     },
-    /// Update a component's placement to explicit coordinates.
+    /// Move a component to explicit coordinates.
     Move {
-        /// Component identifier to move.
+        /// Target component ID.
         id: &'a str,
         /// New center coordinates.
         at: Point,
     },
-    /// Replace or clear a component's display label.
+    /// Replace or clear a component label.
     SetLabel {
-        /// Component identifier to update.
+        /// Target component ID.
         id: &'a str,
-        /// New label text (empty clears the label).
+        /// New label text.
         label: &'a str,
     },
-    /// Set or remove one bracketed option on a component.
+    /// Set or remove a bracketed option.
     SetOption {
-        /// Component identifier to update.
+        /// Target component ID.
         id: &'a str,
         /// Option key.
         key: &'a str,
-        /// New value (`None` removes the option).
+        /// New value (`None` removes it).
         value: Option<&'a str>,
     },
-    /// Append a new connection between two endpoints.
+    /// Append a connection.
     AddConnection {
-        /// Source `component.port` endpoint.
+        /// Source endpoint.
         from: &'a str,
-        /// Target `component.port` endpoint.
+        /// Target endpoint.
         to: &'a str,
-        /// Wire stroke color.
+        /// Wire color.
         color: &'a str,
-        /// Bracketed connection tokens (e.g. `"ortho"`, `"net=VCC"`).
+        /// Bracketed connection tokens.
         options: &'a [&'a str],
     },
-    /// Remove the connection `(from, to)` and the currents that follow it.
+    /// Remove a connection and its attached current references.
     RemoveConnection {
-        /// Source `component.port` endpoint.
+        /// Source endpoint.
         from: &'a str,
-        /// Target `component.port` endpoint.
+        /// Target endpoint.
         to: &'a str,
     },
 }
@@ -259,7 +258,7 @@ pub fn patch_source(source: &str, edits: &[Edit<'_>]) -> Result<String> {
                         })
                     }))
                 }
-                drop.sort_unstable();
+                math::sort_slice(&mut drop, Ord::cmp);
                 for i in drop.into_iter().rev() {
                     rows.remove(i);
                 }
@@ -307,7 +306,7 @@ pub fn patch_source(source: &str, edits: &[Edit<'_>]) -> Result<String> {
                     .ok_or_else(missing)?;
                 let mut drop = currents(&lines, i, from, to);
                 drop.push(i);
-                drop.sort_unstable();
+                math::sort_slice(&mut drop, Ord::cmp);
                 drop.dedup();
                 for i in drop.into_iter().rev() {
                     rows.remove(i);

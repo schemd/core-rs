@@ -1,25 +1,25 @@
 use super::*;
 
-/// Natural-language summary of a compiled [`Document`].
+/// Natural-language summary of a [`Document`].
 #[derive(Debug, PartialEq, Eq)]
 pub struct Description {
-    /// One-sentence summary of the schematic.
+    /// Summary sentence.
     pub headline: String,
-    /// Human-readable component inventory sentence.
+    /// Component inventory sentence.
     pub inventory: String,
-    /// Per-net or per-relation connection sentences.
+    /// Per-net connection sentences.
     pub connections: Vec<String>,
-    /// One sentence for each directed voltage and current reference.
+    /// Directed reference sentences.
     pub annotations: Vec<String>,
-    /// Complete multi-sentence prose description.
+    /// Full prose description.
     pub text: String,
-    /// Distinct signal domains present in wired nets.
+    /// Distinct signal domains.
     pub domains: Vec<String>,
-    /// Total component count.
+    /// Component count.
     pub components: usize,
-    /// Total net count.
+    /// Net count.
     pub nets: usize,
-    /// Total wire count.
+    /// Wire count.
     pub wires: usize,
 }
 fn count(n: usize) -> String {
@@ -76,7 +76,7 @@ impl Document<'_> {
             .iter()
             .map(|n| n.signal.to_owned())
             .collect::<Vec<_>>();
-        domains.sort_unstable();
+        math::sort_slice(&mut domains, Ord::cmp);
         domains.dedup();
         let signals = if domains.is_empty() {
             "no wired signals".into()

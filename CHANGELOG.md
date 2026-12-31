@@ -4,6 +4,26 @@ All notable changes to `schemd-core` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-30
+
+This release makes the compiler faster and smaller. The public API is the same as in `0.4.0`.
+
+### Changed
+
+- Automatic placement checks groups of nearby parts together. It keeps the same placement order and charges the same comparison budget when a whole group can be skipped.
+- The router reuses its search buffers and indexes component bodies, labels and wire terminals. Net construction records each terminal on its first visit and preserves source order.
+- `check_label_overlaps` searches nearby parts and wires while keeping the same order for reported conflicts and suggested positions.
+- SVG and document JSON writers use fewer temporary strings. Standalone SVG rendering reuses decoded artwork for repeated symbols, including when different kinds alternate.
+- The build script packs SVG artwork with a reusable frequency table. The CLI and browser builds use more compact symbol data.
+- The router counts its work by grid cell and search step. Dense sheets that stopped with `routing work limit` in `0.4.0` compile now, and sheets with many curved wires compile faster.
+- `tools/sync.mjs` generates the compact symbol tables, and the parity workflow checks that `src/generated.rs` matches it.
+
+### Fixed
+
+- Bridge endpoints and the coordinates of parts are rounded to thousandths before they are written. The SVG and the document JSON could print a value such as `144.44400000000002`.
+- A part in a subcircuit whose position ends in half a thousandth is rounded as in `@schemd/core`. It could be 0.001 units off.
+- When separate straight wires touch, the error names the same line as `@schemd/core`: that of the later wire in the first pair in source order.
+
 ## [0.4.0] - 2026-12-28
 
 This release follows `@schemd/core` `1.11.0`, which changes how wires meet at a test point.

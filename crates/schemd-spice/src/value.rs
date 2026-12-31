@@ -135,18 +135,21 @@ fn trim_float(v: f64) -> String {
 
 /// Clean a `schemd` display label by removing LaTeX math delimiters and commands,
 /// preserving SI prefixes (`\mu` -> `u`, `\Omega` -> stripped).
-fn normalize_label(raw: &str) -> String {
+fn normalize_label(raw: &str) -> std::borrow::Cow<'_, str> {
     normalize_label_with(raw, "")
 }
 
 /// [`normalize_label`] with `ohm` written for every ohm sign.
-fn normalize_label_with(raw: &str, ohm: &str) -> String {
+fn normalize_label_with<'a>(raw: &'a str, ohm: &str) -> std::borrow::Cow<'a, str> {
     let s = raw.trim();
     // Strip wrapping $...$ if present.
     let s = s
         .strip_prefix('$')
         .and_then(|t| t.strip_suffix('$'))
         .unwrap_or(s);
+    if s.is_ascii() && !s.contains(['\\', '{', '}']) {
+        return std::borrow::Cow::Borrowed(s.trim());
+    }
     // Replace common LaTeX tokens before stripping braces.
     let mut out = s
         .replace("\\Omega", ohm)
@@ -161,7 +164,7 @@ fn normalize_label_with(raw: &str, ohm: &str) -> String {
         .replace(['Ω', 'Ω'], ohm)
         .replace(['µ', 'μ'], "u");
     out.retain(|c| c != '{' && c != '}');
-    out.trim().to_owned()
+    std::borrow::Cow::Owned(out.trim().to_owned())
 }
 
 /// Parse an engineering number from a `schemd` display label (e.g. `"10 k\Omega"`,
@@ -176,7 +179,7 @@ pub fn parse_schemd_value(label: &str) -> Option<EngineeringValue> {
         return None;
     }
     // Strip leading "DC" or "AC" if followed by whitespace.
-    let mut body = cleaned.as_str();
+    let mut body = cleaned.as_ref();
     if let Some((prefix, rest)) = body.split_once(char::is_whitespace) {
         if prefix.eq_ignore_ascii_case("dc") || prefix.eq_ignore_ascii_case("ac") {
             body = rest.trim_start();

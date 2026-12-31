@@ -2,8 +2,6 @@
 use super::*;
 use layout::Place;
 use parse::{endpoint, ident, placement, quoted, word};
-use std::collections::{HashMap, HashSet};
-use std::fmt::Write;
 
 /// Reusable storage for nested blocks. Flat input borrows the original source.
 /// Drop the returned document before reusing this compiler.
@@ -126,7 +124,7 @@ fn compile_inner<'a>(
             if scratch.len().saturating_add(size) > max.saturating_mul(3) {
                 return Err(err(Limit, *line, "expanded source limit"));
             }
-            writeln!(scratch, "{} {from} -> {to} {}", r.lead, r.tail).unwrap();
+            w!(scratch, "{} {from} -> {to} {}\n", r.lead, r.tail);
         } else if word(&mut rest).contains('.')
             && !s.split_whitespace().next().unwrap_or("").contains(':')
         {
@@ -144,7 +142,7 @@ fn compile_inner<'a>(
             {
                 return Err(err(Limit, *line, "expanded source limit"));
             }
-            writeln!(scratch, "{a} -> {b_end} {b}").unwrap();
+            w!(scratch, "{a} -> {b_end} {b}\n");
         } else {
             let id = s
                 .split_whitespace()
@@ -355,14 +353,14 @@ impl Expansion<'_> {
             }
             let mut out = format!("{kind}:{id}");
             if s.starts_with('"') {
-                write!(out, " \"{}\"", quoted(&mut s, line)?).unwrap()
+                w!(&mut out, " \"{}\"", quoted(&mut s, line)?);
             }
             match placement(&mut s, line)? {
-                Place::At(p) => write!(out, " at ({},{})", p.x + origin.x, p.y + origin.y).unwrap(),
+                Place::At(p) => w!(&mut out, " at ({},{})", p.x + origin.x, p.y + origin.y),
                 Place::Relative(rs) => {
                     for r in rs {
-                        write!(
-                            out,
+                        w!(
+                            &mut out,
                             " {} {}{prefix}{}",
                             r.kind,
                             if r.kind.starts_with("aligned-") {
@@ -371,22 +369,21 @@ impl Expansion<'_> {
                                 ""
                             },
                             r.id
-                        )
-                        .unwrap();
+                        );
                         if let Some(name) = r.port {
-                            write!(out, ".{name}").unwrap()
+                            w!(&mut out, ".{name}");
                         }
                         if let Some(gap) = r.gap {
-                            write!(out, " by {gap}").unwrap()
+                            w!(&mut out, " by {gap}");
                         }
                         if let Some(at) = r.at {
-                            write!(out, " at {at}").unwrap()
+                            w!(&mut out, " at {at}");
                         }
                     }
                 }
                 Place::Draft => {}
             }
-            write!(out, " {s}").unwrap();
+            w!(&mut out, " {s}");
             self.rows.push((line, out))
         }
         Ok(())

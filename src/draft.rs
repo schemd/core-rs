@@ -2,13 +2,18 @@ use super::*;
 use layout::{Place, Rect};
 
 const ORIGIN: f64 = 80.;
-const CLEAR: f64 = 30.;
+const BLOCK: usize = 32;
+#[derive(Default)]
+struct Placed {
+    parts: Vec<(usize, Rect)>,
+    bounds: Vec<Rect>,
+}
 fn beside(
     a: &Component<'_>,
     b: &Component<'_>,
     from: &str,
     to: &str,
-    down: &[(usize, Rect)],
+    down: &Placed,
     anchor: usize,
     work: &mut usize,
 ) -> Result<Option<Point>> {
@@ -39,11 +44,7 @@ fn beside(
             outward
         }
     }
-    let mut shape = b.rectangle();
-    shape.l -= CLEAR;
-    shape.r += CLEAR;
-    shape.t -= CLEAR;
-    shape.b += CLEAR;
+    let shape = b.rectangle().pad(30.);
     let mut distance = 100.;
     for _ in 0..8 {
         for _ in 0..=20 {
@@ -64,17 +65,27 @@ fn beside(
                 };
                 let r = shape.shift(p);
                 let mut hit = false;
-                for &(j, q) in down.iter().rev() {
+                let mut charge = |n| -> Result<()> {
                     *work = work
-                        .checked_sub(1)
+                        .checked_sub(n)
                         .ok_or_else(|| err(Limit, b.line, "draft comparison limit"))?;
-                    if r.hit(q) {
-                        hit = true;
-                        if j != anchor {
-                            farther = false;
-                            break;
+                    Ok(())
+                };
+                'scan: for (block, bounds) in down.parts.chunks(BLOCK).zip(&down.bounds).rev() {
+                    if !r.hit(*bounds) {
+                        charge(block.len())?;
+                        continue;
+                    }
+                    for &(j, q) in block.iter().rev() {
+                        charge(1)?;
+                        if r.hit(q) {
+                            hit = true;
+                            if j != anchor {
+                                farther = false;
+                                break 'scan;
+                            }
+                            farther = step == 0
                         }
-                        farther = step == 0
                     }
                 }
                 if !hit {
@@ -106,7 +117,7 @@ pub(super) fn apply(
     }
     let mut open: Vec<_> = places.iter().map(|p| matches!(p, Place::Draft)).collect();
     let mut queue = vec![];
-    let mut down = vec![];
+    let mut down = Placed::default();
     let mut all: Option<Rect> = None;
     let mut row: Option<Rect> = None;
     let mut seed = 0;
@@ -123,7 +134,12 @@ pub(super) fn apply(
     loop {
         for &i in &queue[settled..] {
             let r = parts[i].rectangle();
-            down.push((i, r));
+            if down.parts.len() % BLOCK == 0 {
+                down.bounds.push(r);
+            } else {
+                down.bounds.last_mut().unwrap().grow(r);
+            }
+            down.parts.push((i, r));
             all.get_or_insert(r).grow(r);
             row.get_or_insert(r).grow(r)
         }

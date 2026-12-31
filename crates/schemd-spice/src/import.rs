@@ -1,4 +1,5 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use crate::{Names, unique};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use schemd_core::{
     Compiler, ComponentKind, DiodeType, SchematicBuilder, SemanticColor, SourceType,
@@ -18,19 +19,8 @@ struct LogicalLine {
 
 #[derive(Debug, Clone)]
 enum ParsedElement {
-    Resistor {
-        raw_name: String,
-        n1: String,
-        n2: String,
-        value: String,
-    },
-    Capacitor {
-        raw_name: String,
-        n1: String,
-        n2: String,
-        value: String,
-    },
-    Inductor {
+    Passive {
+        kind: ComponentKind,
         raw_name: String,
         n1: String,
         n2: String,
@@ -120,7 +110,7 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
     // Pass 1: parse top-level cards, capturing `.model` types and `.subckt` port headers.
     let mut models: HashMap<String, String> = HashMap::new();
     let mut subckts: HashMap<String, Vec<String>> = HashMap::new();
-    let mut elements: Vec<ParsedElement> = Vec::new();
+    let mut elements = Vec::with_capacity(cards.len().min(4096));
     let mut title_override: Option<String> = None;
     let mut in_subckt_depth = 0usize;
     let params = collect_params(&cards, &mut warnings, &mut losses);
@@ -130,7 +120,7 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
         if trimmed.is_empty() || trimmed.starts_with('*') {
             continue;
         }
-        let tokens = if trimmed.starts_with('.') {
+        let tokens = if trimmed.starts_with('.') || !trimmed.contains(['{', '\'']) {
             tokenize_card(trimmed)
         } else {
             tokenize_card(&substitute_params(trimmed, &params))
@@ -218,58 +208,29 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
         };
 
         match first {
-            'R' => {
+            'R' | 'C' | 'L' => {
+                let (kind, name) = match first {
+                    'R' => (ComponentKind::Resistor, "resistor"),
+                    'C' => (ComponentKind::Capacitor, "capacitor"),
+                    _ => (ComponentKind::Inductor, "inductor"),
+                };
                 if tokens.len() < 4 {
                     errors.push(Diagnostic::error(
                         "malformed-element",
                         card.line,
-                        format!("resistor '{head}' requires 2 nodes and a value"),
+                        format!("{name} '{head}' requires 2 nodes and a value"),
                     ));
                     continue;
                 }
                 report_value(head, &tokens[3], card.line, &mut losses);
                 report_dropped(head, &tokens[4..], card.line, &mut losses);
-                elements.push(ParsedElement::Resistor {
-                    raw_name: head.to_owned(),
-                    n1: tokens[1].clone(),
-                    n2: tokens[2].clone(),
-                    value: tokens[3].clone(),
-                });
-            }
-            'C' => {
-                if tokens.len() < 4 {
-                    errors.push(Diagnostic::error(
-                        "malformed-element",
-                        card.line,
-                        format!("capacitor '{head}' requires 2 nodes and a value"),
-                    ));
-                    continue;
-                }
-                report_value(head, &tokens[3], card.line, &mut losses);
-                report_dropped(head, &tokens[4..], card.line, &mut losses);
-                elements.push(ParsedElement::Capacitor {
-                    raw_name: head.to_owned(),
-                    n1: tokens[1].clone(),
-                    n2: tokens[2].clone(),
-                    value: tokens[3].clone(),
-                });
-            }
-            'L' => {
-                if tokens.len() < 4 {
-                    errors.push(Diagnostic::error(
-                        "malformed-element",
-                        card.line,
-                        format!("inductor '{head}' requires 2 nodes and a value"),
-                    ));
-                    continue;
-                }
-                report_value(head, &tokens[3], card.line, &mut losses);
-                report_dropped(head, &tokens[4..], card.line, &mut losses);
-                elements.push(ParsedElement::Inductor {
-                    raw_name: head.to_owned(),
-                    n1: tokens[1].clone(),
-                    n2: tokens[2].clone(),
-                    value: tokens[3].clone(),
+                let mut fields = tokens.into_iter();
+                elements.push(ParsedElement::Passive {
+                    kind,
+                    raw_name: fields.next().unwrap(),
+                    n1: fields.next().unwrap(),
+                    n2: fields.next().unwrap(),
+                    value: fields.next().unwrap(),
                 });
             }
             'K' => {
@@ -532,11 +493,16 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
     // Pass 2: Pair coupled inductors (K cards) into two-winding transformers.
     let mut inductor_by_name: HashMap<String, usize> = HashMap::new();
     for (idx, el) in elements.iter().enumerate() {
-        if let ParsedElement::Inductor { raw_name, .. } = el {
+        if let ParsedElement::Passive {
+            kind: ComponentKind::Inductor,
+            raw_name,
+            ..
+        } = el
+        {
             inductor_by_name.insert(raw_name.to_ascii_lowercase(), idx);
         }
     }
-    let mut consumed_inductors: BTreeSet<usize> = BTreeSet::new();
+    let mut consumed_inductors = vec![false; elements.len()];
     let mut transformers: Vec<(String, usize, usize, f64, String)> = Vec::new();
     for el in &elements {
         if let ParsedElement::Coupling {
@@ -549,16 +515,22 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
         {
             match (inductor_by_name.get(l1), inductor_by_name.get(l2)) {
                 (Some(&i1), Some(&i2))
-                    if i1 != i2
-                        && !consumed_inductors.contains(&i1)
-                        && !consumed_inductors.contains(&i2) =>
+                    if i1 != i2 && !consumed_inductors[i1] && !consumed_inductors[i2] =>
                 {
-                    consumed_inductors.insert(i1);
-                    consumed_inductors.insert(i2);
+                    consumed_inductors[i1] = true;
+                    consumed_inductors[i2] = true;
                     let label = match (&elements[i1], &elements[i2]) {
                         (
-                            ParsedElement::Inductor { value: v1, .. },
-                            ParsedElement::Inductor { value: v2, .. },
+                            ParsedElement::Passive {
+                                kind: ComponentKind::Inductor,
+                                value: v1,
+                                ..
+                            },
+                            ParsedElement::Passive {
+                                kind: ComponentKind::Inductor,
+                                value: v2,
+                                ..
+                            },
                         ) => transformer_label(raw_name, v1, v2, *k, *line, &mut losses),
                         _ => continue,
                     };
@@ -592,7 +564,7 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
         .unwrap_or_else(|| "Imported SPICE circuit".to_owned());
 
     let mut builder = SchematicBuilder::new().title(title).auto_bounds();
-    let mut used_ids: BTreeSet<String> = BTreeSet::new();
+    let mut used_ids = Names::with_capacity(elements.len());
     let mut net_terminals: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
     let mut register_node = |raw_node: &str, comp_id: &str, port: &str| {
         let key = canonical_spice_node(raw_node);
@@ -605,8 +577,18 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
     // Emit merged transformers first (preserving deterministic order).
     for (raw_name, i1, i2, k, label) in &transformers {
         let (
-            ParsedElement::Inductor { n1: p1, n2: p2, .. },
-            ParsedElement::Inductor { n1: s1, n2: s2, .. },
+            ParsedElement::Passive {
+                kind: ComponentKind::Inductor,
+                n1: p1,
+                n2: p2,
+                ..
+            },
+            ParsedElement::Passive {
+                kind: ComponentKind::Inductor,
+                n1: s1,
+                n2: s2,
+                ..
+            },
         ) = (&elements[*i1], &elements[*i2])
         else {
             continue;
@@ -635,47 +617,27 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
     }
 
     for (idx, el) in elements.iter().enumerate() {
-        if consumed_inductors.contains(&idx) {
+        if consumed_inductors[idx] {
             continue;
         }
         match el {
             ParsedElement::Coupling { .. } => {}
-            ParsedElement::Resistor {
+            ParsedElement::Passive {
+                kind,
                 raw_name,
                 n1,
                 n2,
                 value,
-                ..
             } => {
-                let id = unique_id(raw_name, "R", &mut used_ids);
-                let label = format_imported_value(value, UnitKind::Ohm);
-                builder = builder.resistor(&id, |c| c.label(label).color(SemanticColor::Amber));
-                register_node(n1, &id, "in");
-                register_node(n2, &id, "out");
-            }
-            ParsedElement::Capacitor {
-                raw_name,
-                n1,
-                n2,
-                value,
-                ..
-            } => {
-                let id = unique_id(raw_name, "C", &mut used_ids);
-                let label = format_imported_value(value, UnitKind::Farad);
-                builder = builder.capacitor(&id, |c| c.label(label).color(SemanticColor::Cyan));
-                register_node(n1, &id, "in");
-                register_node(n2, &id, "out");
-            }
-            ParsedElement::Inductor {
-                raw_name,
-                n1,
-                n2,
-                value,
-                ..
-            } => {
-                let id = unique_id(raw_name, "L", &mut used_ids);
-                let label = format_imported_value(value, UnitKind::Henry);
-                builder = builder.inductor(&id, |c| c.label(label).color(SemanticColor::Purple));
+                let (prefix, unit, color) = match kind {
+                    ComponentKind::Resistor => ("R", UnitKind::Ohm, SemanticColor::Amber),
+                    ComponentKind::Capacitor => ("C", UnitKind::Farad, SemanticColor::Cyan),
+                    ComponentKind::Inductor => ("L", UnitKind::Henry, SemanticColor::Purple),
+                    _ => unreachable!("only R, C and L cards are passive"),
+                };
+                let id = unique_id(raw_name, prefix, &mut used_ids);
+                let label = format_imported_value(value, unit);
+                builder = builder.component(*kind, &id, |c| c.label(label).color(color));
                 register_node(n1, &id, "in");
                 register_node(n2, &id, "out");
             }
@@ -886,7 +848,7 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
                         .filter(|p| p.len() == nodes.len())
                         .cloned()
                         .unwrap_or_else(|| (1..=nodes.len()).map(|i| format!("P{i}")).collect());
-                    let mut used_pins = BTreeSet::new();
+                    let mut used_pins = Names::new();
                     let pins: Vec<String> = raw_pins
                         .iter()
                         .enumerate()
@@ -921,7 +883,7 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
     }
 
     // Emit orthogonal wires connecting every multi-terminal net.
-    let mut used_net_names: BTreeSet<String> = BTreeSet::new();
+    let mut used_net_names: HashSet<String> = HashSet::new();
     for (node_name, terms) in &net_terminals {
         if terms.len() < 2 {
             continue;
@@ -972,7 +934,7 @@ pub fn import_spice(source: &str, opts: &ImportOptions) -> Result<ImportOutput, 
         let mut compiler = Compiler::default();
         let doc = compiler.compile(&dsl)?;
 
-        let expected = canonical_groups_from_spice(&net_terminals);
+        let expected = canonical_groups_from_spice(net_terminals);
         let actual = canonical_groups_from_doc(&doc);
         if expected != actual {
             return Err(Error::Diagnostics(vec![Diagnostic::error(
@@ -1009,12 +971,14 @@ fn import_errors(strict: bool, mut errors: Vec<Diagnostic>, losses: Vec<Diagnost
 }
 
 fn canonical_groups_from_spice(
-    net_terminals: &BTreeMap<String, Vec<(String, String)>>,
-) -> BTreeSet<Vec<(String, String)>> {
-    let mut groups = BTreeSet::new();
-    for terms in net_terminals.values() {
-        let mut unique: Vec<(String, String)> = terms.clone();
-        unique.sort();
+    net_terminals: BTreeMap<String, Vec<(String, String)>>,
+) -> HashSet<Vec<(String, String)>> {
+    let mut groups = HashSet::new();
+    for mut unique in net_terminals.into_values() {
+        if unique.len() < 2 {
+            continue;
+        }
+        unique.sort_unstable();
         unique.dedup();
         if unique.len() >= 2 {
             groups.insert(unique);
@@ -1023,16 +987,16 @@ fn canonical_groups_from_spice(
     groups
 }
 
-fn canonical_groups_from_doc(doc: &schemd_core::Document<'_>) -> BTreeSet<Vec<(String, String)>> {
+fn canonical_groups_from_doc(doc: &schemd_core::Document<'_>) -> HashSet<Vec<(String, String)>> {
     let comps = doc.components();
-    let mut groups = BTreeSet::new();
+    let mut groups = HashSet::new();
     for net in doc.nets() {
         let mut terms: Vec<(String, String)> = net
             .terminals
             .iter()
             .map(|t| (comps[t.component].id.to_owned(), t.port.to_owned()))
             .collect();
-        terms.sort();
+        terms.sort_unstable();
         terms.dedup();
         if terms.len() >= 2 {
             groups.insert(terms);
@@ -1049,40 +1013,19 @@ fn format_imported_value(raw: &str, unit: UnitKind) -> String {
     }
 }
 
-fn unique_id(raw: &str, prefix: &str, used: &mut BTreeSet<String>) -> String {
-    let base = sanitize_schemd_ident(raw, prefix);
-    if used.insert(base.clone()) {
-        return base;
-    }
-    let mut n = 2usize;
-    loop {
-        let candidate = format!("{base}_{n}");
-        if used.insert(candidate.clone()) {
-            return candidate;
-        }
-        n += 1;
-    }
+fn unique_id(raw: &str, prefix: &str, used: &mut Names) -> String {
+    unique(sanitize_schemd_ident(raw, prefix), used, false)
 }
 
-fn sanitize_ic_pin(raw: &str, index: usize, used: &mut BTreeSet<String>) -> String {
+fn sanitize_ic_pin(raw: &str, index: usize, used: &mut Names) -> String {
     let mut base = sanitize_schemd_ident(raw, "P");
     if matches!(base.as_str(), "in" | "out") {
-        base = format!("p_{base}");
+        base.insert_str(0, "p_");
     }
     if base.is_empty() {
         base = format!("P{index}");
     }
-    if used.insert(base.clone()) {
-        return base;
-    }
-    let mut n = 2usize;
-    loop {
-        let candidate = format!("{base}_{n}");
-        if used.insert(candidate.clone()) {
-            return candidate;
-        }
-        n += 1;
-    }
+    unique(base, used, false)
 }
 
 /// Read a plain SPICE number: digits followed only by letters (scale suffix and
@@ -1127,6 +1070,9 @@ fn collect_params(
     let mut inlined: Vec<(String, usize, String)> = Vec::new();
     let mut depth = 0usize;
     for card in cards {
+        if !card.text.starts_with(['.', ',']) {
+            continue;
+        }
         let tokens = tokenize_card(&card.text);
         let Some(head) = tokens.first() else {
             continue;
@@ -1532,7 +1478,7 @@ fn is_connected_card(text: &str, others: &[LogicalLine]) -> bool {
         return false;
     }
 
-    let mut used: BTreeSet<String> = BTreeSet::from(["0".to_owned()]);
+    let mut used: HashSet<String> = HashSet::from(["0".to_owned()]);
     let mut has_parts = false;
     let mut subckt_depth = 0usize;
     for card in others {
@@ -1640,6 +1586,9 @@ fn strip_inline_comment(line: &str) -> &str {
 /// Tokenize a SPICE card, keeping expressions like `PULSE(0 5 0 1n 1n 5u 10u)` or
 /// `{2 * RV}` and assignments like `IC = 2` intact as a single token.
 fn tokenize_card(card: &str) -> Vec<String> {
+    if !card.contains(['(', '{', '\'', '"', ',', '=']) {
+        return card.split_whitespace().map(str::to_owned).collect();
+    }
     let mut tokens = Vec::new();
     let mut cur = String::new();
     let mut paren_depth = 0usize;

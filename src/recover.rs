@@ -1,80 +1,79 @@
 use super::*;
-use std::fmt::Write;
 
-/// A component recovered from a full-mode schemd SVG.
+/// Component recovered from a full-mode schemd SVG.
 #[derive(Debug)]
 pub struct RecoveredNode {
-    /// Component identifier.
+    /// Component ID.
     pub id: String,
-    /// Canonical component kind.
+    /// Canonical kind.
     pub kind: String,
-    /// Component display label.
+    /// Display label.
     pub label: String,
-    /// Recovered center coordinates.
+    /// Center coordinates.
     pub center: Point,
-    /// Original one-based source line.
+    /// Source line.
     pub line: usize,
-    /// Optional quarter-turn orientation string.
+    /// Orientation option.
     pub orientation: Option<String>,
-    /// Optional `fit` attribute value.
+    /// `fit` option.
     pub fit: Option<String>,
-    /// Recovered color token or CSS value.
+    /// Color token or CSS value.
     pub color: String,
 }
-/// A wire or relation recovered from a full-mode schemd SVG.
+/// Wire or relation recovered from a full-mode schemd SVG.
 #[derive(Debug)]
 pub struct RecoveredWire {
-    /// Source `component.port` endpoint.
+    /// Source endpoint.
     pub from: String,
-    /// Target `component.port` endpoint.
+    /// Target endpoint.
     pub to: String,
-    /// Original one-based source line.
+    /// Source line.
     pub line: usize,
-    /// Wire routing curve.
+    /// Curve mode.
     pub curve: Curve,
-    /// Recovered color token or CSS value.
+    /// Color token or CSS value.
     pub color: String,
-    /// Optional explicit net name.
+    /// Explicit net name.
     pub net: Option<String>,
-    /// Optional signal domain.
+    /// Signal domain.
     pub signal: Option<String>,
-    /// Optional bus width.
+    /// Bus width.
     pub width: Option<u16>,
-    /// Whether this wire branched from a trunk.
+    /// Trunk branch flag.
     pub trunk: bool,
-    /// Start and end marker names.
+    /// Start and end markers.
     pub markers: [String; 2],
 }
-/// A directed voltage or current reference recovered from a full-mode schemd SVG.
+/// Directed reference recovered from a full-mode schemd SVG.
 #[derive(Debug)]
 pub struct RecoveredAnnotation {
-    /// Quantity with its style or position.
+    /// Quantity and setting.
     pub quantity: Quantity,
-    /// Display label (empty if none was supplied).
+    /// Display label.
     pub label: String,
-    /// First `component.port` endpoint.
+    /// First endpoint.
     pub from: String,
-    /// Second `component.port` endpoint.
+    /// Second endpoint.
     pub to: String,
-    /// Original one-based source line.
+    /// Source line.
     pub line: usize,
-    /// Side requested in the source.
+    /// Requested side.
     pub side: AnnotationSide,
-    /// Recovered color token or CSS value.
+    /// Color token or CSS value.
     pub color: String,
 }
-/// Result of decompiling a full-mode schemd SVG via [`parse_schematic_svg`].
+/// Result of [`parse_schematic_svg`].
 #[derive(Debug)]
 pub struct Recovery {
-    /// Recovered component nodes.
+    /// Recovered nodes.
     pub components: Vec<RecoveredNode>,
-    /// Recovered wire connections.
+    /// Recovered connections.
     pub connections: Vec<RecoveredWire>,
-    /// Recovered directed voltage and current references.
+    /// Recovered references.
     pub annotations: Vec<RecoveredAnnotation>,
-    /// Reconstructed schemd DSL source.
+    /// Reconstructed DSL source.
     pub source: String,
-    /// Categories of source metadata not preserved in SVG attributes.
+    /// Metadata categories not preserved in SVG.
     pub lost: Vec<&'static str>,
 }
 fn attr<'a>(tag: &'a str, key: &str) -> Option<&'a str> {
@@ -99,26 +98,21 @@ fn unescape(s: &str) -> String {
     if !s.contains('&') {
         return s.to_owned();
     }
-    let mut out = String::with_capacity(s.len());
-    let mut rest = s;
+    let (mut out, mut rest) = (String::with_capacity(s.len()), s);
     while let Some(pos) = rest.find('&') {
         out.push_str(&rest[..pos]);
         rest = &rest[pos..];
-        let (ch, skip) = if rest.starts_with("&amp;") {
-            ('&', 5)
-        } else if rest.starts_with("&lt;") {
-            ('<', 4)
-        } else if rest.starts_with("&gt;") {
-            ('>', 4)
-        } else if rest.starts_with("&quot;") {
-            ('"', 6)
-        } else if rest.starts_with("&#39;") {
-            ('\'', 5)
-        } else if rest.starts_with("&apos;") {
-            ('\'', 6)
-        } else {
-            ('&', 1)
-        };
+        let (ch, skip) = [
+            ("&amp;", '&'),
+            ("&lt;", '<'),
+            ("&gt;", '>'),
+            ("&quot;", '"'),
+            ("&#39;", '\''),
+            ("&apos;", '\''),
+        ]
+        .into_iter()
+        .find(|(e, _)| rest.starts_with(e))
+        .map_or(('&', 1), |(e, c)| (c, e.len()));
         out.push(ch);
         rest = &rest[skip..];
     }
@@ -221,15 +215,15 @@ pub fn parse_schematic_svg(svg: &str) -> Result<Recovery> {
             };
             let orientation = data("data-orientation");
             let fit = data("data-fit");
-            write!(source, "{kind}:{id}").unwrap();
+            w!(&mut source, "{kind}:{id}");
             if !label.is_empty() {
-                write!(source, " \"{label}\"").unwrap()
+                w!(&mut source, " \"{label}\"");
             }
-            write!(source, " at ({x}, {y}) {color}").unwrap();
+            w!(&mut source, " at ({x}, {y}) {color}");
             if let Some(v) = &orientation {
-                write!(source, " [orientation={v}]").unwrap()
+                w!(&mut source, " [orientation={v}]");
             } else if let Some(v) = &fit {
-                write!(source, " [fit={v}]").unwrap()
+                w!(&mut source, " [fit={v}]");
             }
             source.push('\n');
             components.push(RecoveredNode {
@@ -313,7 +307,7 @@ pub fn parse_schematic_svg(svg: &str) -> Result<Recovery> {
     }
     // Wires that lie on each other are painted by color, and a trunk needs the order of the source. The id of a trace has its
     // place there. The line does not suffice, as every instance of a subcircuit has the same lines.
-    connections.sort_by_key(|w: &(usize, RecoveredWire)| w.0);
+    math::sort_by_cached_key(&mut connections, |w: &(usize, RecoveredWire)| w.0);
     let connections: Vec<_> = connections.into_iter().map(|w| w.1).collect();
     let mut lost = vec!["component-variant"];
     if connections.iter().any(|w| w.net.is_some()) {
@@ -338,15 +332,14 @@ pub fn parse_schematic_svg(svg: &str) -> Result<Recovery> {
                 opts.push(format!("marker-{k}={v}"))
             }
         }
-        writeln!(
-            source,
-            "{} -> {} {}{}",
+        w!(
+            &mut source,
+            "{} -> {} {}{}\n",
             w.from,
             w.to,
             w.color,
             format::bracket(&opts)
-        )
-        .unwrap()
+        );
     }
     if !annotations.is_empty() {
         source.push('\n')

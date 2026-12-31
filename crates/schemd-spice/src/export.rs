@@ -1,4 +1,6 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use crate::{Names, unique};
+use std::borrow::Cow;
+use std::collections::HashMap;
 use std::fmt::Write;
 
 use schemd_core::{Compiler, Component, Document, Family};
@@ -25,7 +27,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
     let nets = doc.nets();
 
     // 1. Build terminal -> net_index lookup.
-    let mut term_to_net: HashMap<(usize, &str), usize> = HashMap::new();
+    let mut term_to_net = HashMap::with_capacity(doc.wires().len() * 2);
     for (net_idx, net) in nets.iter().enumerate() {
         for t in &net.terminals {
             term_to_net.insert((t.component, t.port), net_idx);
@@ -34,9 +36,12 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
 
     // 2. Assign deterministic SPICE node names to every net. `used_node_names`
     // holds canonical forms, so names that SPICE reads as one node collide.
-    let mut node_map: BTreeMap<usize, String> = BTreeMap::new();
-    let mut used_node_names: BTreeSet<String> = BTreeSet::new();
-    used_node_names.insert("0".to_owned());
+    let mut node_map = vec![String::new(); nets.len()];
+    let mut has_reference_net = false;
+    // Reserve both spellings. Their suffixes (0_2 and GND_2) are distinct.
+    let mut used_node_names = Names::with_capacity(nets.len() + 2);
+    used_node_names.insert("0".to_owned(), 2);
+    used_node_names.insert("gnd".to_owned(), 2);
 
     // First pass: ground nets -> "0".
     for (net_idx, net) in nets.iter().enumerate() {
@@ -45,16 +50,15 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
             .iter()
             .any(|t| components[t.component].kind == "ground");
         if has_ground {
-            node_map.insert(net_idx, "0".to_owned());
+            node_map[net_idx].push('0');
+            has_reference_net = true;
         }
     }
 
-    // Without a ground symbol, the first net named `GND` is the reference node.
-    let mut has_reference_net = !node_map.is_empty();
-
     // Second pass: explicitly named nets and power-rail nets.
+    // Without a ground symbol, the first net named `GND` is the reference node.
     for (net_idx, net) in nets.iter().enumerate() {
-        if node_map.contains_key(&net_idx) {
+        if !node_map[net_idx].is_empty() {
             continue;
         }
         let candidate = if let Some(name) = net.name {
@@ -79,23 +83,26 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                 has_reference_net = true;
                 base
             } else {
-                uniquify_name(&base, &mut used_node_names, canonical_spice_node)
+                unique(base, &mut used_node_names, true)
             };
-            node_map.insert(net_idx, name);
+            node_map[net_idx] = name;
         }
     }
 
     // Third pass: remaining nets -> N001, N002, ...
     let mut next_net_num = 1usize;
-    for net_idx in 0..nets.len() {
-        if node_map.contains_key(&net_idx) {
+    for slot in &mut node_map {
+        if !slot.is_empty() {
             continue;
         }
         loop {
             let name = format!("N{next_net_num:03}");
             next_net_num += 1;
-            if used_node_names.insert(canonical_spice_node(&name)) {
-                node_map.insert(net_idx, name);
+            if let std::collections::hash_map::Entry::Vacant(e) =
+                used_node_names.entry(name.to_ascii_lowercase())
+            {
+                e.insert(2);
+                *slot = name;
                 break;
             }
         }
@@ -104,19 +111,24 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
     // Helper state for element emission.
     let mut warnings = Vec::new();
     let mut errors = Vec::new();
-    let mut lines: Vec<String> = Vec::new();
-    let mut models_used: BTreeSet<&'static str> = BTreeSet::new();
-    let mut used_refs: BTreeSet<String> = BTreeSet::new();
-    let mut driven_power_nets: BTreeSet<String> = BTreeSet::new();
+
+    // There are only a handful of built-in models. Keep them sorted and
+    // store each once even for decks with thousands of identical devices.
+    let mut models_used = Vec::new();
+    let mut use_model = |model: &'static str| {
+        if let Err(i) = models_used.binary_search(&model) {
+            models_used.insert(i, model);
+        }
+    };
+    let mut used_refs = Names::with_capacity(components.len());
+    let mut driven_power_nets = vec![false; nets.len()];
 
     // Track nets already driven by an explicit voltage/current source so we
     // don't emit duplicate power-rail sources.
     for (idx, comp) in components.iter().enumerate() {
         if comp.kind == "source" {
             if let Some(&net_idx) = term_to_net.get(&(idx, "positive")) {
-                if let Some(node) = node_map.get(&net_idx) {
-                    driven_power_nets.insert(node.clone());
-                }
+                driven_power_nets[net_idx] = true;
             }
         }
     }
@@ -132,18 +144,37 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
         }
     };
 
-    // 3. Emit SPICE cards for every component in source order.
+    // Stream cards in source order.
+    let mut deck = String::with_capacity(components.len() * 36 + 128);
+    let title = opts
+        .title
+        .as_deref()
+        .unwrap_or_else(|| doc.title())
+        .replace(['\r', '\n'], " ");
+    writeln!(deck, "* {title}").unwrap();
+    let dialect_name = match opts.dialect {
+        SpiceDialect::NgSpice => "ngspice",
+        SpiceDialect::LtSpice => "ltspice",
+    };
+    writeln!(
+        deck,
+        "* Generated by schemd-spice {} ({dialect_name})",
+        env!("CARGO_PKG_VERSION")
+    )
+    .unwrap();
+    writeln!(deck).unwrap();
+
     for (idx, comp) in components.iter().enumerate() {
-        let mut pin = |port: &str, report: &mut dyn FnMut(Diagnostic)| -> String {
+        let mut pin = |port: &str, report: &mut dyn FnMut(Diagnostic)| {
             if let Some(&net_idx) = term_to_net.get(&(idx, port)) {
-                node_map[&net_idx].clone()
+                Cow::Borrowed(node_map[net_idx].as_str())
             } else {
                 let base = format!(
                     "NC_{}_{}",
                     sanitize_spice_token(comp.id, "C"),
                     sanitize_spice_token(port, "P")
                 );
-                let floating = uniquify_name(&base, &mut used_node_names, canonical_spice_node);
+                let floating = unique(base, &mut used_node_names, true);
                 report(
                     Diagnostic::warning(
                         "floating-pin",
@@ -155,7 +186,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                     )
                     .with_hint("wire this terminal to a net or ground"),
                 );
-                floating
+                Cow::Owned(floating)
             }
         };
         match comp.kind {
@@ -164,13 +195,13 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                 // If a power rail carries a parseable voltage (e.g. "+5V", "3.3V")
                 // and no explicit source drives that net, emit a DC supply source.
                 if let Some(&net_idx) = term_to_net.get(&(idx, "in")) {
-                    let node = node_map[&net_idx].clone();
-                    if canonical_spice_node(&node) != "0" && !driven_power_nets.contains(&node) {
+                    let node = &node_map[net_idx];
+                    if canonical_spice_node(node) != "0" && !driven_power_nets[net_idx] {
                         if let Some(val) = parse_schemd_value(comp.label) {
                             check_unit(comp, VOLT, &mut report);
                             let r = unique_spice_ref('V', comp.id, &mut used_refs);
-                            lines.push(format!("{r} {node} 0 DC {}", val.to_spice()));
-                            driven_power_nets.insert(node);
+                            writeln!(deck, "{r} {node} 0 DC {}", val.to_spice()).unwrap();
+                            driven_power_nets[net_idx] = true;
                         }
                     }
                 }
@@ -182,8 +213,8 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                     "in"
                 };
                 if let Some(&net_idx) = term_to_net.get(&(idx, port_name)) {
-                    let node = &node_map[&net_idx];
-                    lines.push(format!("* {} {} -> node {}", comp.kind, comp.id, node));
+                    let node = &node_map[net_idx];
+                    writeln!(deck, "* {} {} -> node {}", comp.kind, comp.id, node).unwrap();
                 }
             }
             "resistor" => {
@@ -192,27 +223,29 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                 let n2 = pin("out", &mut report);
                 let val = extract_passive_value(comp, "1k", OHM, &mut report);
                 if comp.option("type").is_some_and(|t| t != "fixed") {
-                    lines.push(format!(
+                    writeln!(
+                        deck,
                         "* {} is a {} resistor modeled as fixed resistance",
                         comp.id,
                         comp.option("type").unwrap_or("fixed")
-                    ));
+                    )
+                    .unwrap();
                 }
-                lines.push(format!("{r} {n1} {n2} {val}"));
+                writeln!(deck, "{r} {n1} {n2} {val}").unwrap();
             }
             "capacitor" => {
                 let c = unique_spice_ref('C', comp.id, &mut used_refs);
                 let n1 = pin("in", &mut report);
                 let n2 = pin("out", &mut report);
                 let val = extract_passive_value(comp, "1u", FARAD, &mut report);
-                lines.push(format!("{c} {n1} {n2} {val}"));
+                writeln!(deck, "{c} {n1} {n2} {val}").unwrap();
             }
             "inductor" => {
                 let l = unique_spice_ref('L', comp.id, &mut used_refs);
                 let n1 = pin("in", &mut report);
                 let n2 = pin("out", &mut report);
                 let val = extract_passive_value(comp, "1m", HENRY, &mut report);
-                lines.push(format!("{l} {n1} {n2} {val}"));
+                writeln!(deck, "{l} {n1} {n2} {val}").unwrap();
             }
             "transformer" => {
                 let base = sanitize_spice_token(comp.id, "T");
@@ -250,14 +283,14 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                 } else {
                     "0.99"
                 };
-                lines.push(format!("{lp_ref} {p_in} {p_out} {lp_val}"));
+                writeln!(deck, "{lp_ref} {p_in} {p_out} {lp_val}").unwrap();
                 if comp.option("dots") == Some("opposite") {
                     // Swap secondary winding polarity for opposite dot orientation.
-                    lines.push(format!("{ls_ref} {s_out} {s_in} {ls_val}"));
+                    writeln!(deck, "{ls_ref} {s_out} {s_in} {ls_val}").unwrap();
                 } else {
-                    lines.push(format!("{ls_ref} {s_in} {s_out} {ls_val}"));
+                    writeln!(deck, "{ls_ref} {s_in} {s_out} {ls_val}").unwrap();
                 }
-                lines.push(format!("{k_ref} {lp_ref} {ls_ref} {k_mag}"));
+                writeln!(deck, "{k_ref} {lp_ref} {ls_ref} {k_mag}").unwrap();
             }
             "diode" => {
                 let ty = comp.option("type").unwrap_or("standard");
@@ -273,7 +306,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         )
                         .with_hint("model SCR/TRIAC devices with an explicit .subckt"),
                     );
-                    lines.push(format!("* Skipped diode:{id} [type={ty}]", id = comp.id));
+                    writeln!(deck, "* Skipped diode:{id} [type={ty}]", id = comp.id).unwrap();
                     continue;
                 }
                 let d = unique_spice_ref('D', comp.id, &mut used_refs);
@@ -285,8 +318,8 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                     "led" => "D_LED",
                     _ => "D_STD",
                 };
-                models_used.insert(model);
-                lines.push(format!("{d} {anode} {cathode} {model}"));
+                use_model(model);
+                writeln!(deck, "{d} {anode} {cathode} {model}").unwrap();
             }
             "transistor" => {
                 let ty = comp.option("type").unwrap_or("npn");
@@ -297,8 +330,8 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         let b = pin("base", &mut report);
                         let e = pin("emitter", &mut report);
                         let model = if ty == "pnp" { "Q_PNP" } else { "Q_NPN" };
-                        models_used.insert(model);
-                        lines.push(format!("{q} {c} {b} {e} {model}"));
+                        use_model(model);
+                        writeln!(deck, "{q} {c} {b} {e} {model}").unwrap();
                     }
                     "nmos" | "pmos" => {
                         let m = unique_spice_ref('M', comp.id, &mut used_refs);
@@ -306,8 +339,8 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         let g = pin("gate", &mut report);
                         let s = pin("source", &mut report);
                         let model = if ty == "pmos" { "M_PMOS" } else { "M_NMOS" };
-                        models_used.insert(model);
-                        lines.push(format!("{m} {d} {g} {s} {s} {model}"));
+                        use_model(model);
+                        writeln!(deck, "{m} {d} {g} {s} {s} {model}").unwrap();
                     }
                     "njfet" | "pjfet" => {
                         let j = unique_spice_ref('J', comp.id, &mut used_refs);
@@ -315,8 +348,8 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         let g = pin("gate", &mut report);
                         let s = pin("source", &mut report);
                         let model = if ty == "pjfet" { "J_PJFET" } else { "J_NJFET" };
-                        models_used.insert(model);
-                        lines.push(format!("{j} {d} {g} {s} {model}"));
+                        use_model(model);
+                        writeln!(deck, "{j} {d} {g} {s} {model}").unwrap();
                     }
                     _ => {
                         report(
@@ -330,7 +363,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                             )
                             .with_hint("model IGBT devices with a vendor .subckt"),
                         );
-                        lines.push(format!("* Skipped transistor:{} [type={ty}]", comp.id));
+                        writeln!(deck, "* Skipped transistor:{} [type={ty}]", comp.id).unwrap();
                     }
                 }
             }
@@ -342,14 +375,14 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         let p = pin("positive", &mut report);
                         let n = pin("negative", &mut report);
                         let spec = extract_source_spec(comp, "DC", "5", VOLT, &mut report);
-                        lines.push(format!("{v} {p} {n} {spec}"));
+                        writeln!(deck, "{v} {p} {n} {spec}").unwrap();
                     }
                     "voltage-ac" => {
                         let v = unique_spice_ref('V', comp.id, &mut used_refs);
                         let p = pin("positive", &mut report);
                         let n = pin("negative", &mut report);
                         let spec = extract_source_spec(comp, "AC", "1", VOLT, &mut report);
-                        lines.push(format!("{v} {p} {n} {spec}"));
+                        writeln!(deck, "{v} {p} {n} {spec}").unwrap();
                     }
                     "voltage-pulse" => {
                         let v = unique_spice_ref('V', comp.id, &mut used_refs);
@@ -375,21 +408,21 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                             ));
                             "PULSE(0 5 0 1n 1n 5u 10u)".to_owned()
                         };
-                        lines.push(format!("{v} {p} {n} {spec}"));
+                        writeln!(deck, "{v} {p} {n} {spec}").unwrap();
                     }
                     "current-dc" => {
                         let i = unique_spice_ref('I', comp.id, &mut used_refs);
                         let p = pin("positive", &mut report);
                         let n = pin("negative", &mut report);
                         let spec = extract_source_spec(comp, "DC", "1m", AMP, &mut report);
-                        lines.push(format!("{i} {p} {n} {spec}"));
+                        writeln!(deck, "{i} {p} {n} {spec}").unwrap();
                     }
                     "current-ac" => {
                         let i = unique_spice_ref('I', comp.id, &mut used_refs);
                         let p = pin("positive", &mut report);
                         let n = pin("negative", &mut report);
                         let spec = extract_source_spec(comp, "AC", "1m", AMP, &mut report);
-                        lines.push(format!("{i} {p} {n} {spec}"));
+                        writeln!(deck, "{i} {p} {n} {spec}").unwrap();
                     }
                     "vcvs" => {
                         let e = unique_spice_ref('E', comp.id, &mut used_refs);
@@ -398,7 +431,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         let cp = pin("control-positive", &mut report);
                         let cn = pin("control-negative", &mut report);
                         let gain = extract_passive_value(comp, "1", NO_UNIT, &mut report);
-                        lines.push(format!("{e} {p} {n} {cp} {cn} {gain}"));
+                        writeln!(deck, "{e} {p} {n} {cp} {cn} {gain}").unwrap();
                     }
                     "vccs" => {
                         let g = unique_spice_ref('G', comp.id, &mut used_refs);
@@ -407,7 +440,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         let cp = pin("control-positive", &mut report);
                         let cn = pin("control-negative", &mut report);
                         let gm = extract_passive_value(comp, "1m", SIEMENS, &mut report);
-                        lines.push(format!("{g} {p} {n} {cp} {cn} {gm}"));
+                        writeln!(deck, "{g} {p} {n} {cp} {cn} {gm}").unwrap();
                     }
                     "ccvs" | "cccs" => {
                         let vsense =
@@ -420,8 +453,8 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         let gain = extract_passive_value(comp, "1", unit, &mut report);
                         let prefix = if ty == "ccvs" { 'H' } else { 'F' };
                         let elem = unique_spice_ref(prefix, comp.id, &mut used_refs);
-                        lines.push(format!("{vsense} {cp} {cn} DC 0"));
-                        lines.push(format!("{elem} {p} {n} {vsense} {gain}"));
+                        writeln!(deck, "{vsense} {cp} {cn} DC 0").unwrap();
+                        writeln!(deck, "{elem} {p} {n} {vsense} {gain}").unwrap();
                     }
                     _ => {
                         report(Diagnostic::warning(
@@ -438,14 +471,16 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                 let out = pin("out", &mut report);
                 if opts.include_models {
                     let x = unique_spice_ref('X', comp.id, &mut used_refs);
-                    models_used.insert("SCHEMD_OPAMP");
-                    lines.push(format!("{x} {inp} {inm} {out} SCHEMD_OPAMP"));
+                    use_model("SCHEMD_OPAMP");
+                    writeln!(deck, "{x} {inp} {inm} {out} SCHEMD_OPAMP").unwrap();
                 } else {
                     let e = unique_spice_ref('E', comp.id, &mut used_refs);
-                    lines.push(format!(
+                    writeln!(
+                        deck,
                         "{e} {out} 0 {inp} {inm} {}",
                         format_spice_number(opts.default_opamp_gain)
-                    ));
+                    )
+                    .unwrap();
                 }
             }
             "switch" => {
@@ -455,13 +490,13 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                         let r = unique_spice_ref('R', comp.id, &mut used_refs);
                         let n1 = pin("in", &mut report);
                         let n2 = pin("out", &mut report);
-                        lines.push(format!("{r} {n1} {n2} 1G ; open switch {}", comp.id));
+                        writeln!(deck, "{r} {n1} {n2} 1G ; open switch {}", comp.id).unwrap();
                     }
                     "spst-closed" | "pushbutton-nc" => {
                         let r = unique_spice_ref('R', comp.id, &mut used_refs);
                         let n1 = pin("in", &mut report);
                         let n2 = pin("out", &mut report);
-                        lines.push(format!("{r} {n1} {n2} 1m ; closed switch {}", comp.id));
+                        writeln!(deck, "{r} {n1} {n2} 1m ; closed switch {}", comp.id).unwrap();
                     }
                     _ => {
                         report(Diagnostic::warning(
@@ -472,7 +507,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                                 comp.id
                             ),
                         ));
-                        lines.push(format!("* Skipped switch:{} [type={ty}]", comp.id));
+                        writeln!(deck, "* Skipped switch:{} [type={ty}]", comp.id).unwrap();
                     }
                 }
             }
@@ -480,11 +515,13 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                 let r = unique_spice_ref('R', comp.id, &mut used_refs);
                 let n1 = pin("in", &mut report);
                 let n2 = pin("out", &mut report);
-                lines.push(format!(
+                writeln!(
+                    deck,
                     "{r} {n1} {n2} 1m ; {} {}",
                     comp.option("type").unwrap_or("fuse"),
                     comp.id
-                ));
+                )
+                .unwrap();
             }
             "meter" => {
                 let ty = comp.option("type").unwrap_or("voltmeter");
@@ -492,10 +529,10 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                 let n2 = pin("out", &mut report);
                 if ty == "ammeter" {
                     let v = unique_spice_ref('V', comp.id, &mut used_refs);
-                    lines.push(format!("{v} {n1} {n2} DC 0 ; ammeter {}", comp.id));
+                    writeln!(deck, "{v} {n1} {n2} DC 0 ; ammeter {}", comp.id).unwrap();
                 } else {
                     let r = unique_spice_ref('R', comp.id, &mut used_refs);
-                    lines.push(format!("{r} {n1} {n2} 1G ; voltmeter {}", comp.id));
+                    writeln!(deck, "{r} {n1} {n2} 1G ; voltmeter {}", comp.id).unwrap();
                 }
             }
             "load" => {
@@ -509,7 +546,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                 let n1 = pin("in", &mut report);
                 let n2 = pin("out", &mut report);
                 let val = extract_passive_value(comp, default_r, OHM, &mut report);
-                lines.push(format!("{r} {n1} {n2} {val} ; {ty} load {}", comp.id));
+                writeln!(deck, "{r} {n1} {n2} {val} ; {ty} load {}", comp.id).unwrap();
             }
             _ => {
                 let reason = match comp.family {
@@ -526,7 +563,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
                     Diagnostic::warning("unsupported-kind", comp.line, reason)
                         .with_hint("remove non-SPICE components or disable strict mode"),
                 );
-                lines.push(format!("* Skipped {}:{}", comp.kind, comp.id));
+                writeln!(deck, "* Skipped {}:{}", comp.kind, comp.id).unwrap();
             }
         }
     }
@@ -535,30 +572,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
         return Err(Error::Diagnostics(errors));
     }
 
-    // 4. Assemble final deterministic SPICE deck.
-    let mut out = String::new();
-    let title = opts
-        .title
-        .as_deref()
-        .unwrap_or_else(|| doc.title())
-        .replace(['\r', '\n'], " ");
-    writeln!(out, "* {title}").unwrap();
-    let dialect_name = match opts.dialect {
-        SpiceDialect::NgSpice => "ngspice",
-        SpiceDialect::LtSpice => "ltspice",
-    };
-    writeln!(
-        out,
-        "* Generated by schemd-spice {} ({dialect_name})",
-        env!("CARGO_PKG_VERSION")
-    )
-    .unwrap();
-    writeln!(out).unwrap();
-
-    for line in &lines {
-        writeln!(out, "{line}").unwrap();
-    }
-
+    let mut out = deck;
     if opts.include_models && !models_used.is_empty() {
         writeln!(out).unwrap();
         writeln!(out, "* Default device models").unwrap();
@@ -573,7 +587,7 @@ pub fn export_document(doc: &Document<'_>, opts: &ExportOptions) -> Result<Expor
     Ok(ExportOutput {
         netlist: out,
         warnings,
-        node_map,
+        node_map: node_map.into_iter().enumerate().collect(),
     })
 }
 
@@ -732,7 +746,7 @@ fn emit_model_card(out: &mut String, name: &str, opamp_gain: f64) {
     }
 }
 
-fn unique_spice_ref(prefix: char, id: &str, used: &mut BTreeSet<String>) -> String {
+fn unique_spice_ref(prefix: char, id: &str, used: &mut Names) -> String {
     let clean = sanitize_spice_token(id, "X");
     let base = if clean
         .as_bytes()
@@ -744,21 +758,5 @@ fn unique_spice_ref(prefix: char, id: &str, used: &mut BTreeSet<String>) -> Stri
         format!("{prefix}_{clean}")
     };
     // SPICE device names are case-insensitive, but `gnd` is not special in them.
-    uniquify_name(&base, used, str::to_ascii_lowercase)
-}
-
-/// Return `base`, or `base` with the first free numeric suffix, such that its
-/// `canonical` form is not in `used` yet, and record that form.
-fn uniquify_name(base: &str, used: &mut BTreeSet<String>, canonical: fn(&str) -> String) -> String {
-    if used.insert(canonical(base)) {
-        return base.to_owned();
-    }
-    let mut n = 2usize;
-    loop {
-        let candidate = format!("{base}_{n}");
-        if used.insert(canonical(&candidate)) {
-            return candidate;
-        }
-        n += 1;
-    }
+    unique(base, used, true)
 }

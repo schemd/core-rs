@@ -1,12 +1,13 @@
 use super::*;
 use layout::{Place, Relation};
 use net::Link;
-use std::collections::HashMap;
 
 pub(crate) fn ident(s: &str, port: bool) -> bool {
-    s.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
-        && s.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_') || (port && b == b'+'))
+    let bytes = s.as_bytes();
+    bytes.first().is_some_and(u8::is_ascii_alphabetic)
+        && bytes
+            .iter()
+            .all(|&b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_') || (port && b == b'+'))
 }
 pub(crate) fn decimal(s: &str) -> Option<f64> {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
@@ -19,6 +20,18 @@ pub(crate) fn decimal(s: &str) -> Option<f64> {
     } else {
         None
     }
+}
+// Match parseMilli even when a decimal tie rounds down in binary (128.0005).
+fn coordinate(s: &str) -> Option<f64> {
+    let Some((whole, frac)) = s.split_once('.').filter(|(_, f)| f.len() > 3) else {
+        return decimal(s).map(milli);
+    };
+    let whole = decimal(whole)?;
+    if !frac.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let units = frac[..3].parse::<u16>().ok()? + u16::from(frac.as_bytes()[3] >= b'5');
+    Some((whole * 1000. + f64::from(units).copysign(whole)) / 1000. + 0.)
 }
 pub(super) fn word<'a>(s: &mut &'a str) -> &'a str {
     let end = s.find(char::is_whitespace).unwrap_or(s.len());
@@ -115,12 +128,23 @@ fn attrs(mut s: &str, line: usize, wire: bool) -> Result<Attrs<'_>> {
     Ok(out)
 }
 pub(super) fn valid_color(s: &str) -> bool {
-    let token = s.strip_prefix('#').unwrap_or(s);
-    if s.starts_with('#') && token.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return matches!(token.len(), 3 | 4 | 6 | 8);
-    }
-    if token.len() <= 64 && ident(token, false) && !token.contains('_') {
-        return true;
+    let (hash, token) = match s.strip_prefix('#') {
+        Some(t) => (true, t),
+        None => (false, s),
+    };
+    let bytes = token.as_bytes();
+    if let Some(&first) = bytes.first() {
+        if hash && bytes.iter().all(u8::is_ascii_hexdigit) {
+            return matches!(bytes.len(), 3 | 4 | 6 | 8);
+        }
+        if first.is_ascii_alphabetic()
+            && bytes.len() <= 64
+            && bytes
+                .iter()
+                .all(|&b| b.is_ascii_alphanumeric() || b == b'-')
+        {
+            return true;
+        }
     }
     let Some((name, body)) = s.strip_suffix(')').and_then(|v| v.split_once('(')) else {
         return false;
@@ -136,36 +160,21 @@ pub(super) fn valid_color(s: &str) -> bool {
     let (main, alpha) = body
         .split_once('/')
         .map_or((body, None), |(a, b)| (a, Some(b.trim())));
-    let mut buf = [""; 4];
-    let mut len = 0usize;
-    if comma {
-        for part in main.split(',') {
-            if len == 4 {
-                return false;
-            }
-            buf[len] = part.trim();
-            len += 1;
-        }
+    let mut parts: Vec<&str> = if comma {
+        main.split(',').map(str::trim).collect()
     } else {
-        for part in main.split_whitespace() {
-            if len == 4 {
-                return false;
-            }
-            buf[len] = part;
-            len += 1;
-        }
-    }
+        main.split_whitespace().collect()
+    };
     if let Some(a) = alpha {
-        if len != 3 {
+        if parts.len() != 3 {
             return false;
         }
-        buf[3] = a;
-        len = 4;
+        parts.push(a);
     }
-    if !(3..=4).contains(&len) || (!comma && len == 4 && alpha.is_none()) {
+    if !(3..=4).contains(&parts.len()) || (!comma && parts.len() == 4 && alpha.is_none()) {
         return false;
     }
-    buf[..len].iter().enumerate().all(|(i, &v)| {
+    parts.iter().enumerate().all(|(i, &v)| {
         if hsl && i == 0 {
             return ["deg", "turn", "grad", "rad", ""]
                 .iter()
@@ -218,22 +227,19 @@ pub(super) fn endpoint(s: &str, line: usize) -> Result<(&str, &str)> {
 }
 pub(super) fn placement<'a>(s: &mut &'a str, line: usize) -> Result<Place<'a>> {
     let bad = || err(Syntax, line, "invalid placement");
-    if s.strip_prefix("at")
-        .is_some_and(|t| t.starts_with(char::is_whitespace))
-    {
-        word(s);
-        let (coords, rest) = s
-            .strip_prefix('(')
-            .and_then(|v| v.split_once(')'))
-            .ok_or_else(bad)?;
-        let (x, y) = coords.split_once(',').ok_or_else(bad)?;
-        let x = decimal(x.trim()).ok_or_else(bad)?;
-        let y = decimal(y.trim()).ok_or_else(bad)?;
-        *s = rest.trim_start();
-        return Ok(Place::At(Point {
-            x: milli(x),
-            y: milli(y),
-        }));
+    if let Some(after_at) = s.strip_prefix("at") {
+        if after_at.starts_with(char::is_whitespace) {
+            let after_ws = after_at.trim_start();
+            let (coords, rest) = after_ws
+                .strip_prefix('(')
+                .and_then(|v| v.split_once(')'))
+                .ok_or_else(bad)?;
+            let (x, y) = coords.split_once(',').ok_or_else(bad)?;
+            let x = coordinate(x.trim()).ok_or_else(bad)?;
+            let y = coordinate(y.trim()).ok_or_else(bad)?;
+            *s = rest.trim_start();
+            return Ok(Place::At(Point { x, y }));
+        }
     }
     let mut rels = Vec::new();
     loop {
@@ -380,12 +386,13 @@ fn parse_line<'a>(
         }
         return annotations::parse(raw, line).map(ParsedLine::Annotation);
     }
-    let head = s.split_whitespace().next().unwrap_or("");
+    let head = word(&mut s);
     if head.contains('.') && !head.contains(':') {
         if links_len >= limits.connections {
             return Err(err(Limit, line, "connection limit"));
         }
-        let (from, to) = s.split_once("->").ok_or_else(|| {
+        let trimmed = raw.trim();
+        let (from, to) = trimmed.split_once("->").ok_or_else(|| {
             let (c0, c1) = diagnostics::slice_span(raw, head);
             err(Syntax, line, "expected ->")
                 .with_subcode(Subcode::InvalidSource)
@@ -403,7 +410,7 @@ fn parse_line<'a>(
             attrs,
         }));
     }
-    let (kind, id) = word(&mut s)
+    let (kind, id) = head
         .split_once(':')
         .filter(|(k, id)| ident(k, false) && ident(id, false))
         .ok_or_else(|| {
@@ -451,115 +458,40 @@ fn parse_line<'a>(
     Ok(ParsedLine::Component(c, place))
 }
 
-pub(super) fn document<'a>(
+fn compile_core<'a>(
     source: &'a str,
     options: Options<'a>,
     lines: &[usize],
-) -> Result<Document<'a>> {
-    validate(options)?;
-    let limits = options.limits;
-    check_source_limit(source, limits)?;
-    // A bounded estimate avoids repeated table growth without allocating
-    // proportional to a potentially huge single comment or invalid line.
-    let estimate = (source.len() / 72).min(4096);
-    let capacity = estimate.min(limits.components);
-    let mut components = Vec::with_capacity(capacity);
-    let mut places = Vec::with_capacity(capacity);
-    let mut links = Vec::with_capacity(estimate.min(limits.connections));
-    let mut raws = Vec::new();
-    let mut ids = HashMap::with_capacity(capacity);
-    let mut terminals = 0;
-    for (i, raw) in source.lines().enumerate() {
-        let line = lines.get(i).copied().unwrap_or(i + 1);
-        match parse_line(
-            raw,
-            line,
-            options,
-            &ids,
-            components.len(),
-            links.len(),
-            raws.len(),
-            terminals,
-        )? {
-            ParsedLine::Empty => {}
-            ParsedLine::Link(link) => links.push(link),
-            ParsedLine::Annotation(raw) => raws.push(raw),
-            ParsedLine::Component(c, place) => {
-                terminals += c.pins.len();
-                ids.insert(c.id, components.len());
-                components.push(c);
-                places.push(place);
-            }
+    mut errors: Option<&mut Vec<Error>>,
+) -> Result<Option<Document<'a>>> {
+    let fail = |e: Error, errors: &mut Option<&mut Vec<Error>>| -> Result<()> {
+        if let Some(list) = errors.as_deref_mut() {
+            list.push(e);
+            Ok(())
+        } else {
+            Err(e)
         }
-    }
-    if components.is_empty() {
-        return Err(err(Syntax, 1, "missing component").with_subcode(Subcode::EmptyDocument));
-    }
-    let (mut wires, nets) = net::connect(&components, links, &ids)?;
-    let mut annotations = annotations::bind(&components, &ids, &wires, raws, Err)?;
-    if places.iter().any(|p| matches!(p, Place::Draft)) {
-        draft::apply(&mut components, &places, &wires, limits.work)?
-    }
-    layout::place(&mut components, &places, &ids, limits.placement_depth)?;
-    fit::apply(&mut components, &wires)?;
-    let sheet = layout::route(&components, &mut wires, &mut annotations, options)?;
-    let placements = places
-        .into_iter()
-        .enumerate()
-        .filter(|(_, p)| !matches!(p, Place::At(_)))
-        .collect();
-    Ok(Document {
-        placements,
-        components,
-        wires,
-        annotations,
-        nets,
-        sheet,
-        options,
-    })
-}
-
-/// Zero-allocation case-insensitive schema lookup.
-fn lookup_schema(kind: &str) -> Option<Schema> {
-    if let Some(s) = schema(kind) {
-        return Some(s);
-    }
-    if kind.len() > 32 || !kind.is_ascii() {
-        return None;
-    }
-    let mut lower = [0u8; 32];
-    for (dst, &src) in lower.iter_mut().zip(kind.as_bytes()) {
-        *dst = src.to_ascii_lowercase();
-    }
-    std::str::from_utf8(&lower[..kind.len()])
-        .ok()
-        .and_then(schema)
-}
-
-/// Multi-error diagnostic pass collecting all recoverable per-line syntax,
-/// option, reference, placement, topology, geometry, and routing errors.
-pub(super) fn diagnose_document<'a>(
-    source: &'a str,
-    options: Options<'a>,
-    lines: &[usize],
-) -> Vec<Error> {
-    let mut errors = Vec::new();
+    };
     if let Err(e) = validate(options) {
-        errors.push(e.with_subcode(Subcode::InvalidOptions));
-        return errors;
+        let e = if errors.is_some() {
+            e.with_subcode(Subcode::InvalidOptions)
+        } else {
+            e
+        };
+        fail(e, &mut errors)?;
+        return Ok(None);
     }
     let limits = options.limits;
     if let Err(e) = check_source_limit(source, limits) {
-        errors.push(e);
-        return errors;
+        fail(e, &mut errors)?;
+        return Ok(None);
     }
-    let mut components = Vec::new();
-    let mut places = Vec::new();
-    let mut links = Vec::new();
-    let mut raws = Vec::new();
-    let mut ids = HashMap::new();
+    let est = (source.len() / 72).min(4096);
+    let cap = est.min(limits.components);
+    let (mut components, mut places) = (Vec::with_capacity(cap), Vec::with_capacity(cap));
+    let (mut links, mut raws) = (Vec::with_capacity(est.min(limits.connections)), Vec::new());
+    let mut ids = HashMap::with_capacity(cap);
     let mut terminals = 0usize;
-
     for (i, raw) in source.lines().enumerate() {
         let line = lines.get(i).copied().unwrap_or(i + 1);
         match parse_line(
@@ -581,34 +513,34 @@ pub(super) fn diagnose_document<'a>(
                 components.push(c);
                 places.push(place);
             }
-            Err(e) => errors.push(e),
+            Err(e) => fail(e, &mut errors)?,
         }
     }
     if components.is_empty() {
-        if errors.is_empty() {
-            errors.push(err(Syntax, 1, "missing component").with_subcode(Subcode::EmptyDocument));
+        if errors.as_deref().is_none_or(Vec::is_empty) {
+            fail(
+                err(Syntax, 1, "missing component").with_subcode(Subcode::EmptyDocument),
+                &mut errors,
+            )?;
         }
-        return errors;
+        return Ok(None);
     }
-    // Check per-link and per-reference endpoints even when earlier lines failed.
-    if !errors.is_empty() {
+    if let Some(list) = errors.as_deref_mut().filter(|l| !l.is_empty()) {
         for link in &links {
             for end in [link.from, link.to] {
-                errors.extend(net::resolve(&components, &ids, end, link.line).err())
+                list.extend(net::resolve(&components, &ids, end, link.line).err())
             }
         }
         for r in &raws {
-            let from = net::resolve(&components, &ids, r.from, r.line);
-            let to = net::resolve(&components, &ids, r.to, r.line);
-            if let Err(e) = &from {
-                errors.push(e.clone())
-            }
-            if let Err(e) = &to {
-                errors.push(e.clone())
-            }
+            let (from, to) = (
+                net::resolve(&components, &ids, r.from, r.line),
+                net::resolve(&components, &ids, r.to, r.line),
+            );
+            list.extend(from.as_ref().err().cloned());
+            list.extend(to.as_ref().err().cloned());
             if let (Ok(from), Ok(to)) = (from, to) {
                 if from == to {
-                    errors.push(
+                    list.push(
                         err(
                             Reference,
                             r.line,
@@ -619,43 +551,102 @@ pub(super) fn diagnose_document<'a>(
                         )
                         .with_subcode(Subcode::SelfAnnotation)
                         .with_hint("name two distinct terminals"),
-                    )
+                    );
                 }
             }
         }
-        return errors;
+        return Ok(None);
     }
-    let (mut wires, _nets) = match net::connect(&components, links, &ids) {
+    let (mut wires, nets) = match net::connect(&components, links, &ids) {
         Ok(v) => v,
         Err(e) => {
-            errors.push(e);
-            return errors;
+            fail(e, &mut errors)?;
+            return Ok(None);
         }
     };
-    let bound = annotations::bind(&components, &ids, &wires, raws, |e| {
-        errors.push(e);
-        Ok(())
-    });
-    let mut annotations = bound.unwrap_or_default();
-    if !errors.is_empty() {
-        return errors;
+    let mut annotations =
+        annotations::bind(&components, &ids, &wires, raws, |e| fail(e, &mut errors))?;
+    if errors.as_deref().is_some_and(|l| !l.is_empty()) {
+        return Ok(None);
     }
-    if places.iter().any(|p| matches!(p, Place::Draft)) {
-        if let Err(e) = draft::apply(&mut components, &places, &wires, limits.work) {
-            errors.push(e);
-            return errors;
+    let step = |res: Result<()>, errors: &mut Option<&mut Vec<Error>>| match res {
+        Ok(()) => Ok(true),
+        Err(e) => {
+            fail(e, errors)?;
+            Ok(false)
         }
+    };
+    if places.iter().any(|p| matches!(p, Place::Draft))
+        && !step(
+            draft::apply(&mut components, &places, &wires, limits.work),
+            &mut errors,
+        )?
+    {
+        return Ok(None);
     }
-    if let Err(e) = layout::place(&mut components, &places, &ids, limits.placement_depth) {
-        errors.push(e);
-        return errors;
+    if !step(
+        layout::place(&mut components, &places, &ids, limits.placement_depth),
+        &mut errors,
+    )? || !step(fit::apply(&mut components, &wires), &mut errors)?
+    {
+        return Ok(None);
     }
-    if let Err(e) = fit::apply(&mut components, &wires) {
-        errors.push(e);
-        return errors;
+    let sheet = match layout::route(&components, &mut wires, &mut annotations, options) {
+        Ok(s) => s,
+        Err(e) => {
+            fail(e, &mut errors)?;
+            return Ok(None);
+        }
+    };
+    if errors.is_some() {
+        return Ok(None);
     }
-    if let Err(e) = layout::route(&components, &mut wires, &mut annotations, options) {
-        errors.push(e);
+    let placements = places
+        .into_iter()
+        .enumerate()
+        .filter(|(_, p)| !matches!(p, Place::At(_)))
+        .collect();
+    Ok(Some(Document {
+        placements,
+        components,
+        wires,
+        annotations,
+        nets,
+        sheet,
+        options,
+    }))
+}
+
+pub(super) fn document<'a>(
+    source: &'a str,
+    options: Options<'a>,
+    lines: &[usize],
+) -> Result<Document<'a>> {
+    Ok(compile_core(source, options, lines, None)?.unwrap())
+}
+
+fn lookup_schema(kind: &str) -> Option<Schema> {
+    if let Some(s) = schema(kind) {
+        return Some(s);
     }
+    if kind.len() > 32 || !kind.is_ascii() {
+        return None;
+    }
+    let mut lower = [0u8; 32];
+    for (dst, &src) in lower.iter_mut().zip(kind.as_bytes()) {
+        *dst = src.to_ascii_lowercase();
+    }
+    std::str::from_utf8(&lower[..kind.len()])
+        .ok()
+        .and_then(schema)
+}
+
+pub(super) fn diagnose_document<'a>(
+    source: &'a str,
+    options: Options<'a>,
+    lines: &[usize],
+) -> Vec<Error> {
+    let mut errors = Vec::new();
+    let _ = compile_core(source, options, lines, Some(&mut errors));
     errors
 }

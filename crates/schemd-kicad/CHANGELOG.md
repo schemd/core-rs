@@ -6,6 +6,18 @@ All notable changes to `schemd-kicad` are documented in this file. The compiler 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-30
+
+### Changed
+
+- Large sheets import faster. The importer uses a spatial index to find nearby pins, junctions and labels along each wire and to choose a safe scale for preserved layouts. It keeps the same contact tolerance, net order and topology check.
+- Importing repeated symbol references and pin names reuses the next available suffix. Netlist export writes quoted values directly to the output buffer.
+- Standalone builds offer `--profile small --features cli` for the CLI and `--profile compact --lib` for the Rust library archive. Both profiles optimize for size and abort on panic. Use `--release` for speed.
+
+### Fixed
+
+- A symbol that inherits through several levels of `extends` could receive the same pins twice depending on the order of the library definitions. The importer now reads the original definitions before applying inheritance.
+
 ## [0.3.0] - 2026-12-29
 
 ### Changed

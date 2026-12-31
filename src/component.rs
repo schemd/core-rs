@@ -108,8 +108,7 @@ impl<'a> Component<'a> {
         };
         c.variant = (s.start..s.end)
             .find(|&i| {
-                VARIANTS[i]
-                    .when
+                generated::WHEN_SETS[VARIANTS[i].when as usize]
                     .iter()
                     .all(|&(k, v)| c.option(k) == Some(v))
             })
@@ -128,35 +127,39 @@ impl<'a> Component<'a> {
                 e
             })?;
         let shape = &VARIANTS[c.variant];
-        c.pins = Cow::Borrowed(shape.pins);
+        c.pins = Cow::Borrowed(generated::PIN_SETS[shape.pins as usize]);
         c.half = Point {
-            x: shape.size.0 as f64 / 1000.,
-            y: shape.size.1 as f64 / 1000.,
+            x: f64::from(shape.size.0),
+            y: f64::from(shape.size.1),
         };
         c.adapt()?;
         Ok(c)
     }
     /// Effective value, including part and sheet defaults.
     pub fn option(&self, k: &str) -> Option<&'a str> {
-        if let Some(v) = get(&self.attrs, k) {
-            return Some(v);
+        if !self.attrs.is_empty() {
+            if let Some(v) = get(&self.attrs, k) {
+                return Some(v);
+            }
+            match (get(&self.attrs, "type"), k) {
+                (Some("demux"), "inputs") | (Some("joiner"), "outputs") => return Some("1"),
+                (Some("demux"), "outputs") => return Some("2"),
+                (Some("full"), "inputs") => return Some("3"),
+                _ => {}
+            }
         }
-        match (get(&self.attrs, "type"), k) {
-            (Some("demux"), "inputs") | (Some("joiner"), "outputs") => Some("1"),
-            (Some("demux"), "outputs") => Some("2"),
-            (Some("full"), "inputs") => Some("3"),
-            (_, "labels") if self.family != Family::Uml => Some(match self.labels {
+        if k == "labels" && self.family != Family::Uml {
+            return Some(match self.labels {
                 Labels::Both => "both",
                 Labels::None => "none",
                 Labels::Id => "id",
                 Labels::Value => "value",
-            }),
-            _ => self
-                .defaults
-                .iter()
-                .find(|a| a.0 == k && !a.2.is_empty())
-                .map(|a| a.2),
+            });
         }
+        self.defaults
+            .iter()
+            .find(|a| a.0 == k && !a.2.is_empty())
+            .map(|a| a.2)
     }
     /// Whether this kind accepts the option at all.
     pub(crate) fn has(&self, k: &str) -> bool {
@@ -177,6 +180,7 @@ impl<'a> Component<'a> {
         })
     }
     /// Box width of a quantum gate, which grows with a parameter, phase or matrix.
+    #[allow(clippy::manual_clamp)]
     pub(crate) fn gate_width(&self) -> f64 {
         let title = if self.kind == "qgate" && self.details().next().is_some() {
             text_width(self.label, 14., false)
@@ -184,7 +188,7 @@ impl<'a> Component<'a> {
             16.
         };
         let rows = self.details().map(|s| text_width(s, 10., false));
-        (rows.fold(title, f64::max) + 20.).clamp(50., 104.)
+        (rows.fold(title, f64::max) + 20.).max(50.).min(104.)
     }
     fn adapt(&mut self) -> Result<()> {
         if self.family == Family::Quantum && self.details().next().is_some() {
@@ -369,22 +373,25 @@ impl<'a> Component<'a> {
         Ok(())
     }
     fn place(&self, p: Pin<'a>) -> Port<'a> {
-        let pt = Point {
+        let mut pt = Point {
             x: p.1 as f64 / 1000.,
             y: p.2 as f64 / 1000.,
+        };
+        let mut normal = Point {
+            x: p.3 as f64,
+            y: p.4 as f64,
+        };
+        if self.turn != 0 {
+            pt = pt.rotate(self.turn);
+            normal = normal.rotate(self.turn);
         }
-        .rotate(self.turn);
         Port {
             name: p.0,
             point: Point {
                 x: milli(pt.x + self.center.x),
                 y: milli(pt.y + self.center.y),
             },
-            normal: Point {
-                x: p.3 as f64,
-                y: p.4 as f64,
-            }
-            .rotate(self.turn),
+            normal,
         }
     }
     /// Iterate over all canonical [`Port`]s of this component in sheet coordinates.
@@ -427,14 +434,11 @@ impl<'a> Component<'a> {
                 }
             }
         }
-        if let Some(&canon) = get(variant.aliases, name).as_ref() {
+        if let Some(&canon) = get(generated::ALIAS_SETS[variant.aliases as usize], name).as_ref() {
             return lookup(canon).map(|p| self.place(*p));
         }
-        variant
-            .extra
-            .iter()
-            .find(|p| p.0 == name)
-            .map(|p| self.place(*p))
+        (self.kind == "switch" && name == "out" && self.option("type") == Some("spdt"))
+            .then(|| self.place(Pin("out", 42000, 0, 1, 0)))
     }
     pub(crate) fn width(&self, p: &str) -> usize {
         match (self.kind, p) {

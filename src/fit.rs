@@ -1,6 +1,5 @@
 //! Fit pins to incoming wires, resolving leftmost parts first.
 use super::*;
-use std::collections::HashMap;
 
 fn interpolate(values: &[Option<f64>], pitch: f64) -> Vec<f64> {
     let Some(first) = values.iter().position(Option::is_some) else {
@@ -39,7 +38,7 @@ pub(super) fn apply(parts: &mut [Component<'_>], wires: &[Wire<'_>]) -> Result<(
     if order.is_empty() {
         return Ok(());
     }
-    order.sort_unstable_by(|&a, &b| {
+    math::sort_slice(&mut order, |&a, &b| {
         let (a, b) = (&parts[a], &parts[b]);
         a.center
             .x
@@ -98,7 +97,7 @@ pub(super) fn apply(parts: &mut [Component<'_>], wires: &[Wire<'_>]) -> Result<(
         for side in &rows {
             let mut ordered = side.clone();
             if rails {
-                ordered.sort_by(f64::total_cmp)
+                math::sort_f64(&mut ordered)
             }
             if ordered.windows(2).any(|p| p[1] - p[0] < 16.) {
                 return Err(err(

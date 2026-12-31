@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
 use schemd_core::{
@@ -50,6 +50,7 @@ pub fn import_kicad_sch(source: &str, opts: &ImportOptions) -> Result<ImportOutp
     let root = sexp::parse(source).map_err(|d| Error::Diagnostics(vec![d]))?;
     let parsed = parse_kicad_sch(&root).map_err(Error::Diagnostics)?;
 
+    drop(root);
     let mut warnings = Vec::new();
     let mut errors = Vec::new();
 
@@ -73,25 +74,20 @@ pub fn import_kicad_sch(source: &str, opts: &ImportOptions) -> Result<ImportOutp
     let nets = extract_nets(&parsed);
 
     // Map every non-power KiCad symbol into a schemd component + port table.
-    let mut used_ids: BTreeSet<String> = BTreeSet::new();
-    let mut sym_map: HashMap<usize, MappedSymbol> = HashMap::new();
-    let mut ordered_syms: Vec<usize> = Vec::new();
+    let mut used_ids = Names::with_capacity(parsed.symbols.len());
+    let mut sym_map = Vec::with_capacity(parsed.symbols.len());
 
-    for (si, sym) in parsed.symbols.iter().enumerate() {
-        if sym.is_power {
-            continue;
-        }
-        let mapped = map_symbol(sym, &mut used_ids, opts.strict, &mut warnings, &mut errors);
-        if let Some(m) = mapped {
-            sym_map.insert(si, m);
-            ordered_syms.push(si);
-        }
+    for sym in &parsed.symbols {
+        sym_map.push(if sym.is_power {
+            None
+        } else {
+            map_symbol(sym, &mut used_ids, opts.strict, &mut warnings, &mut errors)
+        });
     }
-
     if !errors.is_empty() {
         return Err(Error::Diagnostics(errors));
     }
-    if ordered_syms.is_empty() {
+    if sym_map.iter().all(Option::is_none) {
         return Err(Error::Diagnostics(vec![Diagnostic::error(
             "empty-schematic",
             0,
@@ -106,7 +102,7 @@ pub fn import_kicad_sch(source: &str, opts: &ImportOptions) -> Result<ImportOutp
         10.0
     };
     if opts.layout == LayoutMode::Preserve {
-        scale = compute_safe_scale(&ordered_syms, &sym_map, scale);
+        scale = compute_safe_scale(&sym_map, scale);
     }
 
     // Attempt build (if Preserve mode hits a geometric overlap with large ICs, bump scale up to 3 times).
@@ -119,15 +115,8 @@ pub fn import_kicad_sch(source: &str, opts: &ImportOptions) -> Result<ImportOutp
     let mut last_result = None;
     for attempt in 0..max_attempts {
         let cur_scale = scale * 1.5_f64.powi(attempt);
-        let (ast, expected_groups) = build_ast(
-            &parsed,
-            &ordered_syms,
-            &sym_map,
-            &nets,
-            opts,
-            cur_scale,
-            &used_ids,
-        );
+        let (ast, expected_groups) =
+            build_ast(&parsed, &sym_map, &nets, opts, cur_scale, &used_ids);
         let dsl = ast.to_dsl();
 
         if !opts.verify_topology {
@@ -174,29 +163,29 @@ pub fn import_kicad_sch(source: &str, opts: &ImportOptions) -> Result<ImportOutp
 
 fn build_ast(
     parsed: &ParsedSchematic,
-    ordered_syms: &[usize],
-    sym_map: &HashMap<usize, MappedSymbol>,
+    sym_map: &[Option<MappedSymbol>],
     nets: &[KicadNet],
     opts: &ImportOptions,
     scale: f64,
-    base_used_ids: &BTreeSet<String>,
-) -> (schemd_core::SchematicAst, BTreeSet<Vec<(String, String)>>) {
-    let mut used_ids = base_used_ids.clone();
+    base_used_ids: &Names,
+) -> (schemd_core::SchematicAst, Groups) {
+    let mut used_ids = std::borrow::Cow::Borrowed(base_used_ids);
     let title = opts
         .title
         .clone()
         .or_else(|| parsed.title.clone())
         .unwrap_or_else(|| "Imported KiCad schematic".to_owned());
 
-    let (min_x, min_y) = ordered_syms
+    let (min_x, min_y) = sym_map
         .iter()
-        .map(|si| &sym_map[si])
+        .flatten()
         .fold((f64::INFINITY, f64::INFINITY), |(mx, my), m| {
             (mx.min(m.kicad_x), my.min(m.kicad_y))
         });
-    let max_y = ordered_syms
+    let max_y = sym_map
         .iter()
-        .map(|si| sym_map[si].kicad_y)
+        .flatten()
+        .map(|m| m.kicad_y)
         .fold(f64::NEG_INFINITY, f64::max);
 
     let map_xy = |kx: f64, ky: f64| -> (f64, f64) {
@@ -210,35 +199,37 @@ fn build_ast(
         .standard(opts.standard)
         .auto_bounds();
 
-    for &si in ordered_syms {
-        let m = &sym_map[&si];
+    for m in sym_map.iter().flatten() {
         let pos = (opts.layout == LayoutMode::Preserve).then(|| map_xy(m.kicad_x, m.kicad_y));
         builder = emit_mapped_component(builder, m, pos);
     }
 
     // Track expected net groups and emit wires + deduplicated ground/power symbols.
-    let mut expected_groups: BTreeSet<Vec<(String, String)>> = BTreeSet::new();
-    let mut used_net_names: BTreeSet<String> = BTreeSet::new();
+    let mut expected_groups = Groups::new();
+    let mut used_net_names = HashSet::new();
     let mut power_slot = 0usize;
     let mut gnd_slot = 0usize;
 
     for net in nets {
-        let mut terms: Vec<(String, String)> = Vec::new();
+        if net.terminals.len() < 2 && !net.is_ground && net.power_rail.is_none() {
+            continue;
+        }
+        let mut terms = Vec::with_capacity(net.terminals.len() + 1);
         for &(si, pi) in &net.terminals {
-            if let Some(m) = sym_map.get(&si) {
+            if let Some(m) = &sym_map[si] {
                 if let Some(port) = m.pin_ports.get(pi) {
                     terms.push((m.schemd_id.clone(), port.clone()));
                 }
             }
         }
-        terms.sort();
+        terms.sort_unstable();
         terms.dedup();
         if terms.is_empty() {
             continue;
         }
 
         if net.is_ground {
-            let gid = unique_id("GND", "G", &mut used_ids);
+            let gid = unique_id("GND", "G", used_ids.to_mut());
             let gx = 120.0 + (gnd_slot as f64) * 140.0;
             let gy = ((max_y - min_y) * scale + 280.0).round();
             gnd_slot += 1;
@@ -251,7 +242,7 @@ fn build_ast(
             });
             terms.insert(0, (gid, "in".to_owned()));
         } else if let Some(rail) = &net.power_rail {
-            let pid = unique_id(rail, "PWR", &mut used_ids);
+            let pid = unique_id(rail, "PWR", used_ids.to_mut());
             let ptype = infer_power_type(rail);
             let px = 120.0 + (power_slot as f64) * 140.0;
             let py = 30.0;
@@ -272,11 +263,6 @@ fn build_ast(
         if terms.len() < 2 {
             continue;
         }
-
-        let mut canonical = terms.clone();
-        canonical.sort();
-        canonical.dedup();
-        expected_groups.insert(canonical);
 
         let wire_net_attr = net.name.as_deref().and_then(|raw| {
             if is_ground_name(raw) {
@@ -316,6 +302,12 @@ fn build_ast(
                 },
             );
         }
+        if opts.verify_topology {
+            if net.is_ground || net.power_rail.is_some() {
+                terms.sort_unstable();
+            }
+            expected_groups.insert(terms);
+        }
     }
 
     (builder.build_ast(), expected_groups)
@@ -326,107 +318,71 @@ fn emit_mapped_component(
     m: &MappedSymbol,
     pos: Option<(f64, f64)>,
 ) -> SchematicBuilder {
-    let apply_common =
-        |mut c: schemd_core::ComponentBuilder, color: SemanticColor, with_orient: bool| {
-            if !m.label.is_empty() {
-                c = c.label(m.label.clone());
+    use ComponentKind as Kind;
+    use SemanticColor as Color;
+    let (kind, color) = match m.kind {
+        MappedKind::Resistor(_) => (Kind::Resistor, Color::Amber),
+        MappedKind::Capacitor(_) => (Kind::Capacitor, Color::Cyan),
+        MappedKind::Inductor => (Kind::Inductor, Color::Purple),
+        MappedKind::Transformer => (Kind::Transformer, Color::Purple),
+        MappedKind::Diode(_) => (Kind::Diode, Color::Blue),
+        MappedKind::Transistor(_) => (Kind::Transistor, Color::Emerald),
+        MappedKind::Source(_) => (Kind::Source, Color::Blue),
+        MappedKind::Amplifier(_) => (Kind::Amplifier, Color::Blue),
+        MappedKind::Switch(_) => (Kind::Switch, Color::Slate),
+        MappedKind::Protection(_) => (Kind::Protection, Color::Amber),
+        MappedKind::Resonator(_) => (Kind::Resonator, Color::Purple),
+        MappedKind::Load(_) => (Kind::Load, Color::Amber),
+        MappedKind::Ic { .. } => (Kind::Ic, Color::Blue),
+    };
+    builder.component(kind, &m.schemd_id, |mut c| {
+        if !m.label.is_empty() {
+            c = c.label(m.label.clone());
+        }
+        c = c.color(color);
+        if kind != Kind::Ic && m.orientation != Orientation::Right {
+            c = c.orientation(m.orientation);
+        }
+        if let Some((x, y)) = pos {
+            c = c.at(x, y);
+        }
+        match &m.kind {
+            MappedKind::Resistor(t) if *t != ResistorType::Fixed => c.resistor_type(*t),
+            MappedKind::Capacitor(t) if *t != CapacitorType::Fixed => c.capacitor_type(*t),
+            MappedKind::Diode(t) if *t != DiodeType::Standard => c.diode_type(*t),
+            MappedKind::Transistor(t) => c.transistor_type(*t),
+            MappedKind::Source(t) => c.source_type(*t),
+            MappedKind::Amplifier(t) if *t != AmplifierType::Opamp => c.option("type", t.as_str()),
+            MappedKind::Switch(t) => c.switch_type(*t),
+            MappedKind::Protection(t) | MappedKind::Resonator(t) | MappedKind::Load(t) => {
+                c.option("type", *t)
             }
-            c = c.color(color);
-            if with_orient && m.orientation != Orientation::Right {
-                c = c.orientation(m.orientation);
-            }
-            if let Some((x, y)) = pos {
-                c = c.at(x, y);
-            }
-            c
-        };
-
-    match &m.kind {
-        MappedKind::Resistor(rt) => builder.resistor(&m.schemd_id, |c| {
-            let mut c = apply_common(c, SemanticColor::Amber, true);
-            if *rt != ResistorType::Fixed {
-                c = c.resistor_type(*rt);
-            }
-            c
-        }),
-        MappedKind::Capacitor(ct) => builder.capacitor(&m.schemd_id, |c| {
-            let mut c = apply_common(c, SemanticColor::Cyan, true);
-            if *ct != CapacitorType::Fixed {
-                c = c.capacitor_type(*ct);
-            }
-            c
-        }),
-        MappedKind::Inductor => builder.inductor(&m.schemd_id, |c| {
-            apply_common(c, SemanticColor::Purple, true)
-        }),
-        MappedKind::Transformer => builder.transformer(&m.schemd_id, |c| {
-            apply_common(c, SemanticColor::Purple, true)
-        }),
-        MappedKind::Diode(dt) => builder.diode(&m.schemd_id, |c| {
-            let mut c = apply_common(c, SemanticColor::Blue, true);
-            if *dt != DiodeType::Standard {
-                c = c.diode_type(*dt);
-            }
-            c
-        }),
-        MappedKind::Transistor(tt) => builder.transistor(&m.schemd_id, |c| {
-            apply_common(c, SemanticColor::Emerald, true).transistor_type(*tt)
-        }),
-        MappedKind::Source(st) => builder.source(&m.schemd_id, |c| {
-            apply_common(c, SemanticColor::Blue, true).source_type(*st)
-        }),
-        MappedKind::Amplifier(at) => {
-            builder.component(ComponentKind::Amplifier, &m.schemd_id, |c| {
-                let mut c = apply_common(c, SemanticColor::Blue, true);
-                if *at != AmplifierType::Opamp {
-                    c = c.option("type", at.as_str());
+            MappedKind::Ic {
+                left,
+                right,
+                top,
+                bottom,
+            } => {
+                for (side, pins) in [
+                    ("left", left),
+                    ("right", right),
+                    ("top", top),
+                    ("bottom", bottom),
+                ] {
+                    if !pins.is_empty() {
+                        c = c.option(side, pins.join(","));
+                    }
                 }
                 c
-            })
+            }
+            _ => c,
         }
-        MappedKind::Switch(st) => builder.switch(&m.schemd_id, |c| {
-            apply_common(c, SemanticColor::Slate, true).switch_type(*st)
-        }),
-        MappedKind::Protection(ty) => {
-            builder.component(ComponentKind::Protection, &m.schemd_id, |c| {
-                apply_common(c, SemanticColor::Amber, true).option("type", *ty)
-            })
-        }
-        MappedKind::Resonator(ty) => {
-            builder.component(ComponentKind::Resonator, &m.schemd_id, |c| {
-                apply_common(c, SemanticColor::Purple, true).option("type", *ty)
-            })
-        }
-        MappedKind::Load(ty) => builder.component(ComponentKind::Load, &m.schemd_id, |c| {
-            apply_common(c, SemanticColor::Amber, true).option("type", *ty)
-        }),
-        MappedKind::Ic {
-            left,
-            right,
-            top,
-            bottom,
-        } => builder.ic(&m.schemd_id, |c| {
-            let mut c = apply_common(c, SemanticColor::Blue, false);
-            if !left.is_empty() {
-                c = c.option("left", left.join(","));
-            }
-            if !right.is_empty() {
-                c = c.option("right", right.join(","));
-            }
-            if !top.is_empty() {
-                c = c.option("top", top.join(","));
-            }
-            if !bottom.is_empty() {
-                c = c.option("bottom", bottom.join(","));
-            }
-            c
-        }),
-    }
+    })
 }
 
 fn map_symbol(
     sym: &PlacedSymbol,
-    used_ids: &mut BTreeSet<String>,
+    used_ids: &mut Names,
     strict: bool,
     warnings: &mut Vec<Diagnostic>,
     errors: &mut Vec<Diagnostic>,
@@ -764,7 +720,7 @@ fn map_symbol(
     let mut right = Vec::new();
     let mut top = Vec::new();
     let mut bottom = Vec::new();
-    let mut used_pins = BTreeSet::new();
+    let mut used_pins = Names::new();
     let mut pin_ports = Vec::with_capacity(sym.pins.len());
 
     for (pi, pin) in sym.pins.iter().enumerate() {
@@ -950,26 +906,37 @@ fn angle_to_orientation(angle_deg: f64) -> Orientation {
     }
 }
 
-fn compute_safe_scale(
-    ordered_syms: &[usize],
-    sym_map: &HashMap<usize, MappedSymbol>,
-    base_scale: f64,
-) -> f64 {
-    let mut min_dist = f64::INFINITY;
-    for (i, &si) in ordered_syms.iter().enumerate() {
-        let a = &sym_map[&si];
-        for &sj in &ordered_syms[i + 1..] {
-            let b = &sym_map[&sj];
-            let dx = a.kicad_x - b.kicad_x;
-            let dy = a.kicad_y - b.kicad_y;
-            let d = dx.hypot(dy);
-            if d > 1e-3 {
-                min_dist = min_dist.min(d);
+fn compute_safe_scale(sym_map: &[Option<MappedSymbol>], base_scale: f64) -> f64 {
+    let centers: Vec<_> = sym_map
+        .iter()
+        .flatten()
+        .map(|m| [m.kicad_x, m.kicad_y])
+        .collect();
+    scale_for_centers(&centers, base_scale)
+}
+
+fn scale_for_centers(centers: &[[f64; 2]], base_scale: f64) -> f64 {
+    let index = crate::spatial::Index::new(centers.iter().copied());
+    let mut nearest = f64::INFINITY;
+    for (i, &[x, y]) in centers.iter().enumerate() {
+        // Wider separations cannot enlarge the requested scale. Keep a
+        // conservative margin at the boundary and compare exact distances.
+        let r = (240. / base_scale).min(2. * nearest);
+        index.visit([x - r, y - r], [x + r, y + r], |j| {
+            if j > i {
+                let [u, v] = centers[j];
+                let d = (x - u).hypot(y - v);
+                if d > 1e-3 {
+                    nearest = nearest.min(d);
+                }
             }
+        });
+        if nearest * base_scale < 30. {
+            return base_scale * 4.;
         }
     }
-    if min_dist.is_finite() && min_dist * base_scale < 120.0 {
-        (120.0 / min_dist).min(base_scale * 4.0)
+    if nearest.is_finite() && nearest * base_scale < 120. {
+        (120. / nearest).min(base_scale * 4.)
     } else {
         base_scale
     }
@@ -999,52 +966,52 @@ fn clean_kicad_value(value: &str, reference: &str) -> String {
     }
 }
 
-fn unique_id(raw: &str, prefix: &str, used: &mut BTreeSet<String>) -> String {
-    let base = sanitize_schemd_ident(raw, prefix);
-    if used.insert(base.clone()) {
-        return base;
-    }
-    let mut n = 2usize;
-    loop {
-        let candidate = format!("{base}_{n}");
-        if used.insert(candidate.clone()) {
-            return candidate;
-        }
-        n += 1;
-    }
+type Groups = HashSet<Vec<(String, String)>>;
+type Names = HashMap<String, usize>;
+
+fn unique_id(raw: &str, prefix: &str, used: &mut Names) -> String {
+    unique(sanitize_schemd_ident(raw, prefix), used)
 }
 
-fn sanitize_ic_pin(raw: &str, index: usize, used: &mut BTreeSet<String>) -> String {
+fn sanitize_ic_pin(raw: &str, index: usize, used: &mut Names) -> String {
     let mut base = sanitize_schemd_ident(raw, "P");
     if matches!(base.as_str(), "in" | "out") {
-        base = format!("p_{base}");
+        base.insert_str(0, "p_");
     }
     if base.is_empty() {
         base = format!("P{index}");
     }
-    if used.insert(base.clone()) {
+    unique(base, used)
+}
+
+// Names are never released. Resume after the last suffix assigned to each
+// base, still skipping suffixes reserved explicitly by earlier symbols.
+fn unique(base: String, used: &mut Names) -> String {
+    let Some(mut n) = used.get(&base).copied() else {
+        used.insert(base.clone(), 2);
         return base;
-    }
-    let mut n = 2usize;
+    };
     loop {
         let candidate = format!("{base}_{n}");
-        if used.insert(candidate.clone()) {
+        n += 1;
+        if !used.contains_key(&candidate) {
+            *used.get_mut(&base).unwrap() = n;
+            used.insert(candidate.clone(), 2);
             return candidate;
         }
-        n += 1;
     }
 }
 
-fn canonical_groups_from_doc(doc: &Document<'_>) -> BTreeSet<Vec<(String, String)>> {
+fn canonical_groups_from_doc(doc: &Document<'_>) -> Groups {
     let comps = doc.components();
-    let mut groups = BTreeSet::new();
+    let mut groups = Groups::new();
     for net in doc.nets() {
         let mut terms: Vec<(String, String)> = net
             .terminals
             .iter()
             .map(|t| (comps[t.component].id.to_owned(), t.port.to_owned()))
             .collect();
-        terms.sort();
+        terms.sort_unstable();
         terms.dedup();
         if terms.len() >= 2 {
             groups.insert(terms);
@@ -1064,10 +1031,10 @@ pub fn export_kicad_netlist(source: &str) -> Result<String, Error> {
 /// [`schemd_core::Document`].
 #[must_use]
 pub fn export_kicad_netlist_document(doc: &Document<'_>) -> String {
-    let mut out = String::new();
+    let mut out = String::with_capacity(doc.components().len() * 110 + doc.nets().len() * 160);
     writeln!(out, "(export (version \"E\")").unwrap();
     writeln!(out, "  (design").unwrap();
-    writeln!(out, "    (source {})", sexp_quote(doc.title())).unwrap();
+    writeln!(out, "    (source {})", Quoted(doc.title())).unwrap();
     writeln!(
         out,
         "    (tool \"schemd-kicad {}\")",
@@ -1085,12 +1052,12 @@ pub fn export_kicad_netlist_document(doc: &Document<'_>) -> String {
             continue;
         }
         let val = if c.label.is_empty() { c.kind } else { c.label };
-        writeln!(out, "    (comp (ref {})", sexp_quote(c.id)).unwrap();
-        writeln!(out, "      (value {})", sexp_quote(val)).unwrap();
+        writeln!(out, "    (comp (ref {})", Quoted(c.id)).unwrap();
+        writeln!(out, "      (value {})", Quoted(val)).unwrap();
         writeln!(
             out,
             "      (libsource (lib \"schemd\") (part {}))",
-            sexp_quote(c.kind)
+            Quoted(c.kind)
         )
         .unwrap();
         writeln!(out, "    )").unwrap();
@@ -1105,19 +1072,16 @@ pub fn export_kicad_netlist_document(doc: &Document<'_>) -> String {
             .terminals
             .iter()
             .any(|t| comps[t.component].kind == "ground");
+        let generated;
         let name = if is_gnd {
-            "GND".to_owned()
+            "GND"
         } else if let Some(n) = net.name {
-            n.to_owned()
+            n
         } else {
-            format!("Net-{code}")
+            generated = format!("Net-{code}");
+            &generated
         };
-        writeln!(
-            out,
-            "    (net (code \"{code}\") (name {})",
-            sexp_quote(&name)
-        )
-        .unwrap();
+        writeln!(out, "    (net (code \"{code}\") (name {})", Quoted(name)).unwrap();
         for t in &net.terminals {
             let c = &comps[t.component];
             if matches!(
@@ -1129,9 +1093,9 @@ pub fn export_kicad_netlist_document(doc: &Document<'_>) -> String {
             writeln!(
                 out,
                 "      (node (ref {}) (pin {}) (pinfunction {}))",
-                sexp_quote(c.id),
-                sexp_quote(t.port),
-                sexp_quote(t.port)
+                Quoted(c.id),
+                Quoted(t.port),
+                Quoted(t.port)
             )
             .unwrap();
         }
@@ -1142,18 +1106,80 @@ pub fn export_kicad_netlist_document(doc: &Document<'_>) -> String {
     out
 }
 
-fn sexp_quote(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for ch in s.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            other => out.push(other),
+struct Quoted<'a>(&'a str);
+impl std::fmt::Display for Quoted<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_char('"')?;
+        let mut start = 0;
+        for (i, b) in self.0.bytes().enumerate() {
+            let escaped = match b {
+                b'"' => "\\\"",
+                b'\\' => "\\\\",
+                b'\n' => "\\n",
+                b'\r' => "\\r",
+                _ => continue,
+            };
+            f.write_str(&self.0[start..i])?;
+            f.write_str(escaped)?;
+            start = i + 1;
+        }
+        f.write_str(&self.0[start..])?;
+        f.write_char('"')
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn indexed_scale_matches_all_pairs_including_tolerance_and_cap() {
+        let mut centers = vec![[0., 0.], [0., 0.], [0.001, 0.]];
+        for i in 1..200 {
+            centers.push([f64::from(i % 20) * 7., f64::from(i / 20) * 12.]);
+        }
+        for point in [[7., 0.], [7., 4.], [0., 0.00101]] {
+            centers.push(point);
+            let mut nearest = f64::INFINITY;
+            for (i, &[x, y]) in centers.iter().enumerate() {
+                for &[u, v] in &centers[i + 1..] {
+                    let distance = (x - u).hypot(y - v);
+                    if distance > 1e-3 {
+                        nearest = nearest.min(distance);
+                    }
+                }
+            }
+            for scale in [0.001, 1., 7.5, 10., 30., 100., 1e5, 1e6] {
+                let expected = if nearest * scale < 120. {
+                    (120. / nearest).min(scale * 4.)
+                } else {
+                    scale
+                };
+                assert_eq!(scale_for_centers(&centers, scale), expected);
+            }
         }
     }
-    out.push('"');
-    out
+
+    #[test]
+    fn generated_names_never_shadow_an_explicit_suffix() {
+        let mut names = Names::new();
+        for (input, output) in [
+            ("X_2", "X_2"),
+            ("X", "X"),
+            ("X", "X_3"),
+            ("X_4", "X_4"),
+            ("X", "X_5"),
+            ("X_3", "X_3_2"),
+            ("x", "x"),
+        ] {
+            assert_eq!(unique(input.into(), &mut names), output);
+        }
+    }
+
+    #[test]
+    fn quoted_netlist_fields_round_trip_unicode_and_escapes() {
+        let value = "Ω \"A\" \\µ\r\n";
+        let node = sexp::parse(&Quoted(value).to_string()).unwrap();
+        assert_eq!(node.as_str(), Some(value));
+    }
 }

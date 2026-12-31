@@ -5,47 +5,13 @@
 //! family variants, with lossless bidirectional conversion to/from the DSL.
 
 use super::*;
-use std::fmt::Write;
 use std::str::FromStr;
 
-macro_rules! string_enum {
-    ($(#[$meta:meta])* $vis:vis enum $name:ident { $($variant:ident => $str:literal),+ $(,)? }) => {
-        $(#[$meta])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-        $vis enum $name {
-            $(
-                #[doc = concat!("The `", $str, "` variant.")]
-                $variant
-            ),+
-        }
-        impl $name {
-            /// All defined variants in canonical order.
-            pub const ALL: &'static [Self] = &[$(Self::$variant),+];
-            /// Canonical schemd DSL string spelling.
-            #[must_use]
-            pub const fn as_str(self) -> &'static str {
-                match self {
-                    $(Self::$variant => $str),+
-                }
-            }
-        }
+macro_rules! enum_traits {
+    ($name:ident) => {
         impl fmt::Display for $name {
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.write_str(self.as_str())
-            }
-        }
-        impl FromStr for $name {
-            type Err = Error;
-            fn from_str(s: &str) -> Result<Self> {
-                match s {
-                    $($str => Ok(Self::$variant),)+
-                    _ => Err(err(
-                        Code::Option,
-                        0,
-                        format!("unknown {} value '{s}'", stringify!($name)),
-                    )
-                    .with_subcode(Subcode::MalformedOption)),
-                }
             }
         }
         impl TryFrom<&str> for $name {
@@ -57,125 +23,73 @@ macro_rules! string_enum {
     };
 }
 
-string_enum! {
+macro_rules! string_enum {
+    ($(#[$meta:meta])* $vis:vis enum $name:ident { $($variant:ident => $str:literal),+ $(,)? }) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        $vis enum $name { $(#[doc = concat!("The `", $str, "` variant.")] $variant),+ }
+        impl $name {
+            /// All defined variants in canonical order.
+            pub const ALL: &'static [Self] = &[$(Self::$variant),+];
+            /// Canonical schemd DSL string spelling.
+            #[must_use]
+            pub const fn as_str(self) -> &'static str { match self { $(Self::$variant => $str),+ } }
+        }
+        enum_traits!($name);
+        impl FromStr for $name {
+            type Err = Error;
+            fn from_str(s: &str) -> Result<Self> {
+                match s {
+                    $($str => Ok(Self::$variant),)+
+                    _ => Err(err(Code::Option, 0, format!("unknown {} value '{s}'", stringify!($name)))
+                        .with_subcode(Subcode::MalformedOption)),
+                }
+            }
+        }
+    };
+}
+
+macro_rules! table_enum {
+    ($(#[$meta:meta])* $vis:vis enum $name:ident ($table:path) { $($variant:ident),+ $(,)? }) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        $vis enum $name { $(#[doc = concat!("The `", stringify!($variant), "` variant.")] $variant),+ }
+        impl $name {
+            /// All defined variants in canonical order.
+            pub const ALL: &'static [Self] = &[$(Self::$variant),+];
+            /// Canonical schemd DSL string spelling.
+            #[must_use]
+            pub const fn as_str(self) -> &'static str { $table[self as usize] }
+        }
+        enum_traits!($name);
+        impl FromStr for $name {
+            type Err = Error;
+            fn from_str(s: &str) -> Result<Self> {
+                $table.iter().position(|&v| v == s).map(|i| Self::ALL[i]).ok_or_else(|| {
+                    err(Code::Option, 0, format!("unknown {} value '{s}'", stringify!($name)))
+                        .with_subcode(Subcode::MalformedOption)
+                })
+            }
+        }
+    };
+}
+
+table_enum! {
     /// All 115 canonical `@schemd/core` component kinds.
     #[non_exhaustive]
-    pub enum ComponentKind {
-        Resistor => "resistor",
-        Capacitor => "capacitor",
-        Inductor => "inductor",
-        Diode => "diode",
-        Transistor => "transistor",
-        Port => "port",
-        Ground => "ground",
-        Source => "source",
-        Junction => "junction",
-        Testpoint => "testpoint",
-        Connector => "connector",
-        Power => "power",
-        Switch => "switch",
-        Protection => "protection",
-        Amplifier => "amplifier",
-        Resonator => "resonator",
-        Meter => "meter",
-        Load => "load",
-        Nand => "nand",
-        Nor => "nor",
-        Xor => "xor",
-        Xnor => "xnor",
-        And => "and",
-        Or => "or",
-        Not => "not",
-        Buffer => "buffer",
-        Logic => "logic",
-        Clock => "clock",
-        Flipflop => "flipflop",
-        Mux => "mux",
-        Encoder => "encoder",
-        Decoder => "decoder",
-        Register => "register",
-        Counter => "counter",
-        Adder => "adder",
-        Comparator => "comparator",
-        Bus => "bus",
-        Hadamard => "hadamard",
-        Cnot => "cnot",
-        Qgate => "qgate",
-        Xgate => "xgate",
-        Ygate => "ygate",
-        Zgate => "zgate",
-        Sgate => "sgate",
-        Sdg => "sdg",
-        Tgate => "tgate",
-        Tdg => "tdg",
-        Sx => "sx",
-        Phase => "phase",
-        Rx => "rx",
-        Ry => "ry",
-        Rz => "rz",
-        Ugate => "ugate",
-        Measure => "measure",
-        Reset => "reset",
-        Prepare => "prepare",
-        Swap => "swap",
-        Control => "control",
-        Cz => "cz",
-        Cphase => "cphase",
-        Toffoli => "toffoli",
-        Controlled => "controlled",
-        Barrier => "barrier",
-        Delay => "delay",
-        ClassicalBit => "classical-bit",
-        ClassicalRegister => "classical-register",
-        Class => "class",
-        Interface => "interface",
-        ProvidedInterface => "provided-interface",
-        RequiredInterface => "required-interface",
-        Enumeration => "enumeration",
-        Datatype => "datatype",
-        Object => "object",
-        Component => "component",
-        ComponentPort => "component-port",
-        Artifact => "artifact",
-        Node => "node",
-        Device => "device",
-        Execution => "execution",
-        System => "system",
-        Actor => "actor",
-        Usecase => "usecase",
-        State => "state",
-        Lifeline => "lifeline",
-        Action => "action",
-        Decision => "decision",
-        Merge => "merge",
-        Fork => "fork",
-        Join => "join",
-        ActivityFinal => "activity-final",
-        FlowFinal => "flow-final",
-        ObjectNode => "object-node",
-        SendSignal => "send-signal",
-        ReceiveSignal => "receive-signal",
-        Partition => "partition",
-        Activation => "activation",
-        Destruction => "destruction",
-        Fragment => "fragment",
-        Interaction => "interaction",
-        Gate => "gate",
-        Found => "found",
-        Lost => "lost",
-        Choice => "choice",
-        StateJunction => "state-junction",
-        History => "history",
-        Entry => "entry",
-        Exit => "exit",
-        Terminate => "terminate",
-        Region => "region",
-        Note => "note",
-        Package => "package",
-        Initial => "initial",
-        Final => "final",
-        Ic => "ic",
-        Transformer => "transformer",
+    pub enum ComponentKind (generated::KINDS) {
+        Resistor, Capacitor, Inductor, Diode, Transistor, Port, Ground, Source, Junction,
+        Testpoint, Connector, Power, Switch, Protection, Amplifier, Resonator, Meter, Load,
+        Nand, Nor, Xor, Xnor, And, Or, Not, Buffer, Logic, Clock, Flipflop, Mux, Encoder,
+        Decoder, Register, Counter, Adder, Comparator, Bus, Hadamard, Cnot, Qgate, Xgate,
+        Ygate, Zgate, Sgate, Sdg, Tgate, Tdg, Sx, Phase, Rx, Ry, Rz, Ugate, Measure, Reset,
+        Prepare, Swap, Control, Cz, Cphase, Toffoli, Controlled, Barrier, Delay, ClassicalBit,
+        ClassicalRegister, Class, Interface, ProvidedInterface, RequiredInterface, Enumeration,
+        Datatype, Object, Component, ComponentPort, Artifact, Node, Device, Execution, System,
+        Actor, Usecase, State, Lifeline, Action, Decision, Merge, Fork, Join, ActivityFinal,
+        FlowFinal, ObjectNode, SendSignal, ReceiveSignal, Partition, Activation, Destruction,
+        Fragment, Interaction, Gate, Found, Lost, Choice, StateJunction, History, Entry, Exit,
+        Terminate, Region, Note, Package, Initial, Final, Ic, Transformer,
     }
 }
 
@@ -193,270 +107,143 @@ impl ComponentKind {
     }
 }
 
-string_enum! {
+table_enum! {
     /// Quarter-turn component orientation.
-    pub enum Orientation {
-        Right => "right",
-        Down => "down",
-        Left => "left",
-        Up => "up",
-    }
+    pub enum Orientation (generated::ORIENTATIONS) { Right, Down, Left, Up }
 }
 
-string_enum! {
+table_enum! {
     /// Label anchor placement around a component body.
-    pub enum LabelPosition {
-        Auto => "auto",
-        Top => "top",
-        Bottom => "bottom",
-        Left => "left",
-        Right => "right",
-    }
+    pub enum LabelPosition (generated::LABEL_POS) { Auto, Top, Bottom, Left, Right }
 }
 
-string_enum! {
+table_enum! {
     /// Side of a directed reference that carries its arrow, signs and label.
-    pub enum AnnotationSide {
-        Auto => "auto",
-        Top => "top",
-        Bottom => "bottom",
-        Left => "left",
-        Right => "right",
-    }
+    pub enum AnnotationSide (generated::LABEL_POS) { Auto, Top, Bottom, Left, Right }
 }
 
 string_enum! {
     /// Drawing style of a voltage reference.
     #[non_exhaustive]
-    pub enum AnnotationStyle {
-        Arrow => "arrow",
-        Signs => "signs",
-    }
+    pub enum AnnotationStyle { Arrow => "arrow", Signs => "signs" }
 }
 
 string_enum! {
     /// Position of a current arrow along its path.
-    pub enum AnnotationPosition {
-        Before => "before",
-        Mid => "mid",
-        After => "after",
-    }
+    pub enum AnnotationPosition { Before => "before", Mid => "mid", After => "after" }
 }
 
 string_enum! {
     /// Built-in semantic color tokens.
     #[non_exhaustive]
     pub enum SemanticColor {
-        Amber => "amber",
-        Blue => "blue",
-        Cyan => "cyan",
-        Purple => "purple",
-        Slate => "slate",
-        Emerald => "emerald",
-        Rose => "rose",
+        Amber => "amber", Blue => "blue", Cyan => "cyan", Purple => "purple",
+        Slate => "slate", Emerald => "emerald", Rose => "rose",
     }
 }
 
 string_enum! {
     /// Wire stroke style.
     #[non_exhaustive]
-    pub enum Stroke {
-        Solid => "solid",
-        Dashed => "dashed",
-    }
+    pub enum Stroke { Solid => "solid", Dashed => "dashed" }
 }
 
-string_enum! {
+table_enum! {
     /// Wire signal domain.
     #[non_exhaustive]
-    pub enum SignalKind {
-        Electrical => "electrical",
-        Digital => "digital",
-        Quantum => "quantum",
-        Classical => "classical",
-    }
+    pub enum SignalKind (generated::SIGNALS) { Electrical, Digital, Quantum, Classical }
 }
 
-string_enum! {
+table_enum! {
     /// Wire endpoint marker shape.
     #[non_exhaustive]
-    pub enum Marker {
-        None => "none",
-        Arrow => "arrow",
-        OpenArrow => "open-arrow",
-        Dot => "dot",
-        Triangle => "triangle",
-        Diamond => "diamond",
-        DiamondFilled => "diamond-filled",
-    }
+    pub enum Marker (generated::MARKERS) { None, Arrow, OpenArrow, Dot, Triangle, Diamond, DiamondFilled }
 }
 
-string_enum! {
+table_enum! {
     /// UML relationship kinds.
     #[non_exhaustive]
-    pub enum UmlRelation {
-        Association => "association",
-        Dependency => "dependency",
-        Generalization => "generalization",
-        Realization => "realization",
-        Aggregation => "aggregation",
-        Composition => "composition",
-        Message => "message",
-        Synchronous => "synchronous",
-        Asynchronous => "asynchronous",
-        Return => "return",
-        ControlFlow => "control-flow",
-        ObjectFlow => "object-flow",
-        Assembly => "assembly",
-        Delegation => "delegation",
-        Transition => "transition",
-        Include => "include",
-        Extend => "extend",
+    pub enum UmlRelation (generated::RELATIONS) {
+        Association, Dependency, Generalization, Realization, Aggregation, Composition,
+        Message, Synchronous, Asynchronous, Return, ControlFlow, ObjectFlow, Assembly,
+        Delegation, Transition, Include, Extend,
     }
 }
 
 string_enum! {
     /// Relative placement relation kind.
     pub enum PlacementKind {
-        LeftOf => "left-of",
-        RightOf => "right-of",
-        Above => "above",
-        Below => "below",
-        AlignedX => "aligned-x",
-        AlignedY => "aligned-y",
+        LeftOf => "left-of", RightOf => "right-of", Above => "above",
+        Below => "below", AlignedX => "aligned-x", AlignedY => "aligned-y",
     }
 }
 
-string_enum! {
+table_enum! {
     /// Resistor variants (`type=...`).
     #[non_exhaustive]
-    pub enum ResistorType {
-        Fixed => "fixed",
-        Variable => "variable",
-        Rheostat => "rheostat",
-        Potentiometer => "potentiometer",
-        Thermistor => "thermistor",
-        Ldr => "ldr",
-    }
+    pub enum ResistorType (generated::RESISTOR_TYPES) { Fixed, Variable, Rheostat, Potentiometer, Thermistor, Ldr }
 }
 
-string_enum! {
+table_enum! {
     /// Capacitor variants (`type=...`).
     #[non_exhaustive]
-    pub enum CapacitorType {
-        Fixed => "fixed",
-        Variable => "variable",
-        Polarized => "polarized",
-    }
+    pub enum CapacitorType (generated::CAPACITOR_TYPES) { Fixed, Variable, Polarized }
 }
 
-string_enum! {
+table_enum! {
     /// Inductor variants (`type=...`).
     #[non_exhaustive]
-    pub enum InductorType {
-        Fixed => "fixed",
-        Coupled => "coupled",
-        Transformer => "transformer",
-    }
+    pub enum InductorType (generated::INDUCTOR_TYPES) { Fixed, Coupled, Transformer }
 }
 
-string_enum! {
+table_enum! {
     /// Two-winding `transformer` core style (`core=...`).
     #[non_exhaustive]
-    pub enum TransformerCore {
-        Iron => "iron",
-        Air => "air",
-    }
+    pub enum TransformerCore (generated::TRANSFORMER_CORES) { Iron, Air }
 }
 
-string_enum! {
+table_enum! {
     /// Two-winding `transformer` polarity dot arrangement (`dots=...`).
     #[non_exhaustive]
-    pub enum TransformerDots {
-        None => "none",
-        Same => "same",
-        Opposite => "opposite",
-    }
+    pub enum TransformerDots (generated::TRANSFORMER_DOTS) { None, Same, Opposite }
 }
 
-string_enum! {
+table_enum! {
     /// Diode variants (`type=...`).
     #[non_exhaustive]
-    pub enum DiodeType {
-        Standard => "standard",
-        Schottky => "schottky",
-        Zener => "zener",
-        Led => "led",
-        Photodiode => "photodiode",
-        Varactor => "varactor",
-        Scr => "scr",
-        Triac => "triac",
-    }
+    pub enum DiodeType (generated::DIODE_TYPES) { Standard, Schottky, Zener, Led, Photodiode, Varactor, Scr, Triac }
 }
 
-string_enum! {
+table_enum! {
     /// Transistor variants (`type=...`).
     #[non_exhaustive]
-    pub enum TransistorType {
-        Npn => "npn",
-        Pnp => "pnp",
-        Nmos => "nmos",
-        Pmos => "pmos",
-        Njfet => "njfet",
-        Pjfet => "pjfet",
-        Nigbt => "nigbt",
-        Pigbt => "pigbt",
-    }
+    pub enum TransistorType (generated::TRANSISTOR_TYPES) { Npn, Pnp, Nmos, Pmos, Njfet, Pjfet, Nigbt, Pigbt }
 }
 
-string_enum! {
+table_enum! {
     /// Source variants (`type=...`).
     #[non_exhaustive]
-    pub enum SourceType {
-        VoltageDc => "voltage-dc",
-        VoltageAc => "voltage-ac",
-        VoltagePulse => "voltage-pulse",
-        CurrentDc => "current-dc",
-        CurrentAc => "current-ac",
-        Battery => "battery",
-        Vcvs => "vcvs",
-        Vccs => "vccs",
-        Ccvs => "ccvs",
-        Cccs => "cccs",
+    pub enum SourceType (generated::SOURCE_TYPES) {
+        VoltageDc, VoltageAc, VoltagePulse, CurrentDc, CurrentAc, Battery, Vcvs, Vccs, Ccvs, Cccs,
     }
 }
 
-string_enum! {
+table_enum! {
     /// Switch variants (`type=...`).
     #[non_exhaustive]
-    pub enum SwitchType {
-        Spst => "spst",
-        SpstClosed => "spst-closed",
-        Spdt => "spdt",
-        Pushbutton => "pushbutton",
-        PushbuttonNc => "pushbutton-nc",
-        Relay => "relay",
-    }
+    pub enum SwitchType (generated::SWITCH_TYPES) { Spst, SpstClosed, Spdt, Pushbutton, PushbuttonNc, Relay }
 }
 
 string_enum! {
     /// Ground symbol styles (`style=...`).
     #[non_exhaustive]
-    pub enum GroundStyle {
-        Signal => "signal",
-        Earth => "earth",
-        Chassis => "chassis",
-    }
+    pub enum GroundStyle { Signal => "signal", Earth => "earth", Chassis => "chassis" }
 }
 
-string_enum! {
+table_enum! {
     /// Amplifier variants (`type=...`).
     #[non_exhaustive]
-    pub enum AmplifierType {
-        Opamp => "opamp",
-        Comparator => "comparator",
-        Instrumentation => "instrumentation",
-    }
+    pub enum AmplifierType (generated::AMPLIFIER_TYPES) { Opamp, Comparator, Instrumentation }
 }
 
 /// A component or wire color value.
@@ -539,17 +326,17 @@ impl fmt::Display for Color {
     }
 }
 
-/// A `component.port` endpoint in an AST connection or `expose` declaration.
+/// `component.port` endpoint in an AST connection or `expose`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Endpoint {
-    /// Component identifier.
+    /// Component ID.
     pub component: String,
-    /// Port name or alias on that component.
+    /// Port name or alias.
     pub port: String,
 }
 
 impl Endpoint {
-    /// Create a new `component.port` endpoint.
+    /// Create a `component.port` endpoint.
     #[must_use]
     pub fn new(component: impl Into<String>, port: impl Into<String>) -> Self {
         Self {
@@ -571,27 +358,27 @@ impl fmt::Display for Endpoint {
     }
 }
 
-/// One relative placement constraint in a typed AST.
+/// Relative placement constraint.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlacementRelation {
-    /// Relation direction or alignment kind.
+    /// Relation kind.
     pub kind: PlacementKind,
-    /// Target component identifier.
+    /// Target component ID.
     pub target: String,
-    /// Optional anchor port on the target component.
+    /// Target port name.
     pub port: Option<String>,
-    /// Optional explicit spacing distance in user units (`by <gap>`).
+    /// Explicit spacing (`by <gap>`).
     pub gap: Option<f64>,
-    /// Optional port on the placed component (`at <own_port>`).
+    /// Local port (`at <own_port>`).
     pub own_port: Option<String>,
 }
 
-/// Component placement specification in a typed AST.
+/// Component placement specification.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub enum Placement {
-    /// Explicit center coordinate `at (x, y)`.
+    /// Explicit `at (x, y)` coordinates.
     At(Point),
-    /// One or more relative placement constraints.
+    /// Relative placement constraints.
     Relative(Vec<PlacementRelation>),
     /// Automatic draft placement.
     #[default]
@@ -601,28 +388,28 @@ pub enum Placement {
 impl Placement {
     fn write_dsl(&self, out: &mut String) {
         match self {
-            Self::At(p) => {
-                let _ = write!(out, " at ({}, {})", format_number(p.x), format_number(p.y));
-            }
+            Self::At(p) => w!(out, " at ({}, {})", format_number(p.x), format_number(p.y)),
             Self::Relative(rels) => {
                 for r in rels {
-                    out.push(' ');
-                    out.push_str(r.kind.as_str());
-                    if matches!(r.kind, PlacementKind::AlignedX | PlacementKind::AlignedY) {
-                        out.push_str(" with");
-                    }
-                    out.push(' ');
-                    out.push_str(&r.target);
+                    w!(
+                        out,
+                        " {}{} {}",
+                        r.kind,
+                        if matches!(r.kind, PlacementKind::AlignedX | PlacementKind::AlignedY) {
+                            " with"
+                        } else {
+                            ""
+                        },
+                        r.target
+                    );
                     if let Some(port) = &r.port {
-                        out.push('.');
-                        out.push_str(port);
+                        w!(out, ".{port}");
                     }
                     if let Some(gap) = r.gap {
-                        let _ = write!(out, " by {}", format_number(gap));
+                        w!(out, " by {}", format_number(gap));
                     }
                     if let Some(own) = &r.own_port {
-                        out.push_str(" at ");
-                        out.push_str(own);
+                        w!(out, " at {own}");
                     }
                 }
             }
@@ -648,108 +435,113 @@ pub struct ComponentDecl {
     pub options: Vec<(String, String)>,
 }
 
+fn write_kv(out: &mut String, opts: &[(String, String)]) {
+    if !opts.is_empty() {
+        out.push_str(" [");
+        for (i, (k, v)) in opts.iter().enumerate() {
+            w!(
+                out,
+                "{}{k}={}",
+                if i > 0 { " " } else { "" },
+                format::value(v)
+            );
+        }
+        out.push(']');
+    }
+}
+
 impl ComponentDecl {
     fn write_dsl(&self, out: &mut String) {
-        let _ = write!(out, "{}:{}", self.kind.as_str(), self.id);
-        if let Some(label) = &self.label {
-            if !label.is_empty() {
-                let _ = write!(out, " \"{label}\"");
-            }
+        w!(out, "{}:{}", self.kind, self.id);
+        if let Some(label) = self.label.as_deref().filter(|s| !s.is_empty()) {
+            w!(out, " \"{label}\"");
         }
         self.placement.write_dsl(out);
-        let _ = write!(out, " {}", self.color);
-        if !self.options.is_empty() {
-            out.push_str(" [");
-            for (i, (k, v)) in self.options.iter().enumerate() {
-                if i > 0 {
-                    out.push(' ');
-                }
-                let _ = write!(out, "{k}={}", format::value(v));
-            }
-            out.push(']');
-        }
+        w!(out, " {}", self.color);
+        write_kv(out, &self.options);
     }
 }
 
 /// Typed wire / UML relation declaration.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConnectionDecl {
-    /// Starting `component.port` endpoint.
+    /// Source endpoint.
     pub from: Endpoint,
-    /// Ending `component.port` endpoint.
+    /// Target endpoint.
     pub to: Endpoint,
-    /// Wire stroke color.
+    /// Stroke color.
     pub color: Color,
-    /// Routing curve (`line`, `ortho`, or `bezier`).
+    /// Routing curve.
     pub curve: Curve,
-    /// Optional stroke style (`solid` or `dashed`).
+    /// Stroke style.
     pub stroke: Option<Stroke>,
-    /// Optional signal domain (`electrical`, `digital`, `quantum`, `classical`).
+    /// Signal domain.
     pub signal: Option<SignalKind>,
-    /// Optional UML relationship stereotype.
+    /// UML relation kind.
     pub relation: Option<UmlRelation>,
-    /// Optional start-endpoint marker.
+    /// Start marker.
     pub marker_start: Option<Marker>,
-    /// Optional end-endpoint marker.
+    /// End marker.
     pub marker_end: Option<Marker>,
-    /// Optional explicit net name.
+    /// Explicit net name.
     pub net: Option<String>,
-    /// Optional bus width.
+    /// Bus width.
     pub width: Option<u16>,
-    /// Whether this wire branches from/into an existing trunk on the same net.
+    /// Branch from/into a trunk.
     pub trunk: bool,
-    /// Optional wire callout label.
+    /// Callout label.
     pub label: Option<String>,
 }
 
 impl ConnectionDecl {
     fn write_dsl(&self, out: &mut String) {
-        let _ = write!(out, "{} -> {} {}", self.from, self.to, self.color);
-        let mut tokens: Vec<String> = Vec::new();
+        w!(out, "{} -> {} {}", self.from, self.to, self.color);
+        let mut any = false;
+        let mut sep = |out: &mut String| {
+            out.push_str(if any { " " } else { " [" });
+            any = true;
+        };
         if self.curve != Curve::Line {
-            tokens.push(
-                match self.curve {
-                    Curve::Line => "line",
-                    Curve::Ortho => "ortho",
-                    Curve::Bezier => "bezier",
-                }
-                .to_owned(),
-            );
+            sep(out);
+            out.push_str(self.curve.as_str());
         }
-        if let Some(sig) = self.signal {
-            tokens.push(sig.as_str().to_owned());
+        for s in [
+            self.signal.map(SignalKind::as_str),
+            self.relation.map(UmlRelation::as_str),
+            self.stroke.map(Stroke::as_str),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            sep(out);
+            out.push_str(s);
         }
-        if let Some(rel) = self.relation {
-            tokens.push(rel.as_str().to_owned());
-        }
-        if let Some(stroke) = self.stroke {
-            tokens.push(stroke.as_str().to_owned());
-        }
-        if let Some(m) = self.marker_start {
-            if m != Marker::None {
-                tokens.push(format!("marker-start={}", m.as_str()));
-            }
-        }
-        if let Some(m) = self.marker_end {
-            if m != Marker::None {
-                tokens.push(format!("marker-end={}", m.as_str()));
+        for (k, m) in [
+            ("marker-start", self.marker_start),
+            ("marker-end", self.marker_end),
+        ] {
+            if let Some(m) = m.filter(|&m| m != Marker::None) {
+                sep(out);
+                w!(out, "{k}={m}");
             }
         }
         if let Some(net) = &self.net {
-            tokens.push(format!("net={net}"));
+            sep(out);
+            w!(out, "net={net}");
         }
-        if let Some(width) = self.width {
-            tokens.push(format!("width={width}"));
+        if let Some(w) = self.width {
+            sep(out);
+            w!(out, "width={w}");
         }
         if self.trunk {
-            tokens.push("trunk".to_owned());
+            sep(out);
+            out.push_str("trunk");
         }
         if let Some(label) = &self.label {
-            tokens.push(format!("label={}", format::value(label)));
+            sep(out);
+            w!(out, "label={}", format::value(label));
         }
-        if !tokens.is_empty() {
-            out.push_str(" [");
-            out.push_str(&tokens.join(" "));
+        if any {
             out.push(']');
         }
     }
@@ -787,64 +579,52 @@ impl AnnotationDecl {
 /// Typed subcircuit instantiation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SubcircuitInstance {
-    /// Name of the referenced `subcircuit` block.
+    /// Referenced `subcircuit` name.
     pub subcircuit: String,
-    /// Instance identifier prefix.
+    /// Instance ID prefix.
     pub id: String,
-    /// Instance placement specification.
+    /// Placement specification.
     pub placement: Placement,
-    /// Parameter overrides passed in brackets.
+    /// Parameter overrides.
     pub params: Vec<(String, String)>,
 }
 
 impl SubcircuitInstance {
     fn write_dsl(&self, out: &mut String) {
-        let _ = write!(out, "{}:{}", self.subcircuit, self.id);
+        w!(out, "{}:{}", self.subcircuit, self.id);
         self.placement.write_dsl(out);
-        if !self.params.is_empty() {
-            out.push_str(" [");
-            for (i, (k, v)) in self.params.iter().enumerate() {
-                if i > 0 {
-                    out.push(' ');
-                }
-                let _ = write!(out, "{k}={}", format::value(v));
-            }
-            out.push(']');
-        }
+        write_kv(out, &self.params);
     }
 }
 
-/// Typed reusable `subcircuit` block declaration.
+/// Reusable `subcircuit` block declaration.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SubcircuitDecl {
-    /// Subcircuit block name.
+    /// Block name.
     pub name: String,
-    /// Parameter declarations `(name, optional_default)`.
+    /// Parameters `(name, default)`.
     pub params: Vec<(String, Option<String>)>,
-    /// Components declared inside the block.
+    /// Internal components.
     pub components: Vec<ComponentDecl>,
-    /// Nested subcircuit instances inside the block.
+    /// Nested instances.
     pub instances: Vec<SubcircuitInstance>,
-    /// Internal connections inside the block.
+    /// Internal connections.
     pub connections: Vec<ConnectionDecl>,
-    /// Directed voltage and current references inside the block.
+    /// Internal references.
     pub annotations: Vec<AnnotationDecl>,
-    /// External ports exposed as `(public_port, internal_endpoint)`.
+    /// Exposed `(public_port, internal_endpoint)` pairs.
     pub exposes: Vec<(String, Endpoint)>,
 }
 
 impl SubcircuitDecl {
     fn write_dsl(&self, out: &mut String) {
-        let _ = write!(out, "subcircuit {}", self.name);
+        w!(out, "subcircuit {}", self.name);
         if !self.params.is_empty() {
             out.push_str(" [");
             for (i, (k, default)) in self.params.iter().enumerate() {
-                if i > 0 {
-                    out.push(' ');
-                }
-                out.push_str(k);
+                w!(out, "{}{k}", if i > 0 { " " } else { "" });
                 if let Some(val) = default {
-                    let _ = write!(out, "={}", format::value(val));
+                    w!(out, "={}", format::value(val));
                 }
             }
             out.push(']');
@@ -871,32 +651,32 @@ impl SubcircuitDecl {
             out.push('\n');
         }
         for (name, target) in &self.exposes {
-            let _ = writeln!(out, "  expose {name} = {target}");
+            w!(out, "  expose {name} = {target}\n");
         }
         out.push_str("}\n");
     }
 }
 
-/// Complete typed AST for a schemd schematic document.
+/// Complete typed AST for a schemd schematic.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SchematicAst {
-    /// Accessible title emitted in `<title>`.
+    /// Schematic `<title>`.
     pub title: String,
-    /// Optional fixed sheet dimensions `(width, height)`.
+    /// Fixed sheet `(width, height)`.
     pub bounds: Option<(u32, u32)>,
-    /// Symbol drafting standard (`ieee` or `iec`).
+    /// Drafting standard.
     pub standard: Standard,
-    /// Label visibility policy.
+    /// Label visibility.
     pub labels: Labels,
-    /// Reusable `subcircuit` block definitions.
+    /// `subcircuit` definitions.
     pub subcircuits: Vec<SubcircuitDecl>,
-    /// Top-level component declarations.
+    /// Top-level components.
     pub components: Vec<ComponentDecl>,
-    /// Top-level subcircuit instances.
+    /// Top-level instances.
     pub instances: Vec<SubcircuitInstance>,
     /// Top-level connections.
     pub connections: Vec<ConnectionDecl>,
-    /// Top-level directed voltage and current references.
+    /// Top-level references.
     pub annotations: Vec<AnnotationDecl>,
 }
 
@@ -957,20 +737,15 @@ impl SchematicAst {
     pub fn fence(&self) -> String {
         let mut out = String::from("schemd");
         match self.bounds {
-            Some((w, h)) => {
-                let _ = write!(out, " bounds=\"{w}x{h}\"");
-            }
+            Some((w, h)) => w!(&mut out, " bounds=\"{w}x{h}\""),
             None => out.push_str(" bounds=\"auto\""),
         }
-        let _ = write!(out, " title=\"{}\"", self.title);
+        w!(&mut out, " title=\"{}\"", self.title);
         if self.standard == Standard::Iec {
             out.push_str(" standard=\"iec\"");
         }
-        match self.labels {
-            Labels::Both => {}
-            Labels::Id => out.push_str(" labels=\"id\""),
-            Labels::Value => out.push_str(" labels=\"value\""),
-            Labels::None => out.push_str(" labels=\"none\""),
+        if self.labels != Labels::Both {
+            w!(&mut out, " labels=\"{}\"", self.labels);
         }
         out
     }
