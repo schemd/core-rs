@@ -356,12 +356,7 @@ impl Expansion<'_> {
                 w!(&mut out, " \"{}\"", quoted(&mut s, line)?);
             }
             match placement(&mut s, line)? {
-                Place::At(p) => w!(
-                    &mut out,
-                    " at ({},{})",
-                    math::Num(p.x + origin.x),
-                    math::Num(p.y + origin.y)
-                ),
+                Place::At(p) => w!(&mut out, " at ({},{})", p.x + origin.x, p.y + origin.y),
                 Place::Relative(rs) => {
                     for r in rs {
                         w!(
@@ -379,7 +374,7 @@ impl Expansion<'_> {
                             w!(&mut out, ".{name}");
                         }
                         if let Some(gap) = r.gap {
-                            w!(&mut out, " by {}", math::Num6(gap));
+                            w!(&mut out, " by {gap}");
                         }
                         if let Some(at) = r.at {
                             w!(&mut out, " at {at}");

@@ -144,7 +144,7 @@ impl fmt::Display for Esc<'_> {
 
 #[inline]
 fn wn(out: &mut Writer<'_>, n: f64) -> fmt::Result {
-    math::write_scaled(out, (n * 1000.).round() as i64, 1000, false)
+    math::write_scaled(out, (n * 1000.).round(), 1000, false)
 }
 
 #[inline]

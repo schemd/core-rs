@@ -2,18 +2,6 @@ use super::*;
 use layout::{Place, Relation};
 use net::Link;
 
-fn pow10(mut n: u32) -> f64 {
-    let (mut r, mut b) = (1.0f64, 10.0f64);
-    while n > 0 {
-        if n & 1 != 0 {
-            r *= b;
-        }
-        b *= b;
-        n >>= 1;
-    }
-    r
-}
-
 pub(crate) fn ident(s: &str, port: bool) -> bool {
     let bytes = s.as_bytes();
     bytes.first().is_some_and(u8::is_ascii_alphabetic)
@@ -21,74 +9,17 @@ pub(crate) fn ident(s: &str, port: bool) -> bool {
             .iter()
             .all(|&b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_') || (port && b == b'+'))
 }
-fn parse_num(s: &str, css: bool) -> Option<f64> {
-    let b = s.as_bytes();
-    let neg = b.first() == Some(&b'-');
-    let mut i = usize::from(neg || (css && b.first() == Some(&b'+')));
-    let (mut mant, mut sig, mut exp) = (0u64, 0u32, 0i32);
-    let mut digits = |i: &mut usize, frac: bool| {
-        let start = *i;
-        while *i < b.len() && b[*i].is_ascii_digit() {
-            let d = u64::from(b[*i] - b'0');
-            if sig < 18 {
-                if sig > 0 || d != 0 {
-                    mant = mant * 10 + d;
-                    sig += 1;
-                }
-                if frac {
-                    exp = exp.saturating_sub(1);
-                }
-            } else if !frac {
-                exp = exp.saturating_add(1);
-            }
-            *i += 1;
-        }
-        *i > start
-    };
-    let has_int = digits(&mut i, false);
-    if !css && !has_int {
-        return None;
-    }
-    let has_frac = if b.get(i) == Some(&b'.') {
-        i += 1;
-        let ok = digits(&mut i, true);
-        if !css && !ok {
-            return None;
-        }
-        ok
-    } else {
-        false
-    };
-    if !has_int && !has_frac {
-        return None;
-    }
-    if css && matches!(b.get(i), Some(b'e' | b'E')) {
-        i += 1;
-        let en = b.get(i) == Some(&b'-');
-        i += usize::from(matches!(b.get(i), Some(b'+' | b'-')));
-        let (es, mut e) = (i, 0i32);
-        while i < b.len() && b[i].is_ascii_digit() {
-            e = e.saturating_mul(10).saturating_add(i32::from(b[i] - b'0'));
-            i += 1;
-        }
-        if i == es {
-            return None;
-        }
-        exp = exp.saturating_add(if en { -e } else { e });
-    }
-    if i != b.len() {
-        return None;
-    }
-    let mut val = mant as f64;
-    if val != 0.0 && exp != 0 {
-        let p = pow10(exp.unsigned_abs());
-        val = if exp < 0 { val / p } else { val * p };
-    }
-    val.is_finite().then_some(if neg { -val } else { val })
-}
-
 pub(crate) fn decimal(s: &str) -> Option<f64> {
-    parse_num(s, false)
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
+    let value = s.strip_prefix('-').unwrap_or(s);
+    if value
+        .split_once('.')
+        .map_or_else(|| digits(value), |(a, b)| digits(a) && digits(b))
+    {
+        s.parse().ok().filter(|n: &f64| n.is_finite())
+    } else {
+        None
+    }
 }
 pub(super) fn word<'a>(s: &mut &'a str) -> &'a str {
     let end = s.find(char::is_whitespace).unwrap_or(s.len());
@@ -246,7 +177,7 @@ pub(super) fn valid_color(s: &str) -> bool {
         } else {
             (v, 255.)
         };
-        parse_num(n, true).is_some_and(|n| (0.0..=max).contains(&n))
+        n.parse::<f64>().is_ok_and(|n| (0.0..=max).contains(&n))
     })
 }
 pub(super) fn tail(raw: &str, line: usize, wire: bool, ic: bool) -> Result<(&str, Attrs<'_>)> {

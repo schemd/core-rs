@@ -280,10 +280,19 @@ pub(crate) fn sort_f64(v: &mut [f64]) {
 #[inline(never)]
 pub(crate) fn write_scaled(
     out: &mut dyn fmt::Write,
-    scaled: i64,
+    scaled: f64,
     scale: u64,
     fixed: bool,
 ) -> fmt::Result {
+    if !scaled.is_finite() || scaled.abs() > 4_000_000_000_000.0 {
+        let v = scaled / scale as f64 + 0.;
+        return if fixed {
+            write!(out, "{v:.3}")
+        } else {
+            write!(out, "{v}")
+        };
+    }
+    let scaled = scaled as i64;
     let (mut buf, mut p, abs) = ([0u8; 32], 32, scaled.unsigned_abs());
     let (mut w, mut f) = (abs / scale, abs % scale);
     if fixed || f != 0 {
@@ -291,10 +300,8 @@ pub(crate) fn write_scaled(
             3
         } else if scale == 100 {
             2
-        } else if scale == 10000 {
-            4
         } else {
-            6
+            4
         };
         while !fixed && f % 10 == 0 {
             f /= 10;
@@ -324,18 +331,17 @@ pub(crate) fn write_scaled(
 }
 
 macro_rules! fmt_num {
-    ($name:ident, $mul:expr, $scale:expr, $fixed:expr) => {
+    ($name:ident, $fixed:expr) => {
         pub(crate) struct $name(pub f64);
         impl fmt::Display for $name {
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                write_scaled(f, (self.0 * $mul).round() as i64, $scale, $fixed)
+                write_scaled(f, (self.0 * 1000.).round(), 1000, $fixed)
             }
         }
     };
 }
-fmt_num!(Num, 1000., 1000, false);
-fmt_num!(Num6, 1_000_000., 1_000_000, false);
-fmt_num!(Fixed3, 1000., 1000, true);
+fmt_num!(Num, false);
+fmt_num!(Fixed3, true);
 
 #[cfg(feature = "svg")]
 pub(crate) fn spans(out: &mut impl fmt::Write, s: &str) -> fmt::Result {
@@ -351,12 +357,12 @@ pub(crate) fn spans(out: &mut impl fmt::Write, s: &str) -> fmt::Result {
         out.write_str(r#"<tspan dy=""#)?;
         write_scaled(
             out,
-            (((seg.shift - prev) / seg.scale) * 1e4).round() as i64,
+            (((seg.shift - prev) / seg.scale) * 1e4).round(),
             10000,
             false,
         )?;
         out.write_str(r#"em" font-size=""#)?;
-        write_scaled(out, (seg.scale * 1e4).round() as i64, 100, false)?;
+        write_scaled(out, (seg.scale * 1e4).round(), 100, false)?;
         out.write_str(r#"%">"#)?;
         svg::escaped(out, &seg.value)?;
         out.write_str("</tspan>")?;
@@ -364,7 +370,7 @@ pub(crate) fn spans(out: &mut impl fmt::Write, s: &str) -> fmt::Result {
     }
     if prev != 0. {
         out.write_str(r#"<tspan dy=""#)?;
-        write_scaled(out, (-prev * 1e4).round() as i64, 10000, false)?;
+        write_scaled(out, (-prev * 1e4).round(), 10000, false)?;
         out.write_str(r#"em" font-size="100%"></tspan>"#)?;
     }
     Ok(())

@@ -645,56 +645,79 @@ pub(super) fn route<'a>(
             .with_hint("move one of the overlapping components or increase placement spacing"));
         }
     }
-    let (mut term_pts, mut tb) = (
-        Vec::with_capacity(wires.len() * 2),
-        Rect {
-            l: f64::INFINITY,
-            t: f64::INFINITY,
-            r: f64::NEG_INFINITY,
-            b: f64::NEG_INFINITY,
-        },
-    );
+    let mut term_pts = Vec::with_capacity(wires.len() * 2);
     for (wi, w) in wires.iter().enumerate() {
         if w.curve == Curve::Ortho && w.option("relation").is_none() {
             if let Some(net) = w.net {
                 for term in [w.from, w.to] {
                     let p = parts[term.component].port(term.port).unwrap().point;
-                    tb.grow(Rect::at(p, 0., 0.));
-                    term_pts.push((p.x, p.y, net, wi));
+                    term_pts.push((
+                        (p.x / 10.).floor() as i32,
+                        (p.y / 10.).floor() as i32,
+                        p.x,
+                        p.y,
+                        net,
+                        wi,
+                    ));
                 }
             }
         }
     }
     if term_pts.len() >= 2 {
-        let by_x = (tb.r - tb.l) >= (tb.b - tb.t);
-        let key = |t: &(f64, f64, usize, usize)| if by_x { (t.0, t.1) } else { (t.1, t.0) };
         math::sort_slice(&mut term_pts, |a, b| {
-            let (ka, kb) = (key(a), key(b));
-            ka.0.total_cmp(&kb.0)
-                .then(ka.1.total_cmp(&kb.1))
-                .then(a.2.cmp(&b.2))
-                .then(a.3.cmp(&b.3))
+            a.0.cmp(&b.0)
+                .then(a.1.cmp(&b.1))
+                .then(a.2.total_cmp(&b.2))
+                .then(a.3.total_cmp(&b.3))
+                .then(a.4.cmp(&b.4))
+                .then(a.5.cmp(&b.5))
         });
-        term_pts.dedup_by(|b, a| b.0 == a.0 && b.1 == a.1 && b.2 == a.2);
+        term_pts.dedup_by(|b, a| b.2 == a.2 && b.3 == a.3 && b.4 == a.4);
         let mut bad = usize::MAX;
-        for k in 1..term_pts.len() {
-            let a = term_pts[k];
-            for &b in term_pts[..k].iter().rev() {
-                let (dm, dn) = (key(&a).0 - key(&b).0, key(&a).1 - key(&b).1);
-                if dm >= 10. {
-                    break;
-                }
-                index.work = index.work.checked_sub(1).ok_or_else(|| {
-                    err(
-                        Limit,
-                        wires[a.3.max(b.3)].line,
-                        "clearance comparison limit",
-                    )
-                })?;
-                if b.2 != a.2 && dm * dm + dn * dn < 100. {
-                    bad = bad.min(a.3.max(b.3));
+        let mut check = |a: (i32, i32, f64, f64, usize, usize),
+                         b: (i32, i32, f64, f64, usize, usize),
+                         work: &mut usize|
+         -> Result<()> {
+            *work = work.checked_sub(1).ok_or_else(|| {
+                err(
+                    Limit,
+                    wires[a.5.max(b.5)].line,
+                    "clearance comparison limit",
+                )
+            })?;
+            let (dx, dy) = (a.2 - b.2, a.3 - b.3);
+            if a.4 != b.4 && dx * dx + dy * dy < 100. {
+                bad = bad.min(a.5.max(b.5));
+            }
+            Ok(())
+        };
+        let mut start = 0;
+        while start < term_pts.len() {
+            let (cx, cy) = (term_pts[start].0, term_pts[start].1);
+            let mut end = start + 1;
+            while end < term_pts.len() && term_pts[end].0 == cx && term_pts[end].1 == cy {
+                end += 1;
+            }
+            for i in start..end {
+                for j in i + 1..end {
+                    check(term_pts[i], term_pts[j], &mut index.work)?;
                 }
             }
+            for (nx, ny) in [
+                (cx, cy + 1),
+                (cx + 1, cy - 1),
+                (cx + 1, cy),
+                (cx + 1, cy + 1),
+            ] {
+                let mut k = term_pts[end..].partition_point(|t| (t.0, t.1) < (nx, ny)) + end;
+                while k < term_pts.len() && term_pts[k].0 == nx && term_pts[k].1 == ny {
+                    for &a in &term_pts[start..end] {
+                        check(a, term_pts[k], &mut index.work)?;
+                    }
+                    k += 1;
+                }
+            }
+            start = end;
         }
         if bad != usize::MAX {
             return Err(err(

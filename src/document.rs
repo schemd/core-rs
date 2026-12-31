@@ -1,5 +1,5 @@
 use super::*;
-use math::{Num as N, Num6 as N6};
+use math::Num as N;
 use std::fmt::Write;
 
 #[inline(never)]
@@ -199,7 +199,7 @@ impl Component<'_> {
                 Family::Uml => v * 2.,
                 _ => milli((v - inset) * 2.),
             });
-            write!(out, r#","bodyWidth":{},"bodyHeight":{}"#, N6(w), N6(h))?;
+            write!(out, r#","bodyWidth":{w},"bodyHeight":{h}"#)?;
         }
         if matches!(c.family, Family::Digital | Family::Uml) {
             for key in ["orientation", "fit"] {

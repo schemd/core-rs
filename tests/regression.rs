@@ -267,3 +267,82 @@ fn uml_boxes_grow_with_their_text() {
         "{svg}"
     );
 }
+
+#[test]
+fn touching_resistors_remain_valid() {
+    let doc = compile(
+        "resistor:A at (100.00049999999999,150) #amber [labels=none]\nresistor:B at (184,150) #blue [labels=none]",
+    )
+    .unwrap();
+    assert_eq!(doc.components()[0].center.x, 100.);
+}
+
+#[test]
+fn note_preserves_unrounded_document_width() {
+    let doc = compile(r#"note:T "Database completed" at (250,200) #blue"#).unwrap();
+    let json = doc.document_json();
+    assert!(
+        json.contains(r#""bodyWidth":138.51999999999998,"#),
+        "{json}"
+    );
+    #[cfg(feature = "svg")]
+    {
+        let svg = doc.render(RenderOptions::default()).unwrap();
+        assert!(svg.contains(r#"id="schematic-pk8awx-title""#), "{svg}");
+    }
+}
+
+#[test]
+fn expanding_a_block_preserves_the_gap() {
+    let mut c = Compiler::default();
+    let src = "subcircuit cell {\nresistor:R at (0,0) #amber\nresistor:S right-of R by 120.0004999 #blue\n}\ncell:U at (120,100)";
+    let doc = c.compile(src).unwrap();
+    assert_eq!(doc.components()[1].center.x, 332.);
+}
+
+#[test]
+fn large_finite_numbers_do_not_saturate() {
+    assert_eq!(format_number(1e16), "10000000000000000");
+    assert_eq!(format_number(-1e16), "-10000000000000000");
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn nested_math_does_not_saturate_the_span_offset() {
+    let src = format!(
+        "resistor:A \"R{}x{}\" at (150,150) #blue",
+        "_{".repeat(100),
+        "}".repeat(100)
+    );
+    let doc = compile(&src).unwrap();
+    let svg = doc
+        .render(RenderOptions {
+            mode: Mode::Full,
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(svg.contains(r#"dy="3606972142771944em""#));
+}
+
+#[test]
+fn independent_row_with_one_distant_pair_fits_default_work_limit() {
+    use std::fmt::Write;
+    let mut source = String::new();
+    for i in 0..=2250 {
+        let (x, y) = if i == 2250 {
+            (100, 600_000)
+        } else {
+            (100 + 240 * i, 100)
+        };
+        writeln!(source, "resistor:A{i} at ({x},{y}) #amber [labels=none]").unwrap();
+        writeln!(
+            source,
+            "resistor:B{i} at ({},{y}) #blue [labels=none]",
+            x + 120
+        )
+        .unwrap();
+        writeln!(source, "A{i}.out -> B{i}.in #cyan [ortho]").unwrap();
+    }
+    let doc = compile(&source).unwrap();
+    assert_eq!(doc.wires().len(), 2251);
+}

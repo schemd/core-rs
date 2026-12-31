@@ -6,7 +6,7 @@ pub const SNAPSHOT_VERSION: u8 = 1;
 #[must_use]
 pub fn format_number(n: f64) -> String {
     let mut s = String::new();
-    let _ = math::write_scaled(&mut s, (n * 1000. + 0.5).floor() as i64, 1000, false);
+    let _ = math::write_scaled(&mut s, (n * 1000. + 0.5).floor(), 1000, false);
     s
 }
 pub(crate) fn color_cow(s: &str) -> (&'static str, Cow<'_, str>) {
