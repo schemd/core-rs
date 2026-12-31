@@ -1,6 +1,59 @@
 use super::*;
 use std::{cmp::Reverse, collections::BinaryHeap};
 
+const AVOID_RAW: u16 = 1;
+const AVOID: u16 = 2;
+const BH_HARD: u16 = 4;
+const BH_SOFT: u16 = 8;
+const BV_HARD: u16 = 16;
+const BV_SOFT: u16 = 32;
+const CU_ANY: u16 = 64;
+const CU_H: u16 = 128;
+const CU_V: u16 = 256;
+const CU_END: u16 = 512;
+
+#[derive(Default)]
+pub(super) struct RouterScratch {
+    ready: bool,
+    axes: [Vec<f64>; 2],
+    raw: [Vec<f64>; 2],
+    xs: Vec<f64>,
+    ys: Vec<f64>,
+    dx: Vec<i64>,
+    dy: Vec<i64>,
+    obs: Vec<(Rect, u8)>,
+    same: Vec<Rect>,
+    copper: Vec<(Point, Point)>,
+    pins: Vec<Point>,
+    avoid: Vec<(Rect, Point)>,
+    far: Vec<(Point, bool)>,
+    flags: Vec<u16>,
+    same_cnt: Vec<u16>,
+    deg: Vec<u8>,
+    tree_cells: Vec<u32>,
+    g_cost: Vec<i64>,
+    prev: Vec<u32>,
+    stamp: Vec<u32>,
+    epoch: u32,
+    queue: BinaryHeap<(Reverse<i64>, i64, Reverse<u32>)>,
+}
+
+fn rng(a: &[f64], lo: f64, hi: f64, open: bool) -> std::ops::Range<usize> {
+    if open {
+        a.partition_point(|&v| v <= lo)..a.partition_point(|&v| v < hi)
+    } else {
+        a.partition_point(|&v| v < lo)..a.partition_point(|&v| v <= hi)
+    }
+}
+fn edge_rng(a: &[f64], lo: f64, hi: f64) -> std::ops::Range<usize> {
+    let r = rng(a, lo, hi, true);
+    if r.start >= a.len() {
+        0..0
+    } else {
+        r.start.saturating_sub(1)..r.end.min(a.len() - 1)
+    }
+}
+
 impl Rect {
     pub(super) fn pad(self, d: f64) -> Rect {
         Rect {
@@ -65,13 +118,14 @@ impl Component<'_> {
     }
 }
 
-fn axis(mut v: Vec<f64>, low: f64, high: f64, gap: f64) -> Vec<f64> {
-    v.sort_unstable_by(f64::total_cmp);
+fn axis(v: &mut Vec<f64>, out: &mut Vec<f64>, low: f64, high: f64, gap: f64) {
+    math::sort_f64(v);
     v.dedup();
-    let mut out = Vec::new();
+    out.clear();
     let mut last = low;
     for x in v
-        .into_iter()
+        .iter()
+        .copied()
         .filter(|&x| x >= low && x <= high)
         .chain([high])
     {
@@ -91,8 +145,8 @@ fn axis(mut v: Vec<f64>, low: f64, high: f64, gap: f64) -> Vec<f64> {
         }
         last = x
     }
-    out
 }
+
 pub(super) fn span(p: Point, q: Point) -> Rect {
     Rect {
         l: p.x.min(q.x),
@@ -155,7 +209,6 @@ pub(super) struct Grid<'a, 'b> {
     pub branch: Option<Branch>,
     pub leads: &'a [(Option<usize>, Point, Point)],
     pub fixed: &'a [(Option<usize>, Point, Point)],
-    /// Net, wire and centre for each end at a test point with a marker 12 units long.
     pub far: &'a [(Option<usize>, usize, Point)],
     pub previous: &'a [Wire<'b>],
     pub bounds: Option<Rect>,
@@ -167,52 +220,42 @@ pub(super) struct Grid<'a, 'b> {
 }
 
 fn segments_intersect(a: Point, b: Point, c: Point, d: Point) -> bool {
-    if a.x.max(b.x) < c.x.min(d.x)
-        || c.x.max(d.x) < a.x.min(b.x)
-        || a.y.max(b.y) < c.y.min(d.y)
-        || c.y.max(d.y) < a.y.min(b.y)
+    if !span(a, b).contains(c)
+        && !span(a, b).contains(d)
+        && !span(c, d).contains(a)
+        && !span(c, d).contains(b)
+        && (a.x.max(b.x) < c.x.min(d.x)
+            || c.x.max(d.x) < a.x.min(b.x)
+            || a.y.max(b.y) < c.y.min(d.y)
+            || c.y.max(d.y) < a.y.min(b.y))
     {
         return false;
     }
-    let cross =
-        |o: Point, p: Point, q: Point| (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
-    let d1 = cross(a, b, c);
-    let d2 = cross(a, b, d);
-    let d3 = cross(c, d, a);
-    let d4 = cross(c, d, b);
-    if ((d1 > 0. && d2 < 0.) || (d1 < 0. && d2 > 0.))
-        && ((d3 > 0. && d4 < 0.) || (d3 < 0. && d4 > 0.))
-    {
-        return true;
-    }
-    let on_seg = |p: Point, q: Point, r: Point| {
-        r.x >= p.x.min(q.x) && r.x <= p.x.max(q.x) && r.y >= p.y.min(q.y) && r.y <= p.y.max(q.y)
-    };
-    (d1 == 0. && on_seg(a, b, c))
-        || (d2 == 0. && on_seg(a, b, d))
-        || (d3 == 0. && on_seg(c, d, a))
-        || (d4 == 0. && on_seg(c, d, b))
+    let cr = |o: Point, p: Point, q: Point| (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
+    let (d1, d2, d3, d4) = (cr(a, b, c), cr(a, b, d), cr(c, d, a), cr(c, d, b));
+    (d1 * d2 < 0. && d3 * d4 < 0.)
+        || (d1 == 0. && span(a, b).contains(c))
+        || (d2 == 0. && span(a, b).contains(d))
+        || (d3 == 0. && span(c, d).contains(a))
+        || (d4 == 0. && span(c, d).contains(b))
 }
 impl Grid<'_, '_> {
-    /// The runs that its net has already, and whether their wire has a marker.
     pub fn runs(&self) -> impl Iterator<Item = (bool, Rect)> + '_ {
         self.previous
             .iter()
             .filter(|w| w.curve == Curve::Ortho && w.net == self.net)
             .flat_map(|w| {
-                let marked = w.markers() != ("none", "none");
-                w.points.windows(2).map(move |p| (marked, span(p[0], p[1])))
+                let m = w.markers() != ("none", "none");
+                w.points.windows(2).map(move |p| (m, span(p[0], p[1])))
             })
     }
-    /// The shortest way from `a` to `b` along the wires that its net has already.
     pub fn follow(&self, a: Point, b: Point, index: &mut Index) -> Result<Option<Vec<Point>>> {
-        let runs: Vec<_> = self.runs().map(|(_, run)| run).collect();
+        let runs: Vec<_> = self.runs().map(|(_, r)| r).collect();
         let mut nodes: Vec<_> = runs
             .iter()
             .flat_map(|r| [Point { x: r.l, y: r.t }, Point { x: r.r, y: r.b }])
             .chain([a, b])
             .collect();
-        // Two runs of the net are also joined where they cross.
         for h in runs.iter().filter(|r| r.t == r.b) {
             for v in runs.iter().filter(|r| r.l == r.r) {
                 let p = Point { x: v.l, y: h.t };
@@ -221,46 +264,47 @@ impl Grid<'_, '_> {
                 }
             }
         }
-        nodes.sort_unstable_by(|p, q| p.x.total_cmp(&q.x).then(p.y.total_cmp(&q.y)));
+        math::sort_slice(&mut nodes, |p, q| {
+            p.x.total_cmp(&q.x).then(p.y.total_cmp(&q.y))
+        });
         nodes.dedup();
-        let mut left: Vec<_> = nodes.iter().map(|&p| (p, f64::INFINITY, p)).collect();
-        for n in &mut left {
-            if n.0 == b {
-                n.1 = 0.
-            }
+        let n = nodes.len();
+        let (mut dist, mut parent, mut done, mut rem) = (
+            vec![f64::INFINITY; n],
+            vec![usize::MAX; n],
+            vec![false; n],
+            n,
+        );
+        if let Some(bi) = nodes.iter().position(|&p| p == b) {
+            (dist[bi], parent[bi]) = (0., bi);
         }
-        // From `b` to `a`, so the parents read in the order of the wire.
-        let mut parent = HashMap::new();
-        while let Some(at) = (0..left.len())
-            .filter(|&i| left[i].1.is_finite())
-            .min_by(|&i, &j| {
-                let (p, q) = (left[i], left[j]);
-                let place = p.0.x.total_cmp(&q.0.x).then(p.0.y.total_cmp(&q.0.y));
-                p.1.total_cmp(&q.1).then(place)
-            })
+        while let Some(at) = (0..n)
+            .filter(|&i| !done[i] && dist[i].is_finite())
+            .min_by(|&i, &j| dist[i].total_cmp(&dist[j]).then(i.cmp(&j)))
         {
             index.work = index
                 .work
-                .checked_sub(left.len() * runs.len())
+                .checked_sub(rem * runs.len())
                 .ok_or_else(|| err(Limit, self.line, "routing work limit"))?;
-            let (p, cost, to) = left.swap_remove(at);
-            parent.insert((p.x.to_bits(), p.y.to_bits()), to);
+            done[at] = true;
+            rem -= 1;
+            let (p, cost) = (nodes[at], dist[at]);
             if p == a {
-                let mut path = vec![a];
-                while let Some(&next) = path
-                    .last()
-                    .and_then(|p| parent.get(&(p.x.to_bits(), p.y.to_bits())))
-                    .filter(|next| Some(*next) != path.last())
-                {
-                    path.push(next)
+                let (mut path, mut cur) = (vec![a], at);
+                while parent[cur] != usize::MAX && parent[cur] != cur {
+                    cur = parent[cur];
+                    path.push(nodes[cur]);
                 }
                 straighten(&mut path);
                 return Ok(Some(path));
             }
-            for n in &mut left {
-                let next = cost + (p.x - n.0.x).abs() + (p.y - n.0.y).abs();
-                if next < n.1 && runs.iter().any(|r| r.contains(p) && r.contains(n.0)) {
-                    (n.1, n.2) = (next, p)
+            for j in 0..n {
+                if !done[j] {
+                    let q = nodes[j];
+                    let next = cost + (p.x - q.x).abs() + (p.y - q.y).abs();
+                    if next < dist[j] && runs.iter().any(|r| r.contains(p) && r.contains(q)) {
+                        (dist[j], parent[j]) = (next, at);
+                    }
                 }
             }
         }
@@ -273,48 +317,94 @@ impl Grid<'_, '_> {
         t: Point,
         b: Point,
         index: &mut Index,
+        sc: &mut RouterScratch,
     ) -> Result<Vec<Point>> {
-        let tree = self.branch.is_some();
-        let dir = if tree { 0 } else { direction(a, s) };
-        let end = direction(b, t);
-        let face = ((t.x - b.x) + (t.y - b.y)).signum();
-        let mut same = Vec::new();
-        let mut win = Rect {
-            l: s.x.min(t.x),
-            r: s.x.max(t.x),
-            t: s.y.min(t.y),
-            b: s.y.max(t.y),
+        let RouterScratch {
+            ready,
+            axes,
+            raw,
+            xs,
+            ys,
+            dx,
+            dy,
+            obs,
+            same,
+            copper,
+            pins,
+            avoid,
+            far,
+            flags,
+            same_cnt,
+            deg,
+            tree_cells,
+            g_cost,
+            prev,
+            stamp,
+            epoch,
+            queue,
+        } = sc;
+        if !*ready {
+            *ready = true;
+            for &(p, _) in &index.bodies.boxes {
+                axes[0].extend([p.l - 12., p.l, p.r, p.r + 12.]);
+                axes[1].extend([p.t - 12., p.t, p.b, p.b + 12.]);
+            }
+            for &(_, u, v) in self.leads {
+                axes[0].extend([u.x, v.x]);
+                axes[1].extend([u.y, v.y]);
+            }
+            for v in axes.iter_mut() {
+                math::sort_f64(v);
+                v.dedup();
+            }
         }
-        .pad(96.);
+        let (tree, end, face) = (
+            self.branch.is_some(),
+            direction(b, t),
+            ((t.x - b.x) + (t.y - b.y)).signum(),
+        );
+        let dir = if tree { 0 } else { direction(a, s) };
+        same.clear();
+        let mut win = span(s, t).pad(96.);
         for w in self
             .previous
             .iter()
             .filter(|w| w.curve == Curve::Ortho && w.net == self.net)
         {
-            for pair in w.points.windows(2) {
-                let (p, q) = (pair[0], pair[1]);
+            for p in w.points.windows(2) {
                 if tree {
-                    win.grow(Rect::at(p, 96., 96.));
-                    win.grow(Rect::at(q, 96., 96.))
+                    win.grow(Rect::at(p[0], 96., 96.));
+                    win.grow(Rect::at(p[1], 96., 96.));
                 }
-                same.push(span(p, q));
+                same.push(span(p[0], p[1]));
             }
         }
         let r = self.bounds.unwrap_or(win);
-        let mut xs = vec![s.x, t.x, a.x, b.x, r.l, r.r];
-        let mut ys = vec![s.y, t.y, a.y, b.y, r.t, r.b];
-        let mut obs = Vec::new();
+        let (x_lo, x_hi, y_lo, y_hi) = (
+            win.l.max(r.l).min(s.x.min(t.x)),
+            win.r.min(r.r).max(s.x.max(t.x)),
+            win.t.max(r.t).min(s.y.min(t.y)),
+            win.b.min(r.b).max(s.y.max(t.y)),
+        );
+        let gr = Rect {
+            l: x_lo,
+            r: x_hi,
+            t: y_lo,
+            b: y_hi,
+        };
+        let in_win = |sr: Rect| sr.r >= x_lo && sr.l <= x_hi && sr.b >= y_lo && sr.t <= y_hi;
+        raw[0].clear();
+        raw[1].clear();
+        raw[0].extend([s.x, t.x, a.x, b.x, r.l, r.r]);
+        raw[1].extend([s.y, t.y, a.y, b.y, r.t, r.b]);
+        raw[0].extend_from_slice(&axes[0][rng(&axes[0], x_lo, x_hi, false)]);
+        raw[1].extend_from_slice(&axes[1][rng(&axes[1], y_lo, y_hi, false)]);
+        obs.clear();
         index.query(win.pad(12.), self.line, |body, i| {
-            let outer = body.pad(12.);
-            let own = self.owners.contains(&i);
-            for z in [body, outer] {
-                xs.extend([z.l, z.r]);
-                ys.extend([z.t, z.b]);
-            }
+            let (outer, own) = (body.pad(12.), self.owners.contains(&i));
             if !own || !self.parts[i].meets() {
                 obs.push((body, 2))
             } else if self.parts[i].kind == "testpoint" {
-                // Its net enters the circle along the two lines through the centre alone.
                 let c = self.parts[i].center;
                 for x in [body.l, body.r] {
                     for y in [body.t, body.b] {
@@ -326,9 +416,9 @@ impl Grid<'_, '_> {
                 obs.push((outer, if own { 1 } else { 2 }))
             }
             if self.parts[i].kind != "testpoint" {
-                for label in self.parts[i].obstacles() {
-                    if !label.inside(s) && !label.inside(t) {
-                        obs.push((label, 2))
+                for l in self.parts[i].obstacles() {
+                    if !l.inside(s) && !l.inside(t) {
+                        obs.push((l, 2))
                     }
                 }
             }
@@ -336,54 +426,44 @@ impl Grid<'_, '_> {
         })?;
         index
             .labels
-            .query(win.pad(12.), self.line, &mut index.work, |label, _| {
-                if !label.inside(s) && !label.inside(t) {
-                    obs.push((label, 2))
+            .query(win.pad(12.), self.line, &mut index.work, |l, _| {
+                if !l.inside(s) && !l.inside(t) {
+                    obs.push((l, 2))
                 }
                 false
             })?;
-        let mut copper = Vec::new();
-        let mut pins = Vec::new();
-        let mut avoid = Vec::new();
+        copper.clear();
+        pins.clear();
+        avoid.clear();
         for &(net, u, v) in self.leads {
-            xs.extend([u.x, v.x]);
-            ys.extend([u.y, v.y]);
+            let sr = span(u, v);
             if net == self.net {
-                pins.push(u);
-                if u != v {
-                    avoid.push((span(u, v), v))
+                if tree
+                    && u.x >= x_lo - 24.
+                    && u.x <= x_hi + 24.
+                    && u.y >= y_lo - 24.
+                    && u.y <= y_hi + 24.
+                {
+                    pins.push(u);
                 }
-            } else {
-                copper.push((u, v))
+                if u != v && in_win(sr) {
+                    avoid.push((sr, v));
+                }
+            } else if in_win(sr) {
+                copper.push((u, v));
             }
         }
-        for p in index.bodies.boxes.iter().map(|v| v.0) {
-            for r in [p, p.pad(12.)] {
-                xs.extend([r.l, r.r]);
-                ys.extend([r.t, r.b]);
+        far.clear();
+        for &(net, wire, p) in self.far {
+            if net == self.net {
+                let own = wire == self.wire;
+                far.push((p, own));
+                if own {
+                    raw[0].extend([p.x - 13., p.x + 13.]);
+                    raw[1].extend([p.y - 13., p.y + 13.]);
+                }
             }
         }
-
-        let far: Vec<_> = self
-            .far
-            .iter()
-            .filter(|(net, ..)| *net == self.net)
-            .map(|&(_, wire, p)| (p, wire == self.wire))
-            .collect();
-        for &(p, own) in &far {
-            if own {
-                xs.extend([p.x - 13., p.x + 13.]);
-                ys.extend([p.y - 13., p.y + 13.]);
-            }
-        }
-        // The price of a turn there on top of its bend. The marker needs the run at it to be longer than 12 units, so the
-        // wire that carries it has no turn closer. The others of the net avoid one, and leave that side to it.
-        let shut = |q: Point| {
-            far.iter()
-                .filter(|(p, _)| (p.x - q.x).abs() + (p.y - q.y).abs() < 12.0005)
-                .try_fold(0, |sum, &(_, own)| (!own).then_some(sum + 200000))
-        };
-
         let limit = || err(Limit, self.line, "routing work limit");
         for w in self.previous {
             index.work = index.work.checked_sub(w.points.len()).ok_or_else(limit)?;
@@ -392,86 +472,203 @@ impl Grid<'_, '_> {
             }
             for pair in w.points.windows(2) {
                 let (p, q) = (pair[0], pair[1]);
-                xs.extend([p.x, q.x]);
-                ys.extend([p.y, q.y]);
-                copper.push((p, q));
-            }
-            if let Some(l) = w.label_rect() {
-                if !l.inside(s) && !l.inside(t) {
-                    obs.push((l, 2))
+                for x in [p.x, q.x] {
+                    if x >= x_lo && x <= x_hi {
+                        raw[0].push(x);
+                    }
                 }
+                for y in [p.y, q.y] {
+                    if y >= y_lo && y <= y_hi {
+                        raw[1].push(y);
+                    }
+                }
+                if in_win(span(p, q)) {
+                    copper.push((p, q));
+                }
+            }
+            if let Some(l) = w
+                .label_rect()
+                .filter(|l| l.hit(gr) && !l.inside(s) && !l.inside(t))
+            {
+                obs.push((l, 2))
             }
         }
         let gap = (self.leads.len() / 2 + 4) as f64 * 12.;
-        let xs = axis(
-            xs,
-            win.l.max(r.l).min(s.x.min(t.x)),
-            win.r.min(r.r).max(s.x.max(t.x)),
-            gap,
-        );
-        let ys = axis(
-            ys,
-            win.t.max(r.t).min(s.y.min(t.y)),
-            win.b.min(r.b).max(s.y.max(t.y)),
-            gap,
-        );
-        let width = xs.len();
+        axis(&mut raw[0], xs, x_lo, x_hi, gap);
+        axis(&mut raw[1], ys, y_lo, y_hi, gap);
+        let (width, height) = (xs.len(), ys.len());
         let n = width
-            .checked_mul(ys.len())
+            .checked_mul(height)
             .filter(|&x| x <= 1_000_000)
             .ok_or_else(limit)?;
         index.work = index.work.checked_sub(n).ok_or_else(limit)?;
+        dx.clear();
+        dx.extend(
+            xs.windows(2)
+                .map(|p| ((p[1] - p[0]) * 1000.).round() as i64),
+        );
+        dy.clear();
+        dy.extend(
+            ys.windows(2)
+                .map(|p| ((p[1] - p[0]) * 1000.).round() as i64),
+        );
+        for &idx in tree_cells.iter() {
+            deg[idx as usize] = 0;
+        }
+        tree_cells.clear();
+        flags.clear();
+        flags.resize(n, 0);
+        if !same.is_empty() {
+            same_cnt.clear();
+            same_cnt.resize(n, 0);
+        }
+        if tree && deg.len() < n {
+            deg.resize(n, 0);
+        }
+        for &(rect, mode) in obs.iter() {
+            let (hb, vb) = if mode == 2 {
+                (BH_HARD, BV_HARD)
+            } else {
+                (BH_SOFT, BV_SOFT)
+            };
+            for (xr, yr, bit) in [
+                (
+                    edge_rng(xs, rect.l, rect.r),
+                    rng(ys, rect.t, rect.b, true),
+                    hb,
+                ),
+                (
+                    rng(xs, rect.l, rect.r, true),
+                    edge_rng(ys, rect.t, rect.b),
+                    vb,
+                ),
+            ] {
+                for ry in yr {
+                    for rx in xr.clone() {
+                        flags[ry * width + rx] |= bit;
+                    }
+                }
+            }
+        }
+        for &(r, v) in avoid.iter() {
+            let (xr, yr, ex) = (
+                rng(xs, r.l, r.r, false),
+                rng(ys, r.t, r.b, false),
+                v == s || v == t,
+            );
+            for ry in yr {
+                for rx in xr.clone() {
+                    flags[ry * width + rx] |= AVOID_RAW
+                        | if !ex || xs[rx] != v.x || ys[ry] != v.y {
+                            AVOID
+                        } else {
+                            0
+                        };
+                }
+            }
+        }
+        for &z in same.iter() {
+            let (xr, yr) = (rng(xs, z.l, z.r, false), rng(ys, z.t, z.b, false));
+            for ry in yr.clone() {
+                for rx in xr.clone() {
+                    let idx = ry * width + rx;
+                    flags[idx] |= if rx + 1 < xr.end { BH_HARD } else { 0 }
+                        | if ry + 1 < yr.end { BV_HARD } else { 0 };
+                    same_cnt[idx] = same_cnt[idx].saturating_add(1);
+                    if tree {
+                        let add = u8::from(xs[rx] > z.l || ys[ry] > z.t)
+                            + u8::from(xs[rx] < z.r || ys[ry] < z.b);
+                        if add > 0 {
+                            if deg[idx] == 0 {
+                                tree_cells.push(idx as u32);
+                            }
+                            deg[idx] = deg[idx].saturating_add(add);
+                        }
+                    }
+                }
+            }
+        }
+        for &(u, v) in copper.iter() {
+            let line = span(u, v);
+            let (xr, yr) = (
+                rng(xs, line.l, line.r, false),
+                rng(ys, line.t, line.b, false),
+            );
+            let db = match direction(u, v) {
+                1 => CU_ANY | CU_H,
+                2 => CU_ANY | CU_V,
+                _ => CU_ANY,
+            };
+            for ry in yr {
+                for rx in xr.clone() {
+                    let (x, y) = (xs[rx], ys[ry]);
+                    flags[ry * width + rx] |= db
+                        | if (x == u.x && y == u.y) || (x == v.x && y == v.y) {
+                            CU_END
+                        } else {
+                            0
+                        };
+                }
+            }
+        }
+        let has_fixed = self
+            .fixed
+            .iter()
+            .any(|&(net, u, v)| net != self.net && in_win(span(u, v)));
         let cell =
             |p: Point| ys.partition_point(|&y| y < p.y) * width + xs.partition_point(|&x| x < p.x);
         let pt = |i: usize| Point {
             x: xs[i % width],
             y: ys[i / width],
         };
-        let start = cell(s) * 4 + dir;
-        let goal = cell(t);
-        let mut dist = vec![(i64::MAX, usize::MAX); n * 4];
-        let mut queue = BinaryHeap::new();
+        let (start, goal, states) = (cell(s) * 4 + dir, cell(t), n * 4);
+        if stamp.len() < states {
+            stamp.resize(states, 0);
+            g_cost.resize(states, 0);
+            prev.resize(states, u32::MAX);
+        }
+        *epoch = epoch.wrapping_add(1);
+        if *epoch == 0 {
+            stamp.fill(0);
+            *epoch = 1;
+        }
+        let ep = *epoch;
+        queue.clear();
         if tree {
-            index.work = index
-                .work
-                .checked_sub(n.saturating_mul(same.len() + pins.len()))
-                .ok_or_else(limit)?;
-            for i in 0..n {
-                let q = pt(i);
-                let degree = same
-                    .iter()
-                    .filter(|r| r.contains(q))
-                    .map(|r| {
-                        usize::from(q.x > r.l || q.y > r.t) + usize::from(q.x < r.r || q.y < r.b)
-                    })
-                    .sum::<usize>();
-                if (1..3).contains(&degree)
-                    && !pins
+            for &idx_u32 in tree_cells.iter() {
+                let i = idx_u32 as usize;
+                if (1..3).contains(&deg[i]) && (flags[i] & AVOID_RAW) == 0 {
+                    let q = pt(i);
+                    if !pins
                         .iter()
                         .any(|p| (q.x - p.x).abs() + (q.y - p.y).abs() < 24.)
-                    && !avoid.iter().any(|(r, _)| r.contains(q))
-                {
-                    dist[i * 4] = (0, usize::MAX);
-                    queue.push((Reverse(estimate(q, t, 0, end, face)), 0, Reverse(i * 4)))
+                    {
+                        let st = i * 4;
+                        (stamp[st], g_cost[st], prev[st]) = (ep, 0, u32::MAX);
+                        queue.push((Reverse(estimate(q, t, 0, end, face)), 0, Reverse(st as u32)));
+                    }
                 }
             }
         } else {
-            dist[start] = (0, usize::MAX);
-            queue.push((Reverse(0), 0, Reverse(start)));
+            (stamp[start], g_cost[start], prev[start]) = (ep, 0, u32::MAX);
+            queue.push((Reverse(0), 0, Reverse(start as u32)));
         }
-        while let Some((_, g, Reverse(state))) = queue.pop() {
-            let (cost, prev) = dist[state];
-            if cost != g {
+        let (has_same, has_far) = (!same.is_empty(), !far.is_empty());
+        let shut = |q: Point| {
+            far.iter()
+                .filter(|(p, _)| (p.x - q.x).abs() + (p.y - q.y).abs() < 12.0005)
+                .try_fold(0i64, |sum, &(_, own)| (!own).then_some(sum + 200000))
+        };
+        while let Some((_, g, Reverse(state_u32))) = queue.pop() {
+            let state = state_u32 as usize;
+            if stamp[state] != ep || g_cost[state] != g {
                 continue;
             }
-            let i = state / 4;
-            let d = state % 4;
-            let p = pt(i);
+            let (pv, i, d) = (prev[state], state / 4, state % 4);
             if i == goal {
-                let mut path = vec![b, t];
-                let mut j = state;
-                while dist[j].1 != usize::MAX {
-                    let k = dist[j].1;
+                let (mut path, mut j) = (vec![b, t], state);
+                while prev[j] != u32::MAX {
+                    let k = prev[j] as usize;
                     if k % 4 != j % 4 {
                         path.push(pt(k / 4))
                     }
@@ -487,96 +684,86 @@ impl Grid<'_, '_> {
                 straighten(&mut path);
                 return Ok(path);
             }
-            'step: for (edge, next) in [
-                (i % width > 0, i.wrapping_sub(1)),
-                (i % width + 1 < width, i + 1),
-                (i >= width, i.wrapping_sub(width)),
-                (i + width < n, i + width),
-            ] {
-                if !edge || next == prev / 4 {
+            index.work = index.work.checked_sub(1).ok_or_else(limit)?;
+            let (rx, ry, p_cu, prev_cell) = (
+                i % width,
+                i / width,
+                (flags[i] & CU_ANY) != 0,
+                (pv / 4) as usize,
+            );
+            let p = Point {
+                x: xs[rx],
+                y: ys[ry],
+            };
+            for step in 0..4u8 {
+                let (next, ec, nx, ny, len) = match step {
+                    0 if rx > 0 => (i - 1, i - 1, rx - 1, ry, dx[rx - 1]),
+                    1 if rx + 1 < width => (i + 1, i, rx + 1, ry, dx[rx]),
+                    2 if ry > 0 => (i - width, i - width, rx, ry - 1, dy[ry - 1]),
+                    3 if ry + 1 < height => (i + width, i, rx, ry + 1, dy[ry]),
+                    _ => continue,
+                };
+                let (nd, hard, soft, cu_dir) = if step < 2 {
+                    (1, BH_HARD, BH_SOFT, CU_H)
+                } else {
+                    (2, BV_HARD, BV_SOFT, CU_V)
+                };
+                if next == prev_cell || (p_cu && nd != d) {
                     continue;
                 }
-                let q = pt(next);
-                if avoid
-                    .iter()
-                    .any(|(r, v)| r.contains(q) && (q != *v || (*v != s && *v != t)))
+                let (ef, nf) = (flags[ec], flags[next]);
+                if (ef & hard) != 0
+                    || (nf
+                        & (AVOID
+                            | if next == goal {
+                                CU_ANY
+                            } else {
+                                CU_END | cu_dir
+                            }))
+                        != 0
                 {
                     continue;
                 }
-                let nd = direction(p, q);
-                let st = next * 4 + nd;
-                let bend =
-                    i64::from(d != 0 && d != nd) + i64::from(next == goal && end != 0 && end != nd);
-                let len = (((q.x - p.x).abs() + (q.y - p.y).abs()) * 1000.).round() as i64;
-                let mut cost = g + len + 100000 * bend;
-                if d != 0 && d != nd {
-                    let Some(price) = shut(p) else { continue };
-                    cost += price
+                let (th, tg) = (d != 0 && d != nd, next == goal && end != 0 && end != nd);
+                let mut cost = g
+                    + len
+                    + 100000 * (i64::from(th) + i64::from(tg))
+                    + if (ef & soft) != 0 { len } else { 0 };
+                if has_same && next != goal {
+                    cost += 2000000 * i64::from(same_cnt[next]);
                 }
-                if next == goal && end != 0 && end != nd {
-                    let Some(price) = shut(q) else { continue };
-                    cost += price
-                }
-                if cost >= dist[st].0 {
+                let q = Point {
+                    x: xs[nx],
+                    y: ys[ny],
+                };
+                if has_fixed
+                    && self
+                        .fixed
+                        .iter()
+                        .any(|&(net, u, v)| net != self.net && segments_intersect(p, q, u, v))
+                {
                     continue;
                 }
-                let seg = Rect {
-                    l: p.x.min(q.x),
-                    r: p.x.max(q.x),
-                    t: p.y.min(q.y),
-                    b: p.y.max(q.y),
-                };
-                index.work = index
-                    .work
-                    .checked_sub(obs.len() + copper.len() + 1)
-                    .ok_or_else(limit)?;
-                let mut soft = false;
-                for &(rect, mode) in &obs {
-                    if rect.hit(seg) {
-                        if mode == 2 {
-                            continue 'step;
-                        }
-                        soft = true
+                if has_far {
+                    if th {
+                        let Some(pr) = shut(p) else { continue };
+                        cost += pr;
+                    }
+                    if tg {
+                        let Some(pr) = shut(q) else { continue };
+                        cost += pr;
                     }
                 }
-                for &z in &same {
-                    if z.contains(p) && z.contains(q) {
-                        continue 'step;
-                    }
-                    if z.contains(q) && next != goal {
-                        cost += 2000000
-                    }
+                let st = next * 4 + nd;
+                if stamp[st] == ep && cost >= g_cost[st] {
+                    continue;
                 }
-                if soft {
-                    cost += len
-                }
-                for &(u, v) in &copper {
-                    let line = Rect {
-                        l: u.x.min(v.x),
-                        r: u.x.max(v.x),
-                        t: u.y.min(v.y),
-                        b: u.y.max(v.y),
-                    };
-                    if line.contains(q)
-                        && (nd == direction(u, v) || u == q || v == q || next == goal)
-                        || line.contains(p) && nd != d
-                    {
-                        continue 'step;
-                    }
-                }
-                for &(net, u, v) in self.fixed {
-                    if net != self.net && segments_intersect(p, q, u, v) {
-                        continue 'step;
-                    }
-                }
-                if cost < dist[st].0 {
-                    dist[st] = (cost, state);
-                    queue.push((
-                        Reverse(cost + estimate(q, t, nd, end, face)),
-                        cost,
-                        Reverse(st),
-                    ))
-                }
+                (stamp[st], g_cost[st], prev[st]) = (ep, cost, state_u32);
+                queue.push((
+                    Reverse(cost + estimate(q, t, nd, end, face)),
+                    cost,
+                    Reverse(st as u32),
+                ));
             }
         }
         Err(err(Routing, self.line, "no unobstructed orthogonal route")

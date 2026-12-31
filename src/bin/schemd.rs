@@ -1,19 +1,10 @@
-//! Native `schemd` compiler CLI with multi-error diagnostics, label-overlap
-//! auditing, structured emitters, and `resvg`-compatible / `@schemd/core`-compatible SVG output.
+//! Native `schemd` compiler CLI with diagnostics, overlap auditing, structured emitters, and SVG output.
 use schemd_core::{
     Compiler, Document, Mode, Options, Palette, RenderOptions, parse_fence, render_diagnostics,
 };
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
-
-#[derive(Clone, Copy)]
-enum OutputFormat {
-    Resvg,
-    Static,
-    EmbeddedCss,
-    Full,
-}
 
 #[derive(Clone, Copy)]
 enum EmitKind {
@@ -44,7 +35,7 @@ fn read_input(path: Option<&str>, max: usize) -> Result<String, String> {
         }
     }
     if input.len() > max {
-        return Err("input too long".to_owned());
+        return Err("input too long".into());
     }
     Ok(input)
 }
@@ -82,55 +73,42 @@ fn warn(doc: &Document<'_>) {
 
 fn run() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let mut check = false;
-    let mut warn_overlaps = false;
-    let mut info = None;
-    let mut format = OutputFormat::Resvg;
-    let mut emit = EmitKind::Svg;
-    let mut palette = Palette::Light;
-    let mut standalone = true;
-    let mut input_path: Option<String> = None;
-    let mut output_path: Option<String> = None;
+    let (mut check, mut warn_overlaps, mut standalone) = (false, false, true);
+    let (mut info, mut input_path, mut output_path) = (None, None, None);
+    let (mut mode, mut emit, mut palette) = (None, EmitKind::Svg, Palette::Light);
 
+    let next = |args: &mut std::iter::Skip<std::env::Args>, flag: &str| {
+        args.next()
+            .ok_or_else(|| format!("missing value after {flag}"))
+    };
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--check" => check = true,
             "--warn-overlaps" => warn_overlaps = true,
-            "--fence" => {
-                info = Some(
-                    args.next()
-                        .ok_or_else(|| "expected Markdown info string after --fence".to_owned())?,
-                )
-            }
+            "--standalone" => standalone = true,
+            "--fence" => info = Some(next(&mut args, "--fence")?),
+            "-o" | "--output" => output_path = Some(next(&mut args, "-o/--output")?),
             "--mode" => {
-                let m = args
-                    .next()
-                    .ok_or_else(|| "expected mode after --mode".to_owned())?;
-                format = match m.as_str() {
-                    "resvg" => OutputFormat::Resvg,
+                let m = next(&mut args, "--mode")?;
+                mode = match m.as_str() {
+                    "resvg" => None,
                     "static" => {
                         standalone = false;
-                        OutputFormat::Static
+                        Some(Mode::Static)
                     }
                     "embedded-css" => {
                         standalone = false;
-                        OutputFormat::EmbeddedCss
+                        Some(Mode::EmbeddedCss)
                     }
                     "full" => {
                         standalone = false;
-                        OutputFormat::Full
+                        Some(Mode::Full)
                     }
-                    _ => {
-                        return Err(format!(
-                            "unknown mode '{m}' (use resvg, static, embedded-css, or full)"
-                        ));
-                    }
+                    _ => return Err(format!("unknown mode '{m}'")),
                 };
             }
             "--emit" => {
-                let k = args
-                    .next()
-                    .ok_or_else(|| "expected output kind after --emit".to_owned())?;
+                let k = next(&mut args, "--emit")?;
                 emit = match k.as_str() {
                     "svg" => EmitKind::Svg,
                     "json" => EmitKind::Json,
@@ -138,44 +116,22 @@ fn run() -> Result<(), String> {
                     "description" => EmitKind::Description,
                     "format" => EmitKind::Format,
                     "ast" => EmitKind::Ast,
-                    _ => {
-                        return Err(format!(
-                            "unknown emit kind '{k}' (use svg, json, snapshot, description, format, or ast)"
-                        ));
-                    }
+                    _ => return Err(format!("unknown emit kind '{k}'")),
                 };
             }
             "--palette" => {
-                let p = args
-                    .next()
-                    .ok_or_else(|| "expected light or dark after --palette".to_owned())?;
+                let p = next(&mut args, "--palette")?;
                 palette = match p.as_str() {
                     "light" => Palette::Light,
                     "dark" => Palette::Dark,
-                    _ => return Err(format!("unknown palette '{p}' (use light or dark)")),
+                    _ => return Err(format!("unknown palette '{p}'")),
                 };
-            }
-            "--standalone" => standalone = true,
-            "-o" | "--output" => {
-                output_path = Some(
-                    args.next()
-                        .ok_or_else(|| "expected file path after -o/--output".to_owned())?,
-                );
             }
             "-h" | "--help" => {
                 println!(
-                    "schemd [OPTIONS] [INPUT]\n\n\
-                     OPTIONS:\n  \
-                       --check                  Validate input and report all diagnostics\n  \
-                       --warn-overlaps          Report label and reference overlaps to stderr\n  \
-                       --fence <INFO>           Markdown fence options (e.g. 'schemd standard=\"iec\"')\n  \
-                       --emit <KIND>            Output kind: svg (default), json, snapshot, description, format, ast\n  \
-                       --mode <MODE>            SVG mode: resvg (default), static, embedded-css, full\n  \
-                       --palette <PALETTE>      SVG palette: light (default), dark\n  \
-                       --standalone             Emit bare <svg> instead of <figure> wrapper\n  \
-                       -o, --output <FILE>      Write output to FILE instead of stdout\n  \
-                       -V, --version            Print version and target @schemd/core version\n  \
-                       -h, --help               Print this help"
+                    "schemd [OPTIONS] [INPUT]\n\
+                     --check, --warn-overlaps, --fence <INFO>, --emit <svg|json|snapshot|description|format|ast>,\n\
+                     --mode <resvg|static|embedded-css|full>, --palette <light|dark>, --standalone, -o <FILE>, -V, -h"
                 );
                 return Ok(());
             }
@@ -203,8 +159,10 @@ fn run() -> Result<(), String> {
         .transpose()
         .map_err(|e| e.to_string())?
         .unwrap_or_default();
-    let max = Options::default().limits.source_characters * 3;
-    let input = read_input(input_path.as_deref(), max)?;
+    let input = read_input(
+        input_path.as_deref(),
+        Options::default().limits.source_characters * 3,
+    )?;
     let mut compiler = Compiler::default();
 
     if check {
@@ -213,10 +171,11 @@ fn run() -> Result<(), String> {
             return Err(render_diagnostics(&input, &errors));
         }
         if warn_overlaps {
-            let doc = compiler
-                .compile_with(&input, opts)
-                .map_err(|e| e.render_report(&input))?;
-            warn(&doc);
+            warn(
+                &compiler
+                    .compile_with(&input, opts)
+                    .map_err(|e| e.render_report(&input))?,
+            );
         }
         return Ok(());
     }
@@ -229,22 +188,12 @@ fn run() -> Result<(), String> {
     }
 
     let payload = match emit {
-        EmitKind::Svg => match format {
-            OutputFormat::Resvg => doc.to_resvg_svg(palette),
-            OutputFormat::Static => doc.render(RenderOptions {
-                mode: Mode::Static,
+        EmitKind::Svg => match mode {
+            None => doc.to_resvg_svg(palette),
+            Some(m) => doc.render(RenderOptions {
+                mode: m,
                 standalone,
-                palette: if standalone { Some(palette) } else { None },
-                ..Default::default()
-            }),
-            OutputFormat::EmbeddedCss => doc.render(RenderOptions {
-                mode: Mode::EmbeddedCss,
-                standalone,
-                ..Default::default()
-            }),
-            OutputFormat::Full => doc.render(RenderOptions {
-                mode: Mode::Full,
-                standalone,
+                palette: (m == Mode::Static && standalone).then_some(palette),
                 ..Default::default()
             }),
         }

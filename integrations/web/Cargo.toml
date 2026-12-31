@@ -15,7 +15,7 @@ crate-type = ["cdylib"]
 schemd-core = { path = "../.." }
 
 [profile.release]
-opt-level = "s"
+opt-level = "z"
 codegen-units = 1
 lto = true
 strip = "symbols"

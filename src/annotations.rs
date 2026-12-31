@@ -1,6 +1,5 @@
 //! Directed voltage and current references: grammar, binding and placement.
 use super::*;
-use std::collections::HashMap;
 
 /// Physical quantity and direction-specific setting of a directed reference.
 #[non_exhaustive]
@@ -80,7 +79,6 @@ pub struct Annotation<'a> {
     /// Resolved position on the sheet.
     pub mark: Mark,
 }
-/// Canonical declaration shared by the formatter, the AST and SVG recovery.
 pub(crate) fn declaration(
     quantity: Quantity,
     label: &str,
@@ -90,28 +88,26 @@ pub(crate) fn declaration(
 ) -> String {
     let mut opts = Vec::new();
     if side != AnnotationSide::Auto {
-        opts.push(format!("side={side}"))
+        opts.push(format!("side={side}"));
     }
     let (key, value, default) = quantity.setting();
     if !default {
-        opts.push(format!("{key}={value}"))
+        opts.push(format!("{key}={value}"));
     }
-    let quoted = if label.is_empty() {
-        String::new()
-    } else {
-        format!(" \"{label}\"")
-    };
-    let prep = preposition(quantity.as_str());
-    let color = if color == "#slate" {
-        String::new()
-    } else {
-        format!(" {color}")
-    };
-    format!(
-        "{}{quoted} {prep} {from} -> {to}{color}{}",
-        quantity.as_str(),
-        format::bracket(&opts)
-    )
+    let mut out = quantity.as_str().to_owned();
+    if !label.is_empty() {
+        w!(&mut out, " \"{label}\"");
+    }
+    w!(
+        &mut out,
+        " {} {from} -> {to}",
+        preposition(quantity.as_str())
+    );
+    if color != "#slate" {
+        w!(&mut out, " {color}");
+    }
+    out.push_str(&format::bracket(&opts));
+    out
 }
 fn preposition(quantity: &str) -> &'static str {
     if quantity == "voltage" {
@@ -243,13 +239,13 @@ pub(super) fn parse<'a>(raw: &'a str, line: usize) -> Result<Raw<'a>> {
 /// Resolve endpoints and branches. `fail` decides whether an error ends the pass.
 pub(super) fn bind<'a>(
     parts: &[Component<'a>],
-    ids: &HashMap<&str, usize>,
+    ids: &FastMap<&str, usize>,
     wires: &[Wire<'a>],
     raws: Vec<Raw<'a>>,
     mut fail: impl FnMut(Error) -> Result<()>,
 ) -> Result<Vec<Annotation<'a>>> {
     let pair = |a: Terminal<'a>, b: Terminal<'a>| (a.min(b), a.max(b));
-    let mut branches = HashMap::<_, (usize, usize)>::new();
+    let mut branches = FastMap::<_, (usize, usize)>::default();
     if raws
         .iter()
         .any(|r| matches!(r.quantity, Quantity::Current(_)) && r.from.0 != r.to.0)
@@ -258,7 +254,7 @@ pub(super) fn bind<'a>(
             branches.entry(pair(w.from, w.to)).or_insert((i, 0)).1 += 1
         }
     }
-    let mut seen = HashMap::new();
+    let mut seen = FastMap::default();
     let mut resolve = |r: Raw<'a>| -> Result<Annotation<'a>> {
         let line = r.line;
         let from = net::resolve(parts, ids, r.from, line)?;
@@ -349,12 +345,9 @@ pub(super) fn bind<'a>(
     Ok(out)
 }
 
-// Placement works in thousandths, like @schemd/core, so that every rounding
-// step gives the same coordinates.
 fn mil(v: f64) -> f64 {
     (v * 1000.).round()
 }
-/// `Math.round`: halves go towards positive infinity.
 fn near(v: f64) -> f64 {
     let f = v.floor();
     if v - f >= 0.5 { f + 1. } else { f }
@@ -384,7 +377,6 @@ pub(crate) fn span(a: Point, b: Point) -> Rect {
         b: a.y.max(b.y),
     }
 }
-/// Whether the open rectangle contains a part of the segment.
 pub(crate) fn enters(a: Point, b: Point, r: Rect) -> bool {
     if a.x == b.x || a.y == b.y {
         return span(a, b).hit(r);
@@ -393,13 +385,14 @@ pub(crate) fn enters(a: Point, b: Point, r: Rect) -> bool {
         let (u, v) = ((lo - p) / (q - p), (hi - p) / (q - p));
         (u.min(v), u.max(v))
     };
-    let (x0, x1) = cut(a.x, b.x, r.l, r.r);
-    let (y0, y1) = cut(a.y, b.y, r.t, r.b);
+    let ((x0, x1), (y0, y1)) = (cut(a.x, b.x, r.l, r.r), cut(a.y, b.y, r.t, r.b));
     x0.max(y0).max(0.) < x1.min(y1).min(1.)
 }
 pub(crate) fn wire_label(w: &Wire<'_>) -> Option<Rect> {
-    let half = mil(text_width(w.label()?, 11., false) / 2. + 3.);
-    let Point { x, y } = mil_point(w.label_point());
+    let (half, Point { x, y }) = (
+        mil(text_width(w.label()?, 11., false) / 2. + 3.),
+        mil_point(w.label_point()),
+    );
     Some(Rect {
         l: x - half,
         t: y - 20_000.,
@@ -432,7 +425,7 @@ fn along(pts: &[Point], frac: f64, curved: bool) -> (Point, f64, f64) {
     let size = |p: &[Point]| {
         let (dx, dy) = (p[1].x - p[0].x, p[1].y - p[0].y);
         if curved {
-            dx.hypot(dy)
+            (dx * dx + dy * dy).sqrt()
         } else {
             dx.abs() + dy.abs()
         }
@@ -443,7 +436,7 @@ fn along(pts: &[Point], frac: f64, curved: bool) -> (Point, f64, f64) {
         let len = size(p);
         if len > 0. && rem <= len || chords.peek().is_none() {
             let (dx, dy) = (p[1].x - p[0].x, p[1].y - p[0].y);
-            let mag = dx.hypot(dy);
+            let mag = (dx * dx + dy * dy).sqrt();
             let step = |d: f64| (d * rem / if len == 0. { 1. } else { len }).round();
             return (p[0].offset(step(dx), step(dy)), dx / mag, dy / mag);
         }
@@ -519,7 +512,7 @@ impl Target {
         };
         let (from, to) = (end(a.from), end(a.to));
         let (dx, dy) = (to.x - from.x, to.y - from.y);
-        let len = dx.hypot(dy);
+        let len = (dx * dx + dy * dy).sqrt();
         let mut reach = [18_000.; 4];
         let mut slack = -1.;
         if a.from.component == a.to.component {
@@ -538,7 +531,8 @@ impl Target {
             ux: dx / len,
             uy: dy / len,
             half: match a.quantity {
-                Quantity::Current(_) => (len * 0.22).clamp(6_000., 12_000.),
+                #[allow(clippy::manual_clamp)]
+                Quantity::Current(_) => (len * 0.22).max(6_000.).min(12_000.),
                 Quantity::Voltage(style) => {
                     let half = len / 2. - (len * 0.15).min(8_000.);
                     // A voltage arrow points at its positive end.
@@ -709,14 +703,12 @@ impl Component<'_> {
         })
     }
 }
-/// Give every reference a position. Explicit sides are reserved first.
 pub(super) fn place(
     marks: &mut [Annotation<'_>],
     parts: &[Component<'_>],
     wires: &[Wire<'_>],
     o: Options<'_>,
 ) -> Result<()> {
-    // Most comparisons fail on the first coordinate, so eight cost one unit.
     let work = std::cell::Cell::new(o.limits.work);
     let charge = |n: usize, line: usize| {
         work.set(
@@ -726,7 +718,6 @@ pub(super) fn place(
         );
         Ok::<_, Error>(())
     };
-    // The first position that fails is reported, in the order of placement.
     let mut options: Vec<Vec<Result<Candidate>>> = marks
         .iter()
         .map(|a| {
@@ -744,8 +735,6 @@ pub(super) fn place(
                 .collect()
         })
         .collect();
-    // Drawings are larger than their list of references. Sort the references
-    // and pass each obstacle over them once.
     let mut reach: Vec<_> = options
         .iter()
         .enumerate()
@@ -760,7 +749,7 @@ pub(super) fn place(
                 .map(|r| (r, i))
         })
         .collect();
-    reach.sort_unstable_by(|a, b| a.0.l.total_cmp(&b.0.l));
+    math::sort_slice(&mut reach, |a, b| a.0.l.total_cmp(&b.0.l));
     let mut block = |r: Rect, segment: Option<(Point, Point)>, solid: bool, line: usize| {
         charge(reach.len(), line)?;
         for &(area, i) in &reach {
@@ -819,8 +808,6 @@ pub(super) fn place(
                 continue;
             }
             let line = marks[i].line;
-            // Beyond another part or wire, a reference would read as belonging
-            // to it. Only a voltage between two parts may step over one.
             let near_only = matches!(marks[i].quantity, Quantity::Current(_))
                 || marks[i].from.component == marks[i].to.component;
             let mut best: Option<(usize, Mark)> = None;

@@ -1,37 +1,80 @@
 use super::*;
+use math::{Num as N, Num6 as N6};
 use std::fmt::Write;
 
-pub(crate) fn quote(s: &str) -> String {
-    let mut q = String::with_capacity(s.len() + 2);
-    q.push('"');
-    for c in s.chars() {
-        match c {
-            '"' | '\\' => {
-                q.push('\\');
-                q.push(c)
+#[inline(never)]
+pub(crate) fn write_quote(out: &mut dyn Write, s: &str) -> fmt::Result {
+    out.write_char('"')?;
+    if s.bytes().all(|b| b >= 0x20 && b != b'"' && b != b'\\') {
+        out.write_str(s)?;
+        return out.write_char('"');
+    }
+    let mut start = 0;
+    for (i, c) in s.char_indices() {
+        let esc = match c {
+            '"' => "\\\"",
+            '\\' => "\\\\",
+            '\r' => "\\r",
+            '\t' => "\\t",
+            '\n' => "\\n",
+            '\u{8}' => "\\b",
+            '\u{c}' => "\\f",
+            '\0'..='\u{1f}' => {
+                out.write_str(&s[start..i])?;
+                write!(out, "\\u{:04x}", c as u32)?;
+                start = i + c.len_utf8();
+                continue;
             }
-            '\r' => q.push_str("\\r"),
-            '\t' => q.push_str("\\t"),
-            '\n' => q.push_str("\\n"),
-            '\u{8}' => q.push_str("\\b"),
-            '\u{c}' => q.push_str("\\f"),
-            '\0'..='\u{1f}' => write!(q, "\\u{:04x}", c as u32).unwrap(),
-            _ => q.push(c),
+            _ => continue,
+        };
+        out.write_str(&s[start..i])?;
+        out.write_str(esc)?;
+        start = i + c.len_utf8();
+    }
+    out.write_str(&s[start..])?;
+    out.write_char('"')
+}
+
+pub(crate) struct Q<'a>(pub &'a str);
+impl fmt::Display for Q<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write_quote(f, self.0)
+    }
+}
+
+struct Col<'a>(&'a str);
+impl fmt::Display for Col<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (k, v) = format::color_cow(self.0);
+        write!(f, r#"{{"kind":"{k}","value":{}}}"#, Q(&v))
+    }
+}
+
+fn field(out: &mut dyn Write, key: &str, val: Option<&str>) -> fmt::Result {
+    match val {
+        Some(v) => write!(out, ",\"{key}\":{}", Q(v)),
+        None => Ok(()),
+    }
+}
+
+fn write_list(out: &mut dyn Write, raw: Option<&str>, sep: char) -> fmt::Result {
+    for (j, item) in raw
+        .unwrap_or("")
+        .split(sep)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .enumerate()
+    {
+        if j != 0 {
+            out.write_char(',')?;
         }
+        write_quote(out, item)?;
     }
-    q.push('"');
-    q
+    Ok(())
 }
-fn color(v: &str) -> String {
-    let (k, v) = format::color(v);
-    format!(r#"{{"kind":"{k}","value":{}}}"#, quote(&v))
-}
-fn field(out: &mut String, key: &str, val: Option<&str>) {
-    if let Some(v) = val {
-        write!(out, ",\"{key}\":{}", quote(v)).unwrap()
-    }
-}
+
 impl Component<'_> {
+    #[cfg(feature = "svg")]
     pub(crate) fn offsets(&self, side: i8) -> Vec<f64> {
         self.pins
             .iter()
@@ -39,63 +82,51 @@ impl Component<'_> {
             .map(|p| p.2 as f64 / 1000.)
             .collect()
     }
-    fn data(&self, out: &mut String) {
-        let c = self;
-        let k = self.kind;
+    #[inline(never)]
+    fn write_data(&self, out: &mut dyn Write) -> fmt::Result {
+        let (c, k) = (self, self.kind);
         write!(
             out,
             r#"{{"kind":"{k}","id":"{}","label":{},"x":{},"y":{},"color":{},"line":{}"#,
             c.id,
-            quote(c.label),
-            c.center.x,
-            c.center.y,
-            color(c.color),
+            Q(c.label),
+            N(c.center.x),
+            N(c.center.y),
+            Col(c.color),
             c.line
-        )
-        .unwrap();
+        )?;
         let raw = |key| get(&c.attrs, key);
         let ty = c.option("type");
-        let mut dimensions = false;
-        let mut inset = 0.;
+        let (mut dimensions, mut inset) = (false, 0.);
         match k {
             "ic" => {
-                out.push_str(",\"pins\":{");
+                out.write_str(",\"pins\":{")?;
                 for (i, side) in ["left", "right", "top", "bottom"].iter().enumerate() {
-                    if i != 0 {
-                        out.push(',')
-                    }
-                    let pins = raw(side)
-                        .unwrap_or("")
-                        .split(',')
-                        .map(str::trim)
-                        .filter(|s| !s.is_empty())
-                        .map(quote)
-                        .collect::<Vec<_>>()
-                        .join(",");
-                    write!(out, "\"{side}\":[{pins}]").unwrap()
+                    write!(out, "{}\"{side}\":[", if i != 0 { "," } else { "" })?;
+                    write_list(out, raw(side), ',')?;
+                    out.write_char(']')?;
                 }
-                out.push('}');
-                dimensions = true;
-                inset = 16.
+                out.write_char('}')?;
+                (dimensions, inset) = (true, 16.);
             }
             "port" => {
                 if let Some(w) = raw("width").filter(|w| *w != "1") {
-                    write!(out, ",\"width\":{w}").unwrap()
+                    write!(out, ",\"width\":{w}")?;
                 }
             }
             "resistor" | "inductor" | "capacitor" => {
-                field(out, "passiveType", ty.filter(|v| *v != "fixed"));
-                field(out, "standard", raw("standard"))
+                field(out, "passiveType", ty.filter(|v| *v != "fixed"))?;
+                field(out, "standard", raw("standard"))?;
             }
-            "ground" => field(out, "groundStyle", c.option("style")),
-            "transistor" => field(out, "transistorType", ty),
-            "diode" => field(out, "diodeType", ty),
+            "ground" => field(out, "groundStyle", c.option("style"))?,
+            "transistor" => field(out, "transistorType", ty)?,
+            "diode" => field(out, "diodeType", ty)?,
             "transformer" => {
-                field(out, "core", c.option("core"));
-                field(out, "dots", c.option("dots"))
+                field(out, "core", c.option("core"))?;
+                field(out, "dots", c.option("dots"))?;
             }
             _ if c.family == Family::Digital => {
-                let inputs = if k == "clock" || k == "logic" {
+                let inputs = if matches!(k, "clock" | "logic") {
                     0
                 } else {
                     c.count("inputs").max(1)
@@ -104,22 +135,15 @@ impl Component<'_> {
                     out,
                     r#","inputs":{inputs},"outputs":{}"#,
                     c.count("outputs").max(1)
-                )
-                .unwrap();
+                )?;
                 if c.has("standard") {
-                    field(out, "standard", c.option("standard"))
+                    field(out, "standard", c.option("standard"))?;
                 } else {
-                    write!(out, ",\"width\":{}", c.count("width").max(1)).unwrap();
-                    dimensions = true;
-                    inset = 16.;
+                    write!(out, ",\"width\":{}", c.count("width").max(1))?;
+                    (dimensions, inset) = (true, 16.);
                 }
             }
             _ if c.family == Family::Quantum => {
-                let turn = |out: &mut String| {
-                    for key in ["orientation", "fit"] {
-                        field(out, key, raw(key))
-                    }
-                };
                 if matches!(
                     k,
                     "measure"
@@ -143,50 +167,46 @@ impl Component<'_> {
                         c.count("targets"),
                         c.count("wires").max(1),
                         c.count("width").max(1)
-                    )
-                    .unwrap();
-                    turn(out);
-                    field(out, "controlType", c.option("control").or(ty));
-                    field(out, "operator", c.option("operator"))
+                    )?;
+                    for key in ["orientation", "fit"] {
+                        field(out, key, raw(key))?;
+                    }
+                    field(out, "controlType", c.option("control").or(ty))?;
+                    field(out, "operator", c.option("operator"))?;
                 } else {
-                    turn(out)
+                    for key in ["orientation", "fit"] {
+                        field(out, key, raw(key))?;
+                    }
                 }
                 for key in ["parameter", "matrix", "phase"] {
-                    field(out, key, raw(key))
+                    field(out, key, raw(key))?;
                 }
             }
             _ if c.family == Family::Uml => {
                 for key in ["attributes", "operations", "details"] {
                     if c.has(key) {
-                        let v = raw(key)
-                            .unwrap_or("")
-                            .split(';')
-                            .map(str::trim)
-                            .filter(|s| !s.is_empty())
-                            .map(quote)
-                            .collect::<Vec<_>>()
-                            .join(",");
-                        write!(out, ",\"{key}\":[{v}]").unwrap()
+                        write!(out, ",\"{key}\":[")?;
+                        write_list(out, raw(key), ';')?;
+                        out.write_char(']')?;
                     }
                 }
-                dimensions = c.has("width")
+                dimensions = c.has("width");
             }
-            _ => field(out, "variant", ty),
+            _ => field(out, "variant", ty)?,
         }
         if dimensions {
-            // Core does not round the size of a UML box here.
             let [w, h] = [c.half.x, c.half.y].map(|v| match c.family {
                 Family::Uml => v * 2.,
                 _ => milli((v - inset) * 2.),
             });
-            write!(out, r#","bodyWidth":{w},"bodyHeight":{h}"#).unwrap()
+            write!(out, r#","bodyWidth":{},"bodyHeight":{}"#, N6(w), N6(h))?;
         }
         if matches!(c.family, Family::Digital | Family::Uml) {
             for key in ["orientation", "fit"] {
-                field(out, key, raw(key))
+                field(out, key, raw(key))?;
             }
-            field(out, "variant", ty);
-            field(out, "stereotype", c.stereotype())
+            field(out, "variant", ty)?;
+            field(out, "stereotype", c.stereotype())?;
         }
         for (key, attr) in [
             ("orientation", "orientation"),
@@ -194,47 +214,51 @@ impl Component<'_> {
             ("labels", "labels"),
             ("labelPos", "label-pos"),
         ] {
-            let done = matches!(c.family, Family::Digital | Family::Quantum);
-            if !done || key.starts_with("label") {
-                field(out, key, raw(attr))
+            if !matches!(c.family, Family::Digital | Family::Quantum) || key.starts_with("label") {
+                field(out, key, raw(attr))?;
             }
         }
         if c.fitted {
-            let side = |i| {
-                c.offsets(i)
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join(",")
+            let write_side = |out: &mut dyn Write, side: i8| -> fmt::Result {
+                for (j, p) in c.pins.iter().filter(|p| p.3 == side).enumerate() {
+                    write!(
+                        out,
+                        "{}{}",
+                        if j != 0 { "," } else { "" },
+                        N(p.2 as f64 / 1000.)
+                    )?;
+                }
+                Ok(())
             };
             if c.family == Family::Quantum {
-                write!(out, ",\"rails\":[{}]", side(-1)).unwrap()
+                out.write_str(",\"rails\":[")?;
+                write_side(out, -1)?;
+                out.write_char(']')?;
             } else {
-                write!(
-                    out,
-                    r#","rows":{{"left":[{}],"right":[{}]}}"#,
-                    side(-1),
-                    side(1)
-                )
-                .unwrap()
+                out.write_str(r#","rows":{"left":["#)?;
+                write_side(out, -1)?;
+                out.write_str(r#"],"right":["#)?;
+                write_side(out, 1)?;
+                out.write_str("]}")?;
             }
         }
-        out.push('}')
+        out.write_char('}')
     }
 }
 impl Document<'_> {
-    /// Deterministic JSON representation in core property order.
-    pub fn document_json(&self) -> String {
-        let mut s = String::from("{\"components\":[");
+    #[inline(never)]
+    pub(crate) fn write_json(&self, s: &mut dyn Write) -> fmt::Result {
+        s.write_str("{\"components\":[")?;
         for (i, c) in self.components.iter().enumerate() {
             if i > 0 {
-                s.push(',')
+                s.write_char(',')?;
             }
-            c.data(&mut s)
+            c.write_data(s)?;
         }
-        s.push_str("],\"connections\":[");
-        let term = |t: Terminal<'_>| {
-            format!(
+        s.write_str("],\"connections\":[")?;
+        let term = |s: &mut dyn Write, t: Terminal<'_>| {
+            write!(
+                s,
                 r#"{{"componentId":"{}","port":"{}"}}"#,
                 self.components[t.component].id, t.port
             )
@@ -242,57 +266,77 @@ impl Document<'_> {
         let ids = self.net_ids();
         for (i, w) in self.wires.iter().enumerate() {
             if i > 0 {
-                s.push(',')
+                s.write_char(',')?;
             }
             let (a, b) = w.markers();
-            write!(s,r#"{{"from":{},"to":{},"color":{},"curve":"{}","markerStart":"{a}","markerEnd":"{b}","relation":"{}","dashed":{},"line":{}"#,term(w.from),term(w.to),color(w.color),w.curve_name(),w.option("relation").unwrap_or("signal"),w.dashed(),w.line).unwrap();
-            field(&mut s, "label", w.label());
-            field(&mut s, "signalKind", w.option("signal"));
-            field(&mut s, "net", w.option("net"));
+            s.write_str(r#"{"from":"#)?;
+            term(s, w.from)?;
+            s.write_str(r#","to":"#)?;
+            term(s, w.to)?;
+            write!(
+                s,
+                r#","color":{},"curve":"{}","markerStart":"{a}","markerEnd":"{b}","relation":"{}","dashed":{},"line":{}"#,
+                Col(w.color),
+                w.curve_name(),
+                w.option("relation").unwrap_or("signal"),
+                w.dashed(),
+                w.line
+            )?;
+            field(s, "label", w.label())?;
+            field(s, "signalKind", w.option("signal"))?;
+            field(s, "net", w.option("net"))?;
             if let Some(n) = w.option("width") {
-                write!(s, ",\"width\":{n}").unwrap()
+                write!(s, ",\"width\":{n}")?;
             }
             field(
-                &mut s,
+                s,
                 "trunk",
                 w.trunk
                     .map(|b| if b == Branch::Start { "from" } else { "to" }),
-            );
-            if let Some(n) = w.net {
-                if !ids[n].is_empty() {
-                    field(&mut s, "netId", Some(&ids[n]))
-                }
+            )?;
+            if let Some(n) = w.net.filter(|&n| !ids[n].is_empty()) {
+                field(s, "netId", Some(&ids[n]))?;
             }
-            s.push('}')
+            s.write_char('}')?;
         }
-        s.push(']');
+        s.write_char(']')?;
         for (i, a) in self.annotations.iter().enumerate() {
             let (key, value, _) = a.quantity.setting();
             write!(
                 s,
-                r#"{}{{"label":{},"from":{},"to":{},"color":{},"side":"{}","quantity":"{}","{key}":"{value}","line":{}"#,
+                r#"{}{{"label":{},"from":"#,
                 if i == 0 { ",\"annotations\":[" } else { "," },
-                quote(a.label),
-                term(a.from),
-                term(a.to),
-                color(a.color),
+                Q(a.label)
+            )?;
+            term(s, a.from)?;
+            s.write_str(r#","to":"#)?;
+            term(s, a.to)?;
+            write!(
+                s,
+                r#","color":{},"side":"{}","quantity":"{}","{key}":"{value}","line":{}"#,
+                Col(a.color),
                 a.side,
                 a.quantity.as_str(),
                 a.line
-            )
-            .unwrap();
+            )?;
             if let Some(n) = a.wire {
-                write!(s, ",\"connectionIndex\":{n}").unwrap()
+                write!(s, ",\"connectionIndex\":{n}")?;
             }
-            s.push('}')
+            s.write_char('}')?;
         }
         if !self.annotations.is_empty() {
-            s.push(']')
+            s.write_char(']')?;
         }
         if self.options.standard == Standard::Iec {
-            s.push_str(",\"standard\":\"iec\"")
+            s.write_str(",\"standard\":\"iec\"")?;
         }
-        s.push('}');
+        s.write_char('}')
+    }
+    /// Deterministic JSON representation in core property order.
+    pub fn document_json(&self) -> String {
+        let mut s =
+            String::with_capacity(self.components.len() * 128 + self.wires.len() * 160 + 64);
+        self.write_json(&mut s).unwrap();
         s
     }
 }

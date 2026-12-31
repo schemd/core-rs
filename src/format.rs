@@ -5,8 +5,29 @@ pub const SNAPSHOT_VERSION: u8 = 1;
 /// Format a numeric coordinate matching `@schemd/core`'s canonical 3-decimal rounding.
 #[must_use]
 pub fn format_number(n: f64) -> String {
-    (((n * 1000. + 0.5).floor() / 1000.) + 0.).to_string()
+    let mut s = String::new();
+    let _ = math::write_scaled(&mut s, (n * 1000. + 0.5).floor() as i64, 1000, false);
+    s
 }
+pub(crate) fn color_cow(s: &str) -> (&'static str, Cow<'_, str>) {
+    if !s.contains('(') && !s.bytes().any(|b| b.is_ascii_uppercase()) {
+        let v = s.trim_start_matches('#');
+        if s.starts_with('#') && v.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return ("css", Cow::Borrowed(s));
+        }
+        return (
+            if generated::COLORS.contains(&v) {
+                "token"
+            } else {
+                "alias"
+            },
+            Cow::Borrowed(v),
+        );
+    }
+    let (k, v) = color(s);
+    (k, Cow::Owned(v))
+}
+#[inline(never)]
 pub(crate) fn color(s: &str) -> (&'static str, String) {
     if let Some((name, body)) = s.split_once('(') {
         let mut v = body
@@ -172,39 +193,10 @@ impl Component<'_> {
     /// Format this component as a canonical single-line schemd declaration.
     #[must_use]
     pub fn declaration(&self, standard: Standard) -> String {
+        const KEYS: &str = "type core dots style control operator parameter phase matrix controls targets wires inputs outputs standard left right top bottom stereotype attributes operations details width height fit orientation labels label-pos";
         let mut opts = vec![];
         let ty = self.option("type");
-        for key in [
-            "type",
-            "core",
-            "dots",
-            "style",
-            "control",
-            "operator",
-            "parameter",
-            "phase",
-            "matrix",
-            "controls",
-            "targets",
-            "wires",
-            "inputs",
-            "outputs",
-            "standard",
-            "left",
-            "right",
-            "top",
-            "bottom",
-            "stereotype",
-            "attributes",
-            "operations",
-            "details",
-            "width",
-            "height",
-            "fit",
-            "orientation",
-            "labels",
-            "label-pos",
-        ] {
+        for key in KEYS.split(' ') {
             let Some(&(_, rule, default)) = self.defaults.iter().find(|o| o.0 == key) else {
                 continue;
             };
@@ -234,20 +226,19 @@ impl Component<'_> {
                 "labels" => get(&self.attrs, key),
                 _ => self.option(key),
             };
-            let Some(v) = v else { continue };
-            if v == default && !default.is_empty() {
+            let Some(v) = v.filter(|&v| v != default || default.is_empty()) else {
                 continue;
-            }
+            };
             let token = match rule {
                 Rule::Rows(..) | Rule::Pins(_) => {
                     if v.trim().is_empty() {
                         continue;
                     }
                     let pins = matches!(rule, Rule::Pins(_));
-                    let values = v
+                    let values: Vec<_> = v
                         .split(if pins { ',' } else { ';' })
                         .map(str::trim)
-                        .collect::<Vec<_>>();
+                        .collect();
                     format!("\"{}\"", values.join(if pins { "," } else { "; " }))
                 }
                 Rule::Range(..) => self.count(key).to_string(),
@@ -375,64 +366,69 @@ impl Document<'_> {
     /// Emit the canonical deterministic geometry snapshot matching `@schemd/core/snapshot`.
     #[must_use]
     pub fn snapshot(&self) -> String {
+        use math::{Fixed3 as F, Num as N};
         let Sheet {
             x,
             y,
             width,
             height,
         } = self.sheet;
-        let mut out = format!("schemd-snapshot {SNAPSHOT_VERSION}\nbounds {width}x{height}");
+        let mut out = format!(
+            "schemd-snapshot {SNAPSHOT_VERSION}\nbounds {}x{}",
+            N(width),
+            N(height)
+        );
         if self.options.bounds.is_none() {
-            write!(out, " at {x},{y}").unwrap()
+            w!(&mut out, " at {},{}", N(x), N(y));
         }
         out.push('\n');
         for c in &self.components {
             let r = c.rectangle();
-            write!(
-                out,
-                "component {} {} rect=({:.3},{:.3},{:.3},{:.3}) at=({:.3},{:.3})",
+            w!(
+                &mut out,
+                "component {} {} rect=({},{},{},{}) at=({},{})",
                 c.id,
                 c.kind,
-                milli(r.l),
-                milli(r.t),
-                milli(r.r) - milli(r.l),
-                milli(r.b) - milli(r.t),
-                c.center.x,
-                c.center.y
-            )
-            .unwrap();
+                F(milli(r.l)),
+                F(milli(r.t)),
+                F(milli(r.r) - milli(r.l)),
+                F(milli(r.b) - milli(r.t)),
+                F(c.center.x),
+                F(c.center.y)
+            );
             if let Some(o) = get(&c.attrs, "orientation") {
-                write!(out, " orient={o}").unwrap()
+                w!(&mut out, " orient={o}");
             }
             let (k, v) = color(c.color);
-            writeln!(out, " color={k}:{v}").unwrap()
+            w!(&mut out, " color={k}:{v}\n");
         }
         let ids = self.net_ids();
         for w in &self.wires {
-            let (a, b) = w.markers();
-            let (k, v) = color(w.color);
-            write!(
-                out,
+            let ((a, b), (k, v)) = (w.markers(), color(w.color));
+            w!(
+                &mut out,
                 "trace {}->{} curve={} markers={a}/{b} color={k}:{v}",
                 self.endpoint(w.from),
                 self.endpoint(w.to),
                 w.curve_name()
-            )
-            .unwrap();
+            );
             if let Some(width) = w.option("width") {
-                write!(out, " width={width}").unwrap()
+                w!(&mut out, " width={width}");
             }
             let net = w
                 .net
                 .map(|i| ids[i].as_str())
                 .filter(|s| !s.is_empty())
                 .unwrap_or("none");
-            write!(out, " net={net} vertices=[").unwrap();
+            w!(&mut out, " net={net} vertices=[");
             for (i, p) in w.vertices().iter().enumerate() {
-                if i != 0 {
-                    out.push(',')
-                }
-                write!(out, "({:.3},{:.3})", p.x, p.y).unwrap()
+                w!(
+                    &mut out,
+                    "{}({},{})",
+                    if i != 0 { "," } else { "" },
+                    F(p.x),
+                    F(p.y)
+                );
             }
             out.push_str("]\n")
         }

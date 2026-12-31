@@ -1,38 +1,44 @@
 #![warn(missing_docs)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
-//! Native Rust compiler for [schemd](https://github.com/schemd/core) diagrams with zero dependencies.
-//!
-//! Documents borrow their source text (including labels and identifiers), require no global state,
-//! filesystem access, or JavaScript runtime, and match `@schemd/core` 1.11.0 across parsing,
-//! layout, orthogonal routing, directed voltage and current references, netlist auditing, recovery,
-//! and SVG rendering.
-//!
-//! # Quick start (DSL)
+//! Zero-dependency Rust compiler for [schemd](https://github.com/schemd/core) diagrams matching `@schemd/core` 1.11.0.
 //!
 //! ```
 //! let diagram = schemd_core::compile(r#"resistor:R1 "10 k\Omega" at (120,120) #amber"#)?;
 //! assert_eq!(diagram.components()[0].port("out").unwrap().point.x, 162.0);
 //! # Ok::<(), schemd_core::Error>(())
 //! ```
-//!
-//! # Typed AST & Builder
-//!
-//! ```
-//! use schemd_core::{SchematicBuilder, SemanticColor, Standard};
-//!
-//! let mut compiler = schemd_core::Compiler::default();
-//! let ast = SchematicBuilder::new()
-//!     .title("Voltage divider")
-//!     .standard(Standard::Iec)
-//!     .resistor("R1", |c| c.label("10 k").at(120.0, 120.0).color(SemanticColor::Amber))
-//!     .ground("G1", |c| c.below("R1", Some(90.0)).color(SemanticColor::Slate))
-//!     .wire(("R1", "out"), ("G1", "in"), |w| w.ortho().color(SemanticColor::Amber))
-//!     .build_ast();
-//! let doc = compiler.compile_ast(&ast, Default::default())?;
-//! assert_eq!(doc.components().len(), 2);
-//! # Ok::<(), schemd_core::Error>(())
-//! ```
 use std::{borrow::Cow, fmt, str::FromStr};
+
+macro_rules! w {
+    ($o:expr, $($t:tt)*) => {{
+        let _ = fmt::Write::write_fmt($o, format_args!($($t)*));
+    }};
+}
+
+#[derive(Default)]
+pub(crate) struct FastHasher(u64);
+impl std::hash::Hasher for FastHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        let mut h = self.0;
+        for &b in bytes {
+            h = (h.rotate_left(5) ^ u64::from(b)).wrapping_mul(0x517cc1b727220a95);
+        }
+        self.0 = h;
+    }
+    fn write_usize(&mut self, i: usize) {
+        self.0 = (self.0.rotate_left(5) ^ i as u64).wrapping_mul(0x517cc1b727220a95);
+    }
+    fn write_u64(&mut self, i: u64) {
+        self.0 = (self.0.rotate_left(5) ^ i).wrapping_mul(0x517cc1b727220a95);
+    }
+}
+pub(crate) type FastMap<K, V> =
+    std::collections::HashMap<K, V, std::hash::BuildHasherDefault<FastHasher>>;
+pub(crate) type FastSet<K> =
+    std::collections::HashSet<K, std::hash::BuildHasherDefault<FastHasher>>;
 mod annotations;
 pub mod ast;
 pub mod builder;
@@ -92,45 +98,45 @@ pub use generated::{CONTRACT_SHA256, CORE_VERSION, KINDS};
 pub use net::Finding;
 pub use parse::parse_fence;
 
-/// High-level diagnostic error category.
+/// Diagnostic error category.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Code {
-    /// Lexical or grammatical syntax error.
+    /// Syntax error.
     Syntax,
-    /// Invalid fence or component/wire option value.
+    /// Invalid option value.
     Option,
-    /// Resource budget exceeded (see [`Limits`]).
+    /// Resource limit exceeded.
     Limit,
-    /// Unknown or duplicate identifier, component kind, or port.
+    /// Unknown or duplicate identifier or port.
     Reference,
-    /// Electrical or bus topology error.
+    /// Topology error.
     Topology,
-    /// Unresolvable or cyclic relative placement.
+    /// Invalid or cyclic placement.
     Placement,
-    /// Overlapping bodies, out-of-bounds geometry, or invalid dimensions.
+    /// Geometry or bounds error.
     Geometry,
-    /// Unroutable wire or illegal wire crossing.
+    /// Wire routing error.
     Routing,
-    /// Unsupported feature in the current entry point.
+    /// Unsupported feature.
     Unsupported,
 }
-/// Structured compiler diagnostic with source location, subcode, and optional fix hint.
+/// Structured compiler diagnostic.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
-    /// High-level error category.
+    /// Error category.
     pub code: Code,
-    /// Fine-grained diagnostic subcode matching `@schemd/core/diagnostics`.
+    /// Fine-grained subcode.
     pub subcode: Subcode,
-    /// One-based source line number (`0` when not bound to a line).
+    /// One-based source line (`0` if unbound).
     pub line: usize,
-    /// Optional one-based starting column in `line`.
+    /// One-based start column.
     pub column: Option<usize>,
-    /// Optional one-based exclusive ending column in `line`.
+    /// One-based exclusive end column.
     pub end_column: Option<usize>,
-    /// Human-readable diagnostic message.
+    /// Diagnostic message.
     pub message: Cow<'static, str>,
-    /// Optional actionable suggestion (such as typo corrections or valid ports).
+    /// Optional fix hint.
     pub hint: Option<Cow<'static, str>>,
 }
 fn err(code: Code, line: usize, message: impl Into<Cow<'static, str>>) -> Error {
@@ -138,141 +144,89 @@ fn err(code: Code, line: usize, message: impl Into<Cow<'static, str>>) -> Error 
 }
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "line {}", self.line)?;
         if let Some(col) = self.column {
-            write!(
-                f,
-                "line {}:{} ({}/{}) {}",
-                self.line,
-                col,
-                self.code.as_str(),
-                self.subcode.as_str(),
-                self.message
-            )
-        } else {
-            write!(
-                f,
-                "line {} ({}/{}) {}",
-                self.line,
-                self.code.as_str(),
-                self.subcode.as_str(),
-                self.message
-            )
+            write!(f, ":{col}")?;
         }
+        write!(f, " ({}/{}) {}", self.code, self.subcode, self.message)
     }
 }
 impl std::error::Error for Error {}
 type Result<T> = std::result::Result<T, Error>;
 
-/// Symbol drafting standard.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Standard {
-    /// IEEE / ANSI symbol shapes.
-    Ieee,
-    /// IEC 60617 symbol shapes (resistors, logic gates, fixed inductors).
-    Iec,
-}
-impl Standard {
-    /// Canonical DSL string spelling (`"ieee"` or `"iec"`).
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Ieee => "ieee",
-            Self::Iec => "iec",
+macro_rules! small_enum {
+    ($(#[$m:meta])* pub enum $name:ident ($label:literal) { $($(#[$vm:meta])* $v:ident => $s:literal,)+ }) => {
+        $(#[$m])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum $name { $($(#[$vm])* $v,)+ }
+        impl $name {
+            /// Canonical DSL string spelling.
+            #[must_use]
+            pub const fn as_str(self) -> &'static str { match self { $(Self::$v => $s,)+ } }
         }
-    }
-}
-impl fmt::Display for Standard {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-impl FromStr for Standard {
-    type Err = Error;
-    fn from_str(s: &str) -> Result<Self> {
-        match s {
-            "ieee" => Ok(Self::Ieee),
-            "iec" => Ok(Self::Iec),
-            _ => Err(err(Code::Option, 0, format!("unknown standard '{s}'"))
-                .with_subcode(Subcode::MalformedOption)),
+        impl fmt::Display for $name {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { f.write_str(self.as_str()) }
         }
-    }
+        impl FromStr for $name {
+            type Err = Error;
+            fn from_str(s: &str) -> Result<Self> {
+                match s {
+                    $($s => Ok(Self::$v),)+
+                    _ => Err(err(Code::Option, 0, format!("unknown {} '{s}'", $label)).with_subcode(Subcode::MalformedOption)),
+                }
+            }
+        }
+        impl TryFrom<&str> for $name {
+            type Error = Error;
+            fn try_from(s: &str) -> Result<Self> { Self::from_str(s) }
+        }
+    };
 }
-impl TryFrom<&str> for Standard {
-    type Error = Error;
-    fn try_from(s: &str) -> Result<Self> {
-        Self::from_str(s)
+
+small_enum! {
+    /// Symbol drafting standard.
+    pub enum Standard ("standard") {
+        /// IEEE / ANSI symbol shapes.
+        Ieee => "ieee",
+        /// IEC 60617 symbol shapes (resistors, logic gates, fixed inductors).
+        Iec => "iec",
     }
 }
 
-/// Component label visibility mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Labels {
-    /// Show both component identifier and value label.
-    Both,
-    /// Show only the component identifier.
-    Id,
-    /// Show only the value label.
-    Value,
-    /// Suppress component labels.
-    None,
-}
-impl Labels {
-    /// Canonical DSL string spelling (`"both"`, `"id"`, `"value"`, or `"none"`).
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Both => "both",
-            Self::Id => "id",
-            Self::Value => "value",
-            Self::None => "none",
-        }
-    }
-}
-impl fmt::Display for Labels {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-impl FromStr for Labels {
-    type Err = Error;
-    fn from_str(s: &str) -> Result<Self> {
-        match s {
-            "both" => Ok(Self::Both),
-            "id" => Ok(Self::Id),
-            "value" => Ok(Self::Value),
-            "none" => Ok(Self::None),
-            _ => Err(err(Code::Option, 0, format!("unknown labels mode '{s}'"))
-                .with_subcode(Subcode::MalformedOption)),
-        }
-    }
-}
-impl TryFrom<&str> for Labels {
-    type Error = Error;
-    fn try_from(s: &str) -> Result<Self> {
-        Self::from_str(s)
+small_enum! {
+    /// Component label visibility mode.
+    pub enum Labels ("labels mode") {
+        /// Show both component identifier and value label.
+        Both => "both",
+        /// Show only the component identifier.
+        Id => "id",
+        /// Show only the value label.
+        Value => "value",
+        /// Suppress component labels.
+        None => "none",
     }
 }
 
-/// Per-compile budgets. Work bounds the number of geometric comparisons.
+/// Per-compile resource limits.
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
-    /// Maximum UTF-16 code units permitted in the input source.
+    /// Max UTF-16 source length.
     pub source_characters: usize,
-    /// Maximum component declarations.
+    /// Max components.
     pub components: usize,
-    /// Maximum wire/relation connections.
+    /// Max connections.
     pub connections: usize,
-    /// Maximum depth of chained relative placements or subcircuit nesting.
+    /// Max placement/subcircuit nesting depth.
     pub placement_depth: usize,
-    /// Maximum serialized SVG output size in bytes.
+    /// Max SVG output bytes.
     pub svg_output_bytes: usize,
-    /// Maximum geometric/routing work iterations.
+    /// Max geometric/routing work iterations.
     pub work: usize,
-    /// Maximum orthogonal wire crossings/bridges.
+    /// Max orthogonal wire crossings.
     pub wire_crossings: usize,
-    /// Maximum total component terminals.
+    /// Max total terminals.
     pub terminals: usize,
-    /// Maximum directed voltage and current references.
+    /// Max directed references.
     pub annotations: usize,
 }
 impl Default for Limits {
@@ -290,18 +244,18 @@ impl Default for Limits {
         }
     }
 }
-/// Sheet-level compilation options parsed from a fence or constructed directly.
+/// Sheet-level compilation options.
 #[derive(Debug, Clone, Copy)]
 pub struct Options<'a> {
-    /// Accessible `<title>` text for the schematic.
+    /// Accessible `<title>`.
     pub title: &'a str,
-    /// Optional fixed sheet dimensions `(width, height)`.
+    /// Optional fixed `(width, height)`.
     pub bounds: Option<(u32, u32)>,
-    /// Drafting standard (`ieee` or `iec`).
+    /// Drafting standard.
     pub standard: Standard,
-    /// Component label visibility mode.
+    /// Label visibility mode.
     pub labels: Labels,
-    /// Per-compile resource limits.
+    /// Resource limits.
     pub limits: Limits,
 }
 impl Default for Options<'_> {
@@ -411,26 +365,10 @@ impl Schema {
 #[derive(Clone, Copy, Debug)]
 struct Pin<'a>(&'a str, i32, i32, i8, i8);
 struct Variant {
-    when: &'static [(&'static str, &'static str)],
-    size: (i32, i32),
-    pins: &'static [Pin<'static>],
-    aliases: &'static [(&'static str, &'static str)],
-    extra: &'static [Pin<'static>],
-}
-const fn variant(
-    when: &'static [(&'static str, &'static str)],
-    size: (i32, i32),
-    pins: &'static [Pin<'static>],
-    aliases: &'static [(&'static str, &'static str)],
-    extra: &'static [Pin<'static>],
-) -> Variant {
-    Variant {
-        when,
-        size,
-        pins,
-        aliases,
-        extra,
-    }
+    when: u8,
+    size: (u8, u8),
+    pins: u8,
+    aliases: u8,
 }
 type Attrs<'a> = Vec<(&'a str, &'a str)>;
 fn get<'a>(attrs: &[(&'a str, &'a str)], key: &str) -> Option<&'a str> {
@@ -447,22 +385,22 @@ pub struct Port<'a> {
     /// Outward unit direction vector for wire escape.
     pub normal: Point,
 }
-/// Compiled, placed component in a [`Document`].
+/// Compiled component in a [`Document`].
 #[derive(Debug)]
 pub struct Component<'a> {
-    /// Component identifier.
+    /// Component ID.
     pub id: &'a str,
-    /// Canonical component kind string.
+    /// Canonical kind name.
     pub kind: &'static str,
-    /// Component domain family.
+    /// Domain family.
     pub family: Family,
-    /// Display label text (empty if none was supplied).
+    /// Display label.
     pub label: &'a str,
-    /// One-based source line where the component was declared.
+    /// Source line.
     pub line: usize,
-    /// Resolved component center coordinates.
+    /// Center coordinates.
     pub center: Point,
-    /// Resolved semantic token, alias, or CSS color string.
+    /// Color token, alias, or CSS color.
     pub color: &'a str,
     attrs: Attrs<'a>,
     defaults: &'static [(&'static str, Rule, &'static str)],
@@ -473,67 +411,34 @@ pub struct Component<'a> {
     turn: u8,
     labels: Labels,
 }
-/// Indexed `(component, port)` endpoint on a wire or net.
+/// Indexed `(component, port)` endpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Terminal<'a> {
-    /// Index into [`Document::components`].
+    /// Component index.
     pub component: usize,
-    /// Canonical port name on that component.
+    /// Canonical port name.
     pub port: &'a str,
 }
-/// Wire routing geometry mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Curve {
-    /// Straight line segment.
-    Line,
-    /// Manhattan orthogonal route with obstacle avoidance and bridges.
-    Ortho,
-    /// Cubic Bézier curve.
-    Bezier,
-}
-impl Curve {
-    /// Canonical DSL string spelling (`"line"`, `"ortho"`, or `"bezier"`).
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Line => "line",
-            Self::Ortho => "ortho",
-            Self::Bezier => "bezier",
-        }
+small_enum! {
+    /// Wire routing geometry mode.
+    pub enum Curve ("curve") {
+        /// Straight line.
+        Line => "line",
+        /// Orthogonal route with bridges.
+        Ortho => "ortho",
+        /// Cubic Bézier curve.
+        Bezier => "bezier",
     }
 }
-impl fmt::Display for Curve {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-impl FromStr for Curve {
-    type Err = Error;
-    fn from_str(s: &str) -> Result<Self> {
-        match s {
-            "line" => Ok(Self::Line),
-            "ortho" => Ok(Self::Ortho),
-            "bezier" => Ok(Self::Bezier),
-            _ => Err(err(Code::Option, 0, format!("unknown curve '{s}'"))
-                .with_subcode(Subcode::MalformedOption)),
-        }
-    }
-}
-impl TryFrom<&str> for Curve {
-    type Error = Error;
-    fn try_from(s: &str) -> Result<Self> {
-        Self::from_str(s)
-    }
-}
-/// End of a wire that joins an existing trunk segment on the same net.
+/// End of a wire joining a trunk segment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Branch {
-    /// Wire starts on an existing trunk segment.
+    /// Starts on a trunk.
     Start,
-    /// Wire terminates on an existing trunk segment.
+    /// Ends on a trunk.
     End,
 }
-/// Compiled, routed wire or UML relation in a [`Document`].
+/// Compiled wire or UML relation in a [`Document`].
 #[derive(Debug)]
 pub struct Wire<'a> {
     ordinal: usize,
@@ -541,21 +446,21 @@ pub struct Wire<'a> {
     pub from: Terminal<'a>,
     /// Target terminal.
     pub to: Terminal<'a>,
-    /// One-based source line where this connection was declared.
+    /// Source line.
     pub line: usize,
-    /// Routing curve mode.
+    /// Curve mode.
     pub curve: Curve,
-    /// Whether either endpoint branches off a trunk.
+    /// Trunk branch end.
     pub trunk: Option<Branch>,
-    /// Stroke color token, alias, or CSS color.
+    /// Stroke color.
     pub color: &'a str,
-    /// Index into [`Document::nets`], if this wire belongs to a net.
+    /// Net index.
     pub net: Option<usize>,
-    /// Routed polyline vertices (or Bézier control points for [`Curve::Bezier`]).
+    /// Routed vertices or Bézier control points.
     pub points: Vec<Point>,
-    /// Segment index and centre for each bridge, in path order.
+    /// Bridge `(segment, center)` pairs.
     pub bridges: Vec<(usize, Point)>,
-    /// Solder-dot junction coordinates along this wire.
+    /// Junction coordinates.
     pub joins: Vec<Point>,
     attrs: Attrs<'a>,
 }

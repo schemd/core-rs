@@ -1,4 +1,5 @@
 use super::*;
+use math::Num as N;
 
 fn trim(m: &str) -> f64 {
     match m {
@@ -8,12 +9,11 @@ fn trim(m: &str) -> f64 {
     }
 }
 fn inset(p: Point, q: Point, d: f64) -> Point {
-    let dx = q.x - p.x;
-    let dy = q.y - p.y;
+    let (dx, dy) = (q.x - p.x, q.y - p.y);
     let s = if d == 0. {
         0.
     } else {
-        (d / dx.hypot(dy)).min(1.)
+        (d / (dx * dx + dy * dy).sqrt()).min(1.)
     };
     Point {
         x: milli(p.x + dx * s),
@@ -21,12 +21,8 @@ fn inset(p: Point, q: Point, d: f64) -> Point {
     }
 }
 impl Wire<'_> {
-    /// Build the SVG `<path d="...">` data string for this wire (`visible = true` trims under open markers).
-    #[must_use]
-    pub fn path_data(&self, visible: bool) -> String {
-        let (a, b) = self.markers();
-        let pts = &self.points;
-        let n = pts.len() - 1;
+    pub(super) fn write_path_data(&self, out: &mut String, visible: bool) {
+        let ((a, b), pts, n) = (self.markers(), &self.points, self.points.len() - 1);
         let start = if visible {
             inset(pts[0], pts[1], trim(a))
         } else {
@@ -37,53 +33,65 @@ impl Wire<'_> {
         } else {
             pts[n]
         };
-        let mut out = format!("M {} {}", start.x, start.y);
+        w!(out, "M {} {}", N(start.x), N(start.y));
         match self.curve {
-            Curve::Line => write!(out, " L {} {}", end.x, end.y).unwrap(),
-            Curve::Bezier => write!(
+            Curve::Line => w!(out, " L {} {}", N(end.x), N(end.y)),
+            Curve::Bezier => w!(
                 out,
                 " C {} {}, {} {}, {} {}",
-                pts[1].x, pts[1].y, pts[2].x, pts[2].y, end.x, end.y
-            )
-            .unwrap(),
+                N(pts[1].x),
+                N(pts[1].y),
+                N(pts[2].x),
+                N(pts[2].y),
+                N(end.x),
+                N(end.y)
+            ),
             Curve::Ortho => {
                 let mut bridges = self.bridges.iter().peekable();
                 for (i, p) in pts.windows(2).enumerate() {
                     let b = if i + 1 == n { end } else { p[1] };
                     if p[0].y == p[1].y {
-                        write!(out, " H {}", b.x).unwrap();
+                        w!(out, " H {}", N(b.x));
                         continue;
                     }
                     let mut y = p[0].y;
                     while let Some(&&(_, q)) = bridges.peek().filter(|z| z.0 == i) {
                         let dr = 5. * (p[1].y - p[0].y).signum();
                         if y != q.y - dr {
-                            write!(out, " V {}", q.y - dr).unwrap()
+                            w!(out, " V {}", N(q.y - dr));
                         }
                         y = q.y + dr;
-                        write!(out, " A 5 5 0 0 {} {} {y}", u8::from(dr < 0.), q.x).unwrap();
+                        w!(out, " A 5 5 0 0 {} {} {}", u8::from(dr < 0.), N(q.x), N(y));
                         bridges.next();
                     }
                     if y != b.y {
-                        write!(out, " V {}", b.y).unwrap()
+                        w!(out, " V {}", N(b.y));
                     }
                 }
             }
         }
+    }
+    /// Build the SVG `<path d="...">` data string for this wire (`visible = true` trims under open markers).
+    #[must_use]
+    pub fn path_data(&self, visible: bool) -> String {
+        let mut out = String::with_capacity(self.points.len() * 14 + 16);
+        self.write_path_data(&mut out, visible);
         out
     }
-    fn marker_attrs(&self, p: &str, open: bool) -> String {
-        let mut out = String::new();
+    fn has_markers(&self, open: bool) -> bool {
+        let (a, b) = self.markers();
+        (a != "none" && (trim(a) > 0.) == open) || (b != "none" && (trim(b) > 0.) == open)
+    }
+    fn write_marker_attrs(&self, out: &mut String, p: &str, open: bool) {
         let (a, b) = self.markers();
         for (side, m) in [("start", a), ("end", b)] {
             if m != "none" && (trim(m) > 0.) == open {
-                write!(out, " marker-{side}=\"url(#{p}-marker-{m})\"").unwrap()
+                w!(out, " marker-{side}=\"url(#{p}-marker-{m})\"");
             }
         }
         if !open && self.dashed() {
-            out.push_str(" stroke-dasharray=\"7 5\"")
+            out.push_str(" stroke-dasharray=\"7 5\"");
         }
-        out
     }
 }
 impl Document<'_> {
@@ -91,52 +99,58 @@ impl Document<'_> {
     pub(crate) fn paint_order(&self) -> Vec<usize> {
         net::paint_order(&self.wires)
     }
-    pub(super) fn traces(&self, p: &str, r: RenderOptions<'_>) -> Result<String> {
-        let hook = r.mode == Mode::Full && r.wires;
-        let embed = r.mode == Mode::EmbeddedCss;
+    #[inline(never)]
+    pub(super) fn write_traces(
+        &self,
+        out: &mut String,
+        p: &str,
+        r: RenderOptions<'_>,
+    ) -> Result<()> {
+        let (hook, embed) = (r.mode == Mode::Full && r.wires, r.mode == Mode::EmbeddedCss);
         let ids = if hook { self.net_ids() } else { Vec::new() };
-        let mut map = HashMap::new();
-        let mut groups = Vec::<Vec<usize>>::new();
+        let (mut map, mut groups) = (FastMap::default(), Vec::<Vec<usize>>::new());
         for i in self.paint_order() {
             let w = &self.wires[i];
-            let attr = w.marker_attrs(p, false);
-            let key = (
-                format::color(w.color),
-                w.dashed(),
-                w.option("signal").unwrap_or("electrical"),
-                w.option("width").unwrap_or("1"),
-            );
-            let j = if hook || attr.contains("marker-") {
+            let j = if hook || w.has_markers(false) {
                 groups.len()
             } else {
+                let key = (
+                    format::color_cow(w.color),
+                    w.dashed(),
+                    w.option("signal").unwrap_or("electrical"),
+                    w.option("width").unwrap_or("1"),
+                );
                 *map.entry(key).or_insert(groups.len())
             };
             if j == groups.len() {
-                groups.push(Vec::new())
+                groups.push(Vec::new());
             }
-            groups[j].push(i)
+            groups[j].push(i);
         }
-        let mut out = String::new();
+        let (mut dots, mut labels) = (Vec::new(), String::new());
         for (index, g) in groups.iter().enumerate() {
             let first = &self.wires[g[0]];
             let kind = first.option("signal").unwrap_or("electrical");
-            let sig = if first.option("signal").is_some() && (kind != "electrical" || hook) {
-                format!(" schematic-signal--{kind}")
-            } else {
-                String::new()
-            };
-            let id = if hook {
-                format!("{p}-wire-{}-vector", g[0])
-            } else {
-                format!("{p}-wire-batch-{index}-vector")
-            };
+            let sig = (first.option("signal").is_some() && (kind != "electrical" || hook))
+                .then_some(kind);
             if hook {
-                let (a, b) = (self.endpoint(first.from), self.endpoint(first.to));
-                write!(out,r#"<g class="schematic-wire{sig}" data-wire-source="{a}" data-wire-target="{b}" data-source-line="{}""#,first.line).unwrap();
-                if let Some(j) = first.net {
-                    if !ids[j].is_empty() {
-                        write!(out, " data-net-id=\"{}\"", xml(&ids[j])).unwrap()
-                    }
+                let (ac, bc) = (
+                    self.components[first.from.component].id,
+                    self.components[first.to.component].id,
+                );
+                out.push_str("<g class=\"schematic-wire");
+                if let Some(k) = sig {
+                    w!(out, " schematic-signal--{k}");
+                }
+                w!(
+                    out,
+                    r#"" data-wire-source="{ac}.{}" data-wire-target="{bc}.{}" data-source-line="{}""#,
+                    first.from.port,
+                    first.to.port,
+                    first.line
+                );
+                if let Some(j) = first.net.filter(|&j| !ids[j].is_empty()) {
+                    w!(out, " data-net-id=\"{}\"", Esc(&ids[j]));
                 }
                 for (k, v) in [
                     ("signal-kind", first.option("signal")),
@@ -149,36 +163,36 @@ impl Document<'_> {
                     ),
                 ] {
                     if let Some(x) = v {
-                        write!(out, " data-{k}=\"{x}\"").unwrap()
+                        w!(out, " data-{k}=\"{x}\"");
                     }
                 }
-                write!(
+                w!(
                     out,
-                    r#" tabindex="0" role="group" aria-label="{} from {a} to {b}">"#,
-                    first.option("relation").unwrap_or("signal")
-                )
-                .unwrap()
+                    r#" tabindex="0" role="group" aria-label="{} from {ac}.{} to {bc}.{}">"#,
+                    first.option("relation").unwrap_or("signal"),
+                    first.from.port,
+                    first.to.port
+                );
             } else if embed {
-                out.push_str("<g class=\"schematic-wire\">")
+                out.push_str("<g class=\"schematic-wire\">");
             }
-            let mut paths = Vec::new();
-            let mut dots = Vec::new();
-            let mut labels = String::new();
+            dots.clear();
+            labels.clear();
             for &i in g {
                 let w = &self.wires[i];
-                let open = w.marker_attrs(p, true);
-                if !open.is_empty() {
-                    write!(
+                if w.has_markers(true) {
+                    w!(
                         out,
-                        r#"<path {} d="{}" stroke-width="0"{open} />"#,
-                        r.paint(w.color, "schematic-marker-carrier"),
-                        w.path_data(false)
-                    )
-                    .unwrap()
+                        "<path {} d=\"",
+                        Paint(r, w.color, "schematic-marker-carrier", None)
+                    );
+                    w.write_path_data(out, false);
+                    out.push_str("\" stroke-width=\"0\"");
+                    w.write_marker_attrs(out, p, true);
+                    out.push_str(" />");
                 }
-                paths.push(w.path_data(true));
                 if w.option("relation").is_none() && w.markers().1 == "none" {
-                    dots.push((*w.points.last().unwrap(), false))
+                    dots.push((*w.points.last().unwrap(), false));
                 }
                 if self.components[w.from.component]
                     .port(w.from.port)
@@ -186,75 +200,93 @@ impl Document<'_> {
                     .point
                     != w.points[0]
                 {
-                    dots.push((w.points[0], true))
+                    dots.push((w.points[0], true));
                 }
                 dots.extend(w.joins.iter().map(|&q| (q, true)));
                 if let Some(s) = w.label() {
                     let pt = w.label_point();
-                    write!(labels,r#"<text class="schematic-connection-label" {TEXT} x="{}" y="{}" text-anchor="middle" font-size="11">{}</text>"#,milli(pt.x),milli(pt.y-7.),render_math_label(s)).unwrap()
+                    w!(
+                        &mut labels,
+                        r#"<text class="schematic-connection-label" {TEXT} x="{}" y="{}" text-anchor="middle" font-size="11">"#,
+                        N(pt.x),
+                        N(pt.y - 7.)
+                    );
+                    math::spans(&mut labels, s).unwrap();
+                    labels.push_str("</text>");
                 }
             }
-            let attr = if hook || embed {
-                format!(" id=\"{id}\"")
-            } else {
-                String::new()
-            };
-            write!(
+            out.push_str("<path");
+            if hook {
+                w!(out, " id=\"{p}-wire-{}-vector\"", g[0]);
+            } else if embed {
+                w!(out, " id=\"{p}-wire-batch-{index}-vector\"");
+            }
+            w!(
                 out,
-                r#"<path{attr} {} d="{}"{} />"#,
-                r.paint(first.color, &format!("schematic-trace{sig}")),
-                paths.join(" "),
-                first.marker_attrs(p, false)
-            )
-            .unwrap();
-            if hook || embed {
-                out.push_str(&glow(&id, p))
+                " {} d=\"",
+                Paint(r, first.color, "schematic-trace", sig)
+            );
+            for (k, &i) in g.iter().enumerate() {
+                if k > 0 {
+                    out.push(' ');
+                }
+                self.wires[i].write_path_data(out, true);
+            }
+            out.push('"');
+            first.write_marker_attrs(out, p, false);
+            out.push_str(" />");
+            if hook {
+                w!(
+                    out,
+                    r##"<use class="schematic-glow-layer" href="#{p}-wire-{}-vector" filter="url(#{p}-schematic-glow-filter)" aria-hidden="true" pointer-events="none" />"##,
+                    g[0]
+                );
+            } else if embed {
+                w!(
+                    out,
+                    r##"<use class="schematic-glow-layer" href="#{p}-wire-batch-{index}-vector" filter="url(#{p}-schematic-glow-filter)" aria-hidden="true" pointer-events="none" />"##
+                );
             }
             if hook {
-                for (q, j) in dots {
-                    write!(
+                for &(q, j) in &dots {
+                    let cls = if j {
+                        "schematic-node-fill schematic-junction"
+                    } else {
+                        "schematic-node-fill"
+                    };
+                    w!(
                         out,
                         r#"<circle {} cx="{}" cy="{}" r="3" />"#,
-                        r.paint(
-                            first.color,
-                            if j {
-                                "schematic-node-fill schematic-junction"
-                            } else {
-                                "schematic-node-fill"
-                            }
-                        ),
-                        q.x,
-                        q.y
-                    )
-                    .unwrap()
+                        Paint(r, first.color, cls, None),
+                        N(q.x),
+                        N(q.y)
+                    );
                 }
             } else if !dots.is_empty() {
-                let d = dots
-                    .iter()
-                    .map(|(q, _)| {
-                        format!(
-                            "M {} {} a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0",
-                            milli(q.x - 3.),
-                            q.y
-                        )
-                    })
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                write!(
+                w!(
                     out,
-                    r#"<path {} d="{d}" />"#,
-                    r.paint(first.color, "schematic-node-fill")
-                )
-                .unwrap()
+                    "<path {} d=\"",
+                    Paint(r, first.color, "schematic-node-fill", None)
+                );
+                for (k, &(q, _)) in dots.iter().enumerate() {
+                    w!(
+                        out,
+                        "{}M {} {} a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0",
+                        if k > 0 { " " } else { "" },
+                        N(q.x - 3.),
+                        N(q.y)
+                    );
+                }
+                out.push_str("\" />");
             }
             out.push_str(&labels);
             if hook || embed {
-                out.push_str("</g>")
+                out.push_str("</g>");
             }
             if out.len() > self.options.limits.svg_output_bytes {
                 return Err(err(Limit, first.line, "SVG output limit"));
             }
         }
-        Ok(out)
+        Ok(())
     }
 }

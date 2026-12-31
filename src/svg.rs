@@ -1,6 +1,7 @@
 //! Standalone, zero-CSS, `resvg` / `usvg`-compatible SVG renderer and built-in palettes.
 
 use super::*;
+use math::Num as N;
 use std::fmt::Write;
 
 /// Built-in and custom color palettes matching `@schemd/core`'s `SCHEMATIC_PALETTES`.
@@ -134,20 +135,23 @@ pub(crate) fn escaped(out: &mut impl fmt::Write, s: &str) -> fmt::Result {
     out.write_str(&s[start..])
 }
 
-#[inline]
-fn write_num(out: &mut impl fmt::Write, n: f64) -> fmt::Result {
-    if n.fract() == 0.0 && n.abs() < 1e15 {
-        write!(out, "{}", n as i64)
-    } else {
-        write!(out, "{n}")
+pub(crate) struct Esc<'a>(pub &'a str);
+impl fmt::Display for Esc<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        escaped(f, self.0)
     }
 }
 
 #[inline]
-fn write_pair(out: &mut impl fmt::Write, x: f64, y: f64) -> fmt::Result {
-    write_num(out, x)?;
+fn wn(out: &mut Writer<'_>, n: f64) -> fmt::Result {
+    math::write_scaled(out, (n * 1000.).round() as i64, 1000, false)
+}
+
+#[inline]
+fn wp(out: &mut Writer<'_>, x: f64, y: f64) -> fmt::Result {
+    wn(out, x)?;
     out.write_char(' ')?;
-    write_num(out, y)
+    wn(out, y)
 }
 
 /// Write `snippet` while substituting `currentColor` with the concrete `paint` color,
@@ -176,13 +180,13 @@ fn text_resvg(
         return Ok(());
     }
     out.write_str("<text x=\"")?;
-    write_num(out, x)?;
+    wn(out, x)?;
     out.write_str("\" y=\"")?;
-    write_num(out, y)?;
+    wn(out, y)?;
     out.write_str("\" text-anchor=\"")?;
     out.write_str(anchor)?;
     out.write_str("\" font-size=\"")?;
-    write_num(out, size)?;
+    wn(out, size)?;
     out.write_str("\" stroke=\"none\" fill=\"")?;
     escaped(out, fill)?;
     out.write_str("\">")?;
@@ -190,25 +194,37 @@ fn text_resvg(
     out.write_str("</text>")
 }
 
-fn art(c: &Component<'_>) -> &'static str {
-    generated::ART[c.variant]
+fn art<'a>(c: &Component<'_>, cache: &'a mut (usize, String)) -> &'a str {
+    if cache.0 != c.variant {
+        cache.0 = c.variant;
+        cache.1.clear();
+        generated::compact_art(c.variant, &mut cache.1);
+    }
+    &cache.1
 }
 
 /// A quantum gate with rows for its parameter, phase and matrix.
-fn quantum(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
+fn quantum(
+    out: &mut Writer<'_>,
+    c: &Component<'_>,
+    paint: &str,
+    art_cache: &mut (usize, String),
+) -> fmt::Result {
     let w = c.half.x - 23.;
     let h = c.half.y;
     write!(
         out,
-        r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"/><path d="M{} 0h23M{w} 0h23"/>"#,
-        -w,
-        -h,
-        2. * w,
-        2. * h,
-        -c.half.x
+        r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"/><path d="M{} 0h23M{} 0h23"/>"#,
+        N(-w),
+        N(-h),
+        N(2. * w),
+        N(2. * h),
+        N(-c.half.x),
+        N(w)
     )?;
     let mut y = 4. - 7.5 * c.details().count() as f64;
-    let symbol = art(c)
+    let glyph = art(c, art_cache);
+    let symbol = glyph
         .split_once("<text ")
         .and_then(|(_, x)| x.split_once('>'))
         .and_then(|(_, x)| x.split_once('<'))
@@ -228,15 +244,15 @@ fn chip(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
     write!(
         out,
         r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"/>"#,
-        -w,
-        -h,
-        w * 2.,
-        h * 2.
+        N(-w),
+        N(-h),
+        N(w * 2.),
+        N(h * 2.)
     )?;
     for &Pin(name, x, y, nx, ny) in c.pins.iter() {
         let (x, y) = (x as f64 / 1000., y as f64 / 1000.);
-        let (u, v) = (x.clamp(-w, w), y.clamp(-h, h));
-        write!(out, r#"<path d="M{x} {y}L{u} {v}"/>"#)?;
+        let (u, v) = (x.max(-w).min(w), y.max(-h).min(h));
+        write!(out, r#"<path d="M{} {}L{} {}"/>"#, N(x), N(y), N(u), N(v))?;
         text_resvg(
             out,
             u - 5. * nx as f64,
@@ -259,22 +275,23 @@ const UML_ROWS: [&str; 3] = ["attributes", "operations", "details"];
 fn uml(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
     let Point { x: w, y: h } = c.half;
     match c.kind {
-        "usecase" => write!(out, r#"<ellipse rx="{w}" ry="{h}"/>"#)?,
+        "usecase" => write!(out, r#"<ellipse rx="{}" ry="{}"/>"#, N(w), N(h))?,
         "lifeline" => write!(
             out,
-            r#"<rect x="{}" y="{}" width="{}" height="32"/><path stroke-dasharray="6 5" d="M0 {}V{h}"/>"#,
-            -w,
-            -h,
-            w * 2.,
-            32. - h
+            r#"<rect x="{}" y="{}" width="{}" height="32"/><path stroke-dasharray="6 5" d="M0 {}V{}"/>"#,
+            N(-w),
+            N(-h),
+            N(w * 2.),
+            N(32. - h),
+            N(h)
         )?,
         _ => write!(
             out,
             r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"/>"#,
-            -w,
-            -h,
-            w * 2.,
-            h * 2.
+            N(-w),
+            N(-h),
+            N(w * 2.),
+            N(h * 2.)
         )?,
     }
     let mut y = 20. - h;
@@ -294,7 +311,7 @@ fn uml(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
     for k in UML_ROWS {
         if let Some(rows) = c.option(k) {
             y += 8.;
-            write!(out, r#"<path d="M{} {y}H{w}"/>"#, -w)?;
+            write!(out, r#"<path d="M{} {}H{}"/>"#, N(-w), N(y), N(w))?;
             for row in rows.split(';').map(str::trim).filter(|r| !r.is_empty()) {
                 y += 16.;
                 text_resvg(out, 6. - w, y, "start", 11., paint, row)?;
@@ -304,14 +321,19 @@ fn uml(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
     Ok(())
 }
 
-fn component(out: &mut Writer<'_>, c: &Component<'_>, palette: Palette<'_>) -> fmt::Result {
+fn component(
+    out: &mut Writer<'_>,
+    c: &Component<'_>,
+    palette: Palette<'_>,
+    art_cache: &mut (usize, String),
+) -> fmt::Result {
     out.line = c.line;
     let paint = palette.resolve(c.color);
     let ink = palette.ink();
     out.write_str("<g data-id=\"")?;
     out.write_str(c.id)?;
     out.write_str("\" transform=\"translate(")?;
-    write_pair(out, c.center.x, c.center.y)?;
+    wp(out, c.center.x, c.center.y)?;
     out.write_str(")\" stroke=\"")?;
     escaped(out, paint)?;
     out.write_str("\">")?;
@@ -327,7 +349,7 @@ fn component(out: &mut Writer<'_>, c: &Component<'_>, palette: Palette<'_>) -> f
     } else if c.kind == "ic" {
         chip(out, c, paint)?;
     } else if c.details().next().is_some() {
-        quantum(out, c, paint)?;
+        quantum(out, c, paint, art_cache)?;
     } else {
         // Counted symbols keep only their letters in the stored artwork.
         const PLAIN: shape::Pen = shape::Pen {
@@ -345,7 +367,7 @@ fn component(out: &mut Writer<'_>, c: &Component<'_>, palette: Palette<'_>) -> f
                 }
             }
         }
-        let glyph = art(c);
+        let glyph = art(c, art_cache);
         if let Some((left, right)) = glyph.split_once(">VAL<") {
             write_with_paint(out, left, paint)?;
             out.write_char('>')?;
@@ -366,49 +388,35 @@ fn component(out: &mut Writer<'_>, c: &Component<'_>, palette: Palette<'_>) -> f
 }
 
 fn marker(out: &mut Writer<'_>, p: Point, q: Point, kind: &str, paint: &str) -> fmt::Result {
-    if !matches!(
-        kind,
-        "dot" | "arrow" | "open-arrow" | "triangle" | "diamond" | "diamond-filled"
-    ) {
-        return Ok(());
-    }
+    let (body, fill) = match kind {
+        "dot" => (r#"<circle r="3""#, true),
+        "arrow" => (r#"<path d="M0 0L-9 -4V4Z""#, true),
+        "open-arrow" => (r#"<path d="M-9 -4L0 0L-9 4""#, false),
+        "triangle" => (r#"<path d="M0 0L-11 -6V6Z""#, false),
+        "diamond" => (r#"<path d="M0 0L-7 -4L-14 0L-7 4Z""#, false),
+        "diamond-filled" => (r#"<path d="M0 0L-7 -4L-14 0L-7 4Z""#, true),
+        _ => return Ok(()),
+    };
     let angle = milli((p.y - q.y).atan2(p.x - q.x).to_degrees());
     write!(
         out,
-        r#"<g transform="translate({} {}) rotate({angle})">"#,
-        p.x, p.y
+        r#"<g transform="translate({} {}) rotate({})">{body}"#,
+        N(p.x),
+        N(p.y),
+        N(angle)
     )?;
-    match kind {
-        "dot" => {
-            out.write_str(r#"<circle r="3" stroke="none" fill=""#)?;
-            escaped(out, paint)?;
-            out.write_str("\"/>")?;
-        }
-        "arrow" => {
-            out.write_str(r#"<path d="M0 0L-9 -4V4Z" stroke="none" fill=""#)?;
-            escaped(out, paint)?;
-            out.write_str("\"/>")?;
-        }
-        "open-arrow" => out.write_str(r#"<path d="M-9 -4L0 0L-9 4" fill="none"/>"#)?,
-        "triangle" => out.write_str(r#"<path d="M0 0L-11 -6V6Z" fill="none"/>"#)?,
-        "diamond" => out.write_str(r#"<path d="M0 0L-7 -4L-14 0L-7 4Z" fill="none"/>"#)?,
-        "diamond-filled" => {
-            out.write_str(r#"<path d="M0 0L-7 -4L-14 0L-7 4Z" stroke="none" fill=""#)?;
-            escaped(out, paint)?;
-            out.write_str("\"/>")?;
-        }
-        _ => {}
+    if fill {
+        write!(out, r#" stroke="none" fill="{}"/></g>"#, Esc(paint))
+    } else {
+        out.write_str(r#" fill="none"/></g>"#)
     }
-    out.write_str("</g>")
 }
 
 fn wire(out: &mut Writer<'_>, w: &Wire<'_>, palette: Palette<'_>) -> fmt::Result {
     out.line = w.line;
     let paint = palette.resolve(w.color);
     let ink = palette.ink();
-    out.write_str("<g stroke=\"")?;
-    escaped(out, paint)?;
-    out.write_str("\"><path ")?;
+    write!(out, r#"<g stroke="{}"><path "#, Esc(paint))?;
     let relation = w.option("relation").unwrap_or("");
     if w.option("stroke") == Some("dashed")
         || w.option("stroke").is_none()
@@ -424,49 +432,43 @@ fn wire(out: &mut Writer<'_>, w: &Wire<'_>, palette: Palette<'_>) -> fmt::Result
     }
     let p = &w.points;
     out.write_str("d=\"M")?;
-    write_pair(out, p[0].x, p[0].y)?;
+    wp(out, p[0].x, p[0].y)?;
     let mut bridges = w.bridges.iter().peekable();
     for (i, v) in p.iter().enumerate().skip(1) {
         let d = if v.y > p[i - 1].y { 5. } else { -5. };
         while bridges.peek().is_some_and(|b| b.0 == i - 1) {
             let (_, center) = bridges.next().unwrap();
-            out.write_char('V')?;
-            write_num(out, center.y - d)?;
-            write!(out, "a5 5 0 0 {} 0 ", u8::from(d > 0.))?;
-            write_num(out, 2. * d)?;
+            write!(
+                out,
+                "V{}a5 5 0 0 {} 0 {}",
+                N(center.y - d),
+                u8::from(d > 0.),
+                N(2. * d)
+            )?;
         }
-        let op = if w.curve == Curve::Bezier {
+        out.write_char(if w.curve == Curve::Bezier {
             if i == 1 { 'C' } else { ' ' }
         } else {
             'L'
-        };
-        out.write_char(op)?;
-        write_pair(out, v.x, v.y)?;
+        })?;
+        wp(out, v.x, v.y)?;
     }
     out.write_str("\"/>")?;
     let last = p.len() - 1;
+    let dot = |out: &mut Writer<'_>, j: Point| {
+        write!(
+            out,
+            r#"<circle cx="{}" cy="{}" r="3" stroke="none" fill="{}"/>"#,
+            N(j.x),
+            N(j.y),
+            Esc(paint)
+        )
+    };
     if let Some(branch) = w.trunk {
-        let j = if branch == Branch::Start {
-            p[0]
-        } else {
-            p[last]
-        };
-        out.write_str("<circle cx=\"")?;
-        write_num(out, j.x)?;
-        out.write_str("\" cy=\"")?;
-        write_num(out, j.y)?;
-        out.write_str("\" r=\"3\" stroke=\"none\" fill=\"")?;
-        escaped(out, paint)?;
-        out.write_str("\"/>")?;
+        dot(out, p[if branch == Branch::Start { 0 } else { last }])?;
     }
     for &j in &w.joins {
-        out.write_str("<circle cx=\"")?;
-        write_num(out, j.x)?;
-        out.write_str("\" cy=\"")?;
-        write_num(out, j.y)?;
-        out.write_str("\" r=\"3\" stroke=\"none\" fill=\"")?;
-        escaped(out, paint)?;
-        out.write_str("\"/>")?;
+        dot(out, j)?;
     }
     if last > 0 {
         let (ms, me) = w.markers();
@@ -487,20 +489,20 @@ impl Annotation<'_> {
             start: p, end: q, ..
         } = self.mark;
         if !self.quantity.signs() {
-            return write!(out, "M {} {} L {} {}", p.x, p.y, q.x, q.y);
+            return write!(out, "M {} {} L {} {}", N(p.x), N(p.y), N(q.x), N(q.y));
         }
         write!(
             out,
             "M {} {} H {} M {} {} V {} M {} {} H {}",
-            milli(p.x - 4.),
-            p.y,
-            milli(p.x + 4.),
-            p.x,
-            milli(p.y - 4.),
-            milli(p.y + 4.),
-            milli(q.x - 4.),
-            q.y,
-            milli(q.x + 4.)
+            N(p.x - 4.),
+            N(p.y),
+            N(p.x + 4.),
+            N(p.x),
+            N(p.y - 4.),
+            N(p.y + 4.),
+            N(q.x - 4.),
+            N(q.y),
+            N(q.x + 4.)
         )
     }
 }
@@ -592,7 +594,13 @@ impl Document<'_> {
         } = self.sheet;
         write!(
             out,
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {width} {height}" width="{width}" height="{height}" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" font-family="Arial, Helvetica, sans-serif" font-size="12"><title>"#
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{} {} {} {}" width="{}" height="{}" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" font-family="Arial, Helvetica, sans-serif" font-size="12"><title>"#,
+            N(x),
+            N(y),
+            N(width),
+            N(height),
+            N(width),
+            N(height)
         )?;
         escaped(out, self.title())?;
         out.write_str("</title>")?;
@@ -600,7 +608,11 @@ impl Document<'_> {
             if let Some(bg) = palette.surface() {
                 write!(
                     out,
-                    r#"<rect x="{x}" y="{y}" width="{width}" height="{height}" stroke="none" fill=""#
+                    r#"<rect x="{}" y="{}" width="{}" height="{}" stroke="none" fill=""#,
+                    N(x),
+                    N(y),
+                    N(width),
+                    N(height)
                 )?;
                 escaped(out, bg)?;
                 out.write_str("\"/>")?;
@@ -609,8 +621,9 @@ impl Document<'_> {
         for w in self.paint_order().into_iter().map(|i| &self.wires[i]) {
             wire(out, w, palette)?;
         }
+        let mut art_cache = (usize::MAX, String::new());
         for c in &self.components {
-            component(out, c, palette)?;
+            component(out, c, palette, &mut art_cache)?;
         }
         for a in &self.annotations {
             reference(out, a, palette)?;

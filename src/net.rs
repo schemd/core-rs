@@ -1,5 +1,4 @@
 use super::*;
-use std::collections::{HashMap, HashSet};
 
 pub(super) struct Link<'a> {
     pub from: (&'a str, &'a str),
@@ -9,10 +8,9 @@ pub(super) struct Link<'a> {
     pub attrs: Attrs<'a>,
 }
 
-/// Whether each wire is in a net in which connections close a loop, as a connection that is written twice does. A UML
-/// connector has a net of its own, so there the connectors that share their ends stand for it.
+/// Whether each wire belongs to a net with a closed loop.
 pub fn looped(wires: &[Wire<'_>]) -> Vec<bool> {
-    let mut pins = HashMap::new();
+    let mut pins = FastMap::default();
     let mut nets: Vec<_> = (0..wires.len()).collect();
     let mut closing = Vec::new();
     for (i, w) in wires.iter().enumerate() {
@@ -27,11 +25,10 @@ pub fn looped(wires: &[Wire<'_>]) -> Vec<bool> {
         Some(_) => (None, root(&mut nets, i)),
         None => (wires[i].net, 0),
     };
-    let all: HashSet<_> = closing.into_iter().map(&mut key).collect();
+    let all: FastSet<_> = closing.into_iter().map(&mut key).collect();
     (0..wires.len()).map(|i| all.contains(&key(i))).collect()
 }
-/// The order in which the wires are painted. A net with a loop, as a connection written twice makes one, has wires that lie
-/// on each other, so there the color decides which is on top. All other nets keep the order of the source.
+/// Paint order for wires (looped nets sorted by color; others keep source order).
 pub fn paint_order(wires: &[Wire<'_>]) -> Vec<usize> {
     let mut order: Vec<_> = (0..wires.len()).collect();
     if wires.windows(2).all(|w| w[0].color == w[1].color) {
@@ -41,7 +38,7 @@ pub fn paint_order(wires: &[Wire<'_>]) -> Vec<usize> {
     let mut places = order.clone();
     places.retain(|&i| nets[i]);
     let mut sorted = places.clone();
-    sorted.sort_by_cached_key(|&i| format::color(wires[i].color).1);
+    math::sort_by_cached_key(&mut sorted, |&i| format::color(wires[i].color).1);
     for (place, wire) in places.into_iter().zip(sorted) {
         order[place] = wire
     }
@@ -61,7 +58,7 @@ fn union(p: &mut [usize], a: usize, b: usize) {
 }
 pub(super) fn resolve<'a>(
     parts: &[Component<'a>],
-    ids: &HashMap<&str, usize>,
+    ids: &FastMap<&str, usize>,
     (id, name): (&'a str, &'a str),
     line: usize,
 ) -> Result<Terminal<'a>> {
@@ -95,12 +92,13 @@ pub(super) fn resolve<'a>(
 pub(super) fn connect<'a>(
     parts: &[Component<'a>],
     links: Vec<Link<'a>>,
-    ids: &HashMap<&str, usize>,
+    ids: &FastMap<&str, usize>,
 ) -> Result<(Vec<Wire<'a>>, Vec<Net<'a>>)> {
-    let mut pins = HashMap::with_capacity(links.len() * 2);
-    let mut names = HashMap::new();
+    let mut pins = FastMap::with_capacity_and_hasher(links.len() * 2, Default::default());
+    let mut names = FastMap::default();
     let mut parents: Vec<_> = (0..links.len()).collect();
     let mut wires = Vec::with_capacity(links.len());
+    let mut meta = Vec::with_capacity(links.len());
     for (
         i,
         Link {
@@ -165,7 +163,8 @@ pub(super) fn connect<'a>(
                 }
             }
         }
-        if let Some(n) = get(&attrs, "net") {
+        let net_name = get(&attrs, "net");
+        if let Some(n) = net_name {
             if !signal {
                 return Err(err(Topology, line, "UML relations cannot name a net"));
             }
@@ -178,6 +177,8 @@ pub(super) fn connect<'a>(
             Some("bezier") => Curve::Bezier,
             _ => Curve::Line,
         };
+        let sig_kind = get(&attrs, "signal").unwrap_or("electrical");
+        meta.push((!signal, net_name, sig_kind, width as u16));
         wires.push(Wire {
             ordinal: i,
             from,
@@ -195,14 +196,8 @@ pub(super) fn connect<'a>(
     }
     let mut nets = Vec::<Net>::new();
     for i in 0..wires.len() {
-        let relation = wires[i].option("relation").is_some();
+        let (relation, name, signal, width) = meta[i];
         let j = root(&mut parents, i);
-        let name = wires[i].option("net");
-        let signal = wires[i].option("signal").unwrap_or("electrical");
-        let width = wires[i]
-            .option("width")
-            .and_then(|w| w.parse().ok())
-            .unwrap_or(1);
         let idx = if let Some(idx) = wires[j].net {
             idx
         } else {
@@ -237,35 +232,35 @@ pub(super) fn connect<'a>(
     Ok((wires, nets))
 }
 
-/// Optional design-rule checks. Indices refer to the originating document.
+/// Optional design-rule checks.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Finding {
-    /// Two or more power/supply sources are tied to the same net.
+    /// Multiple power/supply sources on one net.
     ShortedSupply {
-        /// Index into [`Document::nets`].
+        /// Net index.
         net: usize,
     },
-    /// Multiple active drivers share one net.
+    /// Multiple active drivers on one net.
     MultipleDrivers {
-        /// Index into [`Document::nets`].
+        /// Net index.
         net: usize,
     },
-    /// Duplicate connection between the same pair of endpoints.
+    /// Duplicate connection between the same endpoints.
     DuplicateConnection {
-        /// Line number of the first occurrence.
+        /// First occurrence line.
         first: usize,
-        /// Line number of the duplicate occurrence.
+        /// Duplicate occurrence line.
         line: usize,
     },
-    /// Component has no attached wires.
+    /// Component without wires.
     UnconnectedComponent {
-        /// Index into [`Document::components`].
+        /// Component index.
         component: usize,
     },
-    /// Circuit splits into multiple disconnected electrical subgraphs.
+    /// Multiple disconnected electrical subgraphs.
     DisconnectedSubcircuit {
-        /// Number of disconnected component groups.
+        /// Disconnected group count.
         groups: usize,
     },
 }
@@ -300,7 +295,7 @@ impl Document<'_> {
         }
         let mut parent: Vec<_> = (0..self.components.len()).collect();
         let mut connected = vec![false; parent.len()];
-        let mut seen = HashMap::new();
+        let mut seen = FastMap::default();
         for w in &self.wires {
             let (a, b) = (w.from, w.to);
             connected[a.component] = true;

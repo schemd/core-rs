@@ -1,5 +1,4 @@
 use super::*;
-use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Parsed component placement strategy stored on [`Document::placements`].
 #[derive(Debug)]
@@ -182,14 +181,16 @@ impl Component<'_> {
     fn measure(&self, centred: bool, labels: Labels) -> Rect {
         let mut r = self.body();
         if self.family != Family::Uml {
+            let mode = self.mode(labels);
+            let pos = self.option("label-pos");
             if !self.beside(centred)
-                && self.mode(labels) == "both"
-                && self.option("label-pos") == Some("auto")
+                && mode == "both"
+                && pos == Some("auto")
                 && self.label.is_empty()
             {
                 r.b += 24.
             }
-            for label in self.anchors(centred, labels, None) {
+            for label in self.anchors(centred, labels, pos) {
                 if label.text.is_empty() {
                     continue;
                 }
@@ -214,11 +215,10 @@ impl Component<'_> {
         Rect { l, t, r: right, b }
     }
 }
-// Topological placement supports forward references without a recursive call stack.
 pub(super) fn place(
     parts: &mut [Component<'_>],
     places: &[Place<'_>],
-    ids: &HashMap<&str, usize>,
+    ids: &FastMap<&str, usize>,
     limit: usize,
 ) -> Result<()> {
     let mut pending = 0;
@@ -232,10 +232,12 @@ pub(super) fn place(
     if pending == 0 {
         return Ok(());
     }
-    let mut count = vec![0u8; parts.len()];
-    let mut depth = vec![0; parts.len()];
-    let mut dependents = vec![Vec::new(); parts.len()];
-    let mut queue = Vec::with_capacity(pending);
+    let (mut count, mut depth, mut dependents, mut queue) = (
+        vec![0u8; parts.len()],
+        vec![0; parts.len()],
+        vec![Vec::new(); parts.len()],
+        Vec::with_capacity(pending),
+    );
     for (i, p) in places.iter().enumerate() {
         if let Place::Relative(rs) = p {
             for r in rs {
@@ -261,11 +263,11 @@ pub(super) fn place(
                 }
                 if matches!(places[j], Place::Relative(_)) {
                     count[i] += 1;
-                    dependents[j].push(i)
+                    dependents[j].push(i);
                 }
             }
             if count[i] == 0 {
-                queue.push(i)
+                queue.push(i);
             }
         }
     }
@@ -273,66 +275,42 @@ pub(super) fn place(
         .iter()
         .map(|c| c.measure(true, Labels::Both))
         .collect();
+    let resolve_port = |c: &Component<'_>, name: &str, role: &str, line: usize| -> Result<Point> {
+        c.port(name).map(|p| p.point).ok_or_else(|| {
+            let valid: Vec<_> = c.ports().map(|p| p.name).collect();
+            err(
+                Code::Placement,
+                line,
+                format!("unknown {role} port {}.{name}", c.id),
+            )
+            .with_subcode(Subcode::PlacementInvalidPort)
+            .with_hint(format!("valid ports for {}: {}", c.id, valid.join(", ")))
+        })
+    };
     while let Some(i) = queue.pop() {
         let Place::Relative(rs) = &places[i] else {
             continue;
         };
-        let line = parts[i].line;
-        let mut center = Point::default();
-        let own = extents[i];
+        let (line, mut center, own) = (parts[i].line, Point::default(), extents[i]);
         for (k, r) in rs.iter().enumerate() {
             let j = ids[r.id];
-            let anchor = &parts[j];
             depth[i] = depth[i].max(depth[j] + 1);
             if depth[i] > limit {
                 return Err(err(Code::Placement, line, "placement chain too deep")
                     .with_subcode(Subcode::PlacementDepthLimit));
             }
             let (ref_point, rect) = if let Some(name) = r.port {
-                let p = anchor
-                    .port(name)
-                    .ok_or_else(|| {
-                        let valid: Vec<_> = anchor.ports().map(|p| p.name).collect();
-                        err(
-                            Code::Placement,
-                            line,
-                            format!("unknown anchor port {}.{}", anchor.id, name),
-                        )
-                        .with_subcode(Subcode::PlacementInvalidPort)
-                        .with_hint(format!(
-                            "valid ports for {}: {}",
-                            anchor.id,
-                            valid.join(", ")
-                        ))
-                    })?
-                    .point;
+                let p = resolve_port(&parts[j], name, "anchor", line)?;
                 (p, Rect::at(p, 0., 0.))
             } else {
-                (anchor.center, extents[j])
+                (parts[j].center, extents[j])
             };
             if k == 0 {
-                center = ref_point
+                center = ref_point;
             }
-            let offset = if let Some(name) = r.at {
-                parts[i]
-                    .port(name)
-                    .ok_or_else(|| {
-                        let valid: Vec<_> = parts[i].ports().map(|p| p.name).collect();
-                        err(
-                            Code::Placement,
-                            line,
-                            format!("unknown alignment port {}.{}", parts[i].id, name),
-                        )
-                        .with_subcode(Subcode::PlacementInvalidPort)
-                        .with_hint(format!(
-                            "valid ports for {}: {}",
-                            parts[i].id,
-                            valid.join(", ")
-                        ))
-                    })?
-                    .point
-            } else {
-                Point::default()
+            let offset = match r.at {
+                Some(name) => resolve_port(&parts[i], name, "alignment", line)?,
+                None => Point::default(),
             };
             match r.kind {
                 "right-of" => center.x = rect.r + r.gap.unwrap_or(160.) - own.l,
@@ -343,14 +321,16 @@ pub(super) fn place(
                 _ => center.y = ref_point.y - offset.y,
             }
         }
-        center.x = milli(center.x);
-        center.y = milli(center.y);
+        center = Point {
+            x: milli(center.x),
+            y: milli(center.y),
+        };
         parts[i].center = center;
         extents[i] = own.shift(center);
         for &j in &dependents[i] {
             count[j] -= 1;
             if count[j] == 0 {
-                queue.push(j)
+                queue.push(j);
             }
         }
     }
@@ -379,22 +359,137 @@ impl First {
         }
     }
 }
+const CELL: f64 = 128.;
+fn cell(v: f64) -> i32 {
+    (v / CELL).floor() as i32
+}
 struct SpanIndex {
     boxes: Vec<(Rect, usize)>,
     right: Vec<f64>,
+    orig: (i32, i32),
+    dims: (usize, usize),
+    offs: Vec<u32>,
+    items: Vec<u32>,
 }
 impl SpanIndex {
+    #[inline(never)]
     fn new(mut boxes: Vec<(Rect, usize)>) -> Self {
-        boxes.sort_unstable_by(|a, b| a.0.l.total_cmp(&b.0.l).then(a.1.cmp(&b.1)));
-        let mut edge = f64::NEG_INFINITY;
-        let right = boxes
-            .iter()
-            .map(|(r, _)| {
-                edge = edge.max(r.r);
-                edge
-            })
-            .collect();
-        Self { boxes, right }
+        math::sort_slice(&mut boxes, |a, b| {
+            a.0.l.total_cmp(&b.0.l).then(a.1.cmp(&b.1))
+        });
+        let (mut edge, mut ov, mut right) =
+            (f64::NEG_INFINITY, 0usize, Vec::with_capacity(boxes.len()));
+        let (mut x0, mut x1, mut y0, mut y1) = (i32::MAX, i32::MIN, i32::MAX, i32::MIN);
+        for &(r, _) in &boxes {
+            ov += usize::from(r.l < edge);
+            edge = edge.max(r.r);
+            right.push(edge);
+            x0 = x0.min(cell(r.l));
+            x1 = x1.max(cell(r.r));
+            y0 = y0.min(cell(r.t));
+            y1 = y1.max(cell(r.b));
+        }
+        let (mut offs, mut items, mut dims) = (Vec::new(), Vec::new(), (0, 0));
+        if boxes.len() > 16 && ov > 8 {
+            let (gw, gh) = (
+                (i64::from(x1) - i64::from(x0) + 1) as usize,
+                (i64::from(y1) - i64::from(y0) + 1) as usize,
+            );
+            if gw.saturating_mul(gh) <= 16_384
+                && boxes
+                    .iter()
+                    .all(|&(r, _)| (cell(r.r) - cell(r.l) + 1) * (cell(r.b) - cell(r.t) + 1) <= 64)
+            {
+                dims = (gw, gh);
+                offs.resize(gw * gh + 1, 0);
+                let visit = |r: Rect, f: &mut dyn FnMut(usize)| {
+                    for cy in cell(r.t)..=cell(r.b) {
+                        let row = (cy - y0) as usize * gw;
+                        for cx in cell(r.l)..=cell(r.r) {
+                            f(row + (cx - x0) as usize);
+                        }
+                    }
+                };
+                for &(r, _) in &boxes {
+                    visit(r, &mut |c| offs[c + 1] += 1);
+                }
+                for i in 1..offs.len() {
+                    offs[i] += offs[i - 1];
+                }
+                items.resize(*offs.last().unwrap() as usize, 0);
+                let mut cur = offs.clone();
+                for (idx, &(r, _)) in boxes.iter().enumerate() {
+                    visit(r, &mut |c| {
+                        items[cur[c] as usize] = idx as u32;
+                        cur[c] += 1;
+                    });
+                }
+            }
+        }
+        Self {
+            boxes,
+            right,
+            orig: (x0, y0),
+            dims,
+            offs,
+            items,
+        }
+    }
+    #[inline(never)]
+    fn query_dyn(
+        &self,
+        area: Rect,
+        line: usize,
+        work: &mut usize,
+        visit: &mut dyn FnMut(Rect, usize) -> bool,
+    ) -> Result<bool> {
+        if self.boxes.is_empty() {
+            return Ok(false);
+        }
+        let mut check = |rect: Rect, i: usize| -> Result<bool> {
+            *work = work
+                .checked_sub(1)
+                .ok_or_else(|| err(Limit, line, "geometry comparison limit"))?;
+            Ok(rect.hit(area) && visit(rect, i))
+        };
+        if !self.offs.is_empty() {
+            let ((ox, oy), (gw, gh)) = (self.orig, self.dims);
+            let qx0 = cell(area.l).max(ox);
+            let qx1 = cell(area.r).min(ox + gw as i32 - 1);
+            let qy0 = cell(area.t).max(oy);
+            let qy1 = cell(area.b).min(oy + gh as i32 - 1);
+            if qx0 > qx1 || qy0 > qy1 {
+                return Ok(false);
+            }
+            if (i64::from(qx1) - i64::from(qx0) + 1) * (i64::from(qy1) - i64::from(qy0) + 1) <= 64 {
+                for cy in qy0..=qy1 {
+                    let row = (cy - oy) as usize * gw;
+                    for cx in qx0..=qx1 {
+                        let c = row + (cx - ox) as usize;
+                        for &bi in &self.items[self.offs[c] as usize..self.offs[c + 1] as usize] {
+                            let (rect, i) = self.boxes[bi as usize];
+                            if (cx == qx0 || rect.l >= (cx as f64) * CELL)
+                                && (cy == qy0 || rect.t >= (cy as f64) * CELL)
+                                && check(rect, i)?
+                            {
+                                return Ok(true);
+                            }
+                        }
+                    }
+                }
+                return Ok(false);
+            }
+        }
+        let start = self.right.partition_point(|&x| x <= area.l);
+        for &(rect, i) in &self.boxes[start..] {
+            if rect.l >= area.r {
+                break;
+            }
+            if check(rect, i)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
     fn query(
         &self,
@@ -403,19 +498,7 @@ impl SpanIndex {
         work: &mut usize,
         mut visit: impl FnMut(Rect, usize) -> bool,
     ) -> Result<bool> {
-        let start = self.right.partition_point(|&x| x <= area.l);
-        for &(rect, i) in &self.boxes[start..] {
-            if rect.l >= area.r {
-                break;
-            }
-            *work = work
-                .checked_sub(1)
-                .ok_or_else(|| err(Limit, line, "geometry comparison limit"))?;
-            if rect.hit(area) && visit(rect, i) {
-                return Ok(true);
-            }
-        }
-        Ok(false)
+        self.query_dyn(area, line, work, &mut visit)
     }
 }
 struct Index {
@@ -428,29 +511,31 @@ impl Index {
         &mut self,
         area: Rect,
         line: usize,
-        visit: impl FnMut(Rect, usize) -> bool,
+        mut visit: impl FnMut(Rect, usize) -> bool,
     ) -> Result<bool> {
-        self.bodies.query(area, line, &mut self.work, visit)
+        self.bodies
+            .query_dyn(area, line, &mut self.work, &mut visit)
     }
 }
 #[path = "grid.rs"]
 mod grid;
-use grid::Grid;
+use grid::{Grid, RouterScratch};
 fn ortho(
     a: Port<'_>,
     b: Port<'_>,
     [s, t]: [Point; 2],
     index: &mut Index,
     grid: Grid<'_, '_>,
+    scratch: &mut RouterScratch,
 ) -> Result<Vec<Point>> {
     let line = grid.line;
     if let Some(side) = grid.branch {
         if side == Branch::End {
-            let mut path = grid.path(b.point, t, s, a.point, index)?;
+            let mut path = grid.path(b.point, t, s, a.point, index, scratch)?;
             path.reverse();
             return Ok(path);
         }
-        return grid.path(a.point, s, t, b.point, index);
+        return grid.path(a.point, s, t, b.point, index, scratch);
     }
     if (s.x == t.x && a.point.x == s.x && t.x == b.point.x)
         || (s.y == t.y && a.point.y == s.y && t.y == b.point.y)
@@ -487,11 +572,11 @@ fn ortho(
         }
     }
     if (s.x, s.y) > (t.x, t.y) && a.normal != Point::default() && b.normal != Point::default() {
-        let mut path = grid.path(b.point, t, s, a.point, index)?;
+        let mut path = grid.path(b.point, t, s, a.point, index, scratch)?;
         path.reverse();
         Ok(path)
     } else {
-        grid.path(a.point, s, t, b.point, index)
+        grid.path(a.point, s, t, b.point, index, scratch)
     }
 }
 pub(super) fn route<'a>(
@@ -507,6 +592,7 @@ pub(super) fn route<'a>(
         b: h as f64,
     });
     let mut extent = parts[0].extent();
+    let mut bodies_raw = Vec::with_capacity(parts.len());
     let mut boxes = Vec::with_capacity(parts.len());
     for (i, c) in parts.iter().enumerate() {
         let e = c.extent();
@@ -521,15 +607,14 @@ pub(super) fn route<'a>(
             );
         }
         extent.grow(e);
-        boxes.push((c.body(), i))
+        let b = c.body();
+        bodies_raw.push(b);
+        boxes.push((b, i))
     }
-    // The text of the test points alone. That of another part stops a wire only on a detour, in `Grid::path`.
     let mut labels = Vec::new();
     for (i, c) in parts.iter().enumerate() {
         if c.kind == "testpoint" {
             for label in c.obstacles() {
-                // A pin can lie inside the four units of clearance. Keep the
-                // text itself as an obstacle when the grid relaxes that margin.
                 labels.extend([(label, i), (label.pad(-4.), i)])
             }
         }
@@ -540,15 +625,16 @@ pub(super) fn route<'a>(
         work: o.limits.work,
     };
     for (i, c) in parts.iter().enumerate() {
-        if index.query(c.body(), c.line, |r, j| {
+        let body = bodies_raw[i];
+        if index.query(body, c.line, |r, j| {
             if j >= i {
                 return false;
             }
             let nested = |outer: Rect, inner: Rect| {
                 outer.l < inner.l && outer.r > inner.r && outer.t < inner.t && outer.b > inner.b
             };
-            !(parts[j].family == Family::Uml && nested(r, c.body())
-                || c.family == Family::Uml && nested(c.body(), r))
+            !(parts[j].family == Family::Uml && nested(r, body)
+                || c.family == Family::Uml && nested(body, r))
         })? {
             return Err(err(
                 Geometry,
@@ -559,42 +645,67 @@ pub(super) fn route<'a>(
             .with_hint("move one of the overlapping components or increase placement spacing"));
         }
     }
-    let mut cells = HashMap::<(i32, i32), Vec<(Point, usize)>>::new();
-    for w in wires.iter().filter(|w| w.curve == Curve::Ortho) {
-        if let Some(net) = w.net.filter(|_| w.option("relation").is_none()) {
-            for term in [w.from, w.to] {
-                let p = parts[term.component].port(term.port).unwrap().point;
-                let x = (p.x / 10.).floor() as i32;
-                let y = (p.y / 10.).floor() as i32;
-                for i in x - 1..=x + 1 {
-                    for j in y - 1..=y + 1 {
-                        if let Some(near) = cells.get(&(i, j)) {
-                            for &(q, k) in near {
-                                index.work = index.work.checked_sub(1).ok_or_else(|| {
-                                    err(Limit, w.line, "clearance comparison limit")
-                                })?;
-                                if k != net && (q.x - p.x).powi(2) + (q.y - p.y).powi(2) < 100. {
-                                    return Err(err(
-                                        Routing,
-                                        w.line,
-                                        "insufficient terminal clearance between nets",
-                                    )
-                                    .with_subcode(Subcode::WireTooClose));
-                                }
-                            }
-                        }
-                    }
-                }
-                let bucket = cells.entry((x, y)).or_default();
-                if !bucket.contains(&(p, net)) {
-                    bucket.push((p, net))
+    let (mut term_pts, mut tb) = (
+        Vec::with_capacity(wires.len() * 2),
+        Rect {
+            l: f64::INFINITY,
+            t: f64::INFINITY,
+            r: f64::NEG_INFINITY,
+            b: f64::NEG_INFINITY,
+        },
+    );
+    for (wi, w) in wires.iter().enumerate() {
+        if w.curve == Curve::Ortho && w.option("relation").is_none() {
+            if let Some(net) = w.net {
+                for term in [w.from, w.to] {
+                    let p = parts[term.component].port(term.port).unwrap().point;
+                    tb.grow(Rect::at(p, 0., 0.));
+                    term_pts.push((p.x, p.y, net, wi));
                 }
             }
         }
     }
-    // Stop a lead at the near edge of test-point text. A label containing
-    // the exit would otherwise be ignored for the whole path.
-    let mut exits = HashMap::new();
+    if term_pts.len() >= 2 {
+        let by_x = (tb.r - tb.l) >= (tb.b - tb.t);
+        let key = |t: &(f64, f64, usize, usize)| if by_x { (t.0, t.1) } else { (t.1, t.0) };
+        math::sort_slice(&mut term_pts, |a, b| {
+            let (ka, kb) = (key(a), key(b));
+            ka.0.total_cmp(&kb.0)
+                .then(ka.1.total_cmp(&kb.1))
+                .then(a.2.cmp(&b.2))
+                .then(a.3.cmp(&b.3))
+        });
+        term_pts.dedup_by(|b, a| b.0 == a.0 && b.1 == a.1 && b.2 == a.2);
+        let mut bad = usize::MAX;
+        for k in 1..term_pts.len() {
+            let a = term_pts[k];
+            for &b in term_pts[..k].iter().rev() {
+                let (dm, dn) = (key(&a).0 - key(&b).0, key(&a).1 - key(&b).1);
+                if dm >= 10. {
+                    break;
+                }
+                index.work = index.work.checked_sub(1).ok_or_else(|| {
+                    err(
+                        Limit,
+                        wires[a.3.max(b.3)].line,
+                        "clearance comparison limit",
+                    )
+                })?;
+                if b.2 != a.2 && dm * dm + dn * dn < 100. {
+                    bad = bad.min(a.3.max(b.3));
+                }
+            }
+        }
+        if bad != usize::MAX {
+            return Err(err(
+                Routing,
+                wires[bad].line,
+                "insufficient terminal clearance between nets",
+            )
+            .with_subcode(Subcode::WireTooClose));
+        }
+    }
+    let mut exits = FastMap::default();
     if !index.labels.boxes.is_empty() {
         for w in wires.iter().filter(|w| w.curve == Curve::Ortho) {
             for term in [w.from, w.to] {
@@ -640,7 +751,6 @@ pub(super) fn route<'a>(
         let p = escape(t, c.port(t.port).unwrap());
         ((p.x * 1000.).round() as i64, (p.y * 1000.).round() as i64)
     };
-    // Wires between the same two pins are ordered by how they look, so the order of their lines does not matter.
     let order = |w: &Wire<'a>, first: First| {
         let (a, b) = (key(w.from), key(w.to));
         let (start, end) = w.markers();
@@ -668,28 +778,41 @@ pub(super) fn route<'a>(
     };
     // A trunk branches from a wire that is written before it, so its net keeps the order of the source. The other nets of
     // such a document keep it too, unless they have a test point or a loop, or some wire has no route.
-    let mut kept: HashSet<_> = wires
-        .iter()
-        .filter(|w| w.trunk.is_some())
-        .map(|w| w.net)
-        .collect();
-    let trunks = kept.clone();
-    if !kept.is_empty() {
-        kept.extend(wires.iter().map(|w| w.net));
-        for (w, looped) in wires.iter().zip(super::net::looped(wires)) {
-            if looped
-                || [w.from, w.to]
-                    .iter()
-                    .any(|t| parts[t.component].kind == "testpoint")
-            {
-                kept.remove(&w.net);
+    let has_trunk = wires.iter().any(|w| w.trunk.is_some());
+    let num_nets = if has_trunk {
+        wires
+            .iter()
+            .filter_map(|w| w.net)
+            .max()
+            .map_or(0, |m| m + 1)
+    } else {
+        0
+    };
+    let (mut kept, mut trunks) = (vec![false; num_nets], vec![false; num_nets]);
+    if has_trunk {
+        for w in wires.iter() {
+            if let Some(n) = w.net {
+                trunks[n] |= w.trunk.is_some();
+                kept[n] = true;
             }
         }
-        kept.extend(&trunks)
+        for (w, looped) in wires.iter().zip(super::net::looped(wires)) {
+            if let Some(n) = w.net {
+                if looped
+                    || [w.from, w.to]
+                        .iter()
+                        .any(|t| parts[t.component].kind == "testpoint")
+                {
+                    kept[n] = trunks[n];
+                }
+            }
+        }
     }
-    let arrange = |wires: &mut [Wire<'a>], kept: &HashSet<_>| {
-        wires.sort_by_cached_key(|w| {
-            if kept.contains(&w.net) {
+    let is_kept =
+        |kept: &[bool], net: Option<usize>| net.is_some_and(|n| kept.get(n) == Some(&true));
+    let arrange = |wires: &mut [Wire<'a>], kept: &[bool]| {
+        math::sort_by_cached_key(wires, |w| {
+            if is_kept(kept, w.net) {
                 (None, w.ordinal, None)
             } else {
                 (Some(w.net), 0, Some(order(w, First::Long)))
@@ -699,7 +822,7 @@ pub(super) fn route<'a>(
     if tree {
         arrange(wires, &kept)
     }
-    let mut attached = HashMap::new();
+    let mut attached = FastMap::default();
     let mut leads = Vec::new();
     let bent = tree
         || wires.iter().any(|w| {
@@ -727,32 +850,21 @@ pub(super) fn route<'a>(
             parts[w.to.component].port(w.to.port),
         ) {
             if w.curve == Curve::Bezier {
-                let mx = milli((a.point.x + b.point.x) / 2.);
-                let c1 = Point {
-                    x: mx,
-                    y: a.point.y,
-                };
-                let c2 = Point {
-                    x: mx,
-                    y: b.point.y,
-                };
-                let mut prev = a.point;
+                let (mx, mut prev) = (milli((a.point.x + b.point.x) / 2.), a.point);
                 for step in 1..=24 {
                     let t = step as f64 / 24.;
                     let s = 1. - t;
+                    let mix = |p0, p1, p2, p3| {
+                        milli(
+                            s * s * s * p0
+                                + 3. * s * s * t * p1
+                                + 3. * s * t * t * p2
+                                + t * t * t * p3,
+                        )
+                    };
                     let cur = Point {
-                        x: milli(
-                            s * s * s * a.point.x
-                                + 3. * s * s * t * c1.x
-                                + 3. * s * t * t * c2.x
-                                + t * t * t * b.point.x,
-                        ),
-                        y: milli(
-                            s * s * s * a.point.y
-                                + 3. * s * s * t * c1.y
-                                + 3. * s * t * t * c2.y
-                                + t * t * t * b.point.y,
-                        ),
+                        x: mix(a.point.x, mx, mx, b.point.x),
+                        y: mix(a.point.y, a.point.y, b.point.y, b.point.y),
                     };
                     if cur != prev {
                         fixed.push((w.net, prev, cur));
@@ -765,7 +877,6 @@ pub(super) fn route<'a>(
         }
     }
 
-    // Ends with a marker as long as the run inside the circle of a test point.
     let mut far = Vec::new();
     for w in wires.iter().filter(|w| w.curve == Curve::Ortho) {
         let (start, end) = w.markers();
@@ -777,10 +888,10 @@ pub(super) fn route<'a>(
         }
     }
 
+    let mut scratch = RouterScratch::default();
     let mut i = 0;
     let mut start = 0;
     let mut first = First::Long;
-    // Work spent on a try without a route is taken from an allowance of its own, as large as the limit.
     let mut spare = o.limits.work;
     let mut refund = |index: &mut Index, to: usize| {
         if let Some(left) = spare.checked_sub(to - index.work) {
@@ -817,7 +928,6 @@ pub(super) fn route<'a>(
                 branch = Some(Branch::Start)
             }
         }
-        // At a junction or a test point the wire goes to the centre, and joins its net beside it only without a side left.
         let beside = branch.filter(|side| {
             let end = if *side == Branch::Start { w.from } else { w.to };
             parts[end.component].meets()
@@ -856,29 +966,28 @@ pub(super) fn route<'a>(
                 };
                 let work = index.work;
                 let ends = [escape(w.from, a), escape(w.to, b)];
-                let mut found = ortho(a, b, ends, &mut index, grid(branch));
+                let mut found = ortho(a, b, ends, &mut index, grid(branch), &mut scratch);
                 if beside.is_some() && blocked(&found) {
                     refund(&mut index, work);
-                    found = ortho(a, b, ends, &mut index, grid(beside))
+                    found = ortho(a, b, ends, &mut index, grid(beside), &mut scratch)
                 }
-                if blocked(&found) && tree && !kept.contains(&w.net) {
+                if blocked(&found) && tree && !is_kept(&kept, w.net) {
                     // Draw the whole net again with other wires first.
                     let end = i + rest.iter().take_while(|r| r.net == w.net).count();
                     let next = first.rest().iter().copied().find(|&next| {
                         let mut rank: Vec<_> = (start..end).collect();
-                        rank.sort_by_cached_key(|&k| order(&wires[k], next));
+                        math::sort_by_cached_key(&mut rank, |&k| order(&wires[k], next));
                         !rank.is_sorted()
                     });
                     if let Some(next) = next {
                         first = next;
-                        wires[start..end].sort_by_cached_key(|w| order(w, next));
+                        math::sort_by_cached_key(&mut wires[start..end], |w| order(w, next));
                         attached.retain(|_, &mut j| j < start);
                         refund(&mut index, before);
                         i = start;
                         continue;
                     }
                 }
-                // A connection that is written twice may follow the wires of its net. Any other one needs a way of its own.
                 let again = || {
                     let twice = |p: &Wire<'_>| {
                         p.curve == Curve::Ortho
@@ -892,8 +1001,7 @@ pub(super) fn route<'a>(
                         found = Ok(path)
                     }
                 }
-                if blocked(&found) && tree && kept.len() > trunks.len() {
-                    // Draw the whole document again with all other nets in their own order.
+                if blocked(&found) && tree && kept != trunks {
                     kept.clone_from(&trunks);
                     arrange(wires, &kept);
                     attached.clear();
@@ -922,7 +1030,7 @@ pub(super) fn route<'a>(
         }
     }
     if tree {
-        wires.sort_unstable_by_key(|w| w.ordinal)
+        math::sort_slice(wires, |a, b| a.ordinal.cmp(&b.ordinal))
     }
     crossings(wires, index.work, o.limits.wire_crossings)?;
     if !annotations.is_empty() {
@@ -956,6 +1064,7 @@ pub(super) fn route<'a>(
 }
 
 // Sweep by x. Sorted inputs need only a small active set on a long chain.
+#[inline(never)]
 fn crossings(wires: &mut [Wire<'_>], mut work: usize, mut remaining: usize) -> Result<()> {
     if wires.len() < 2
         || wires.iter().all(|w| {
@@ -974,12 +1083,12 @@ fn crossings(wires: &mut [Wire<'_>], mut work: usize, mut remaining: usize) -> R
             segments.push((a.x.min(b.x), a.x.max(b.x), i, j, a, b));
         }
     }
-    segments.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+    math::sort_slice(&mut segments, |a, b| a.0.total_cmp(&b.0));
     let mut rank = vec![0usize; wires.len()];
     for (at, i) in net::paint_order(wires).into_iter().enumerate() {
         rank[i] = at;
     }
-    let mut joins = BTreeMap::<(u64, u64), (usize, Point)>::new();
+    let mut joins = Vec::<(u64, u64, usize, Point)>::new();
     let mut active = Vec::<usize>::new();
     for (idx, &(left, _, i, s, a, b)) in segments.iter().enumerate() {
         active.retain(|&k| segments[k].1 >= left);
@@ -988,45 +1097,42 @@ fn crossings(wires: &mut [Wire<'_>], mut work: usize, mut remaining: usize) -> R
             .ok_or_else(|| err(Limit, wires[i].line, "wire comparison limit"))?;
         for &other in &active {
             let (_, _, j, t, c, d) = segments[other];
-            if i != j
-                && wires[i].net == wires[j].net
-                && wires[i].curve == Curve::Ortho
+            let same_net = wires[i].net == wires[j].net;
+            if wires[i].curve == Curve::Ortho
                 && wires[j].curve == Curve::Ortho
+                && (!same_net || i != j)
             {
-                let (p, q, r, z) = if a.x == b.x {
-                    (a, b, c, d)
+                let (v, seg, p, q, r, z) = if a.x == b.x {
+                    (i, s, a, b, c, d)
                 } else {
-                    (c, d, a, b)
+                    (j, t, c, d, a, b)
                 };
-                if p.x == q.x
-                    && r.y == z.y
-                    && p.x > r.x.min(z.x)
-                    && p.x < r.x.max(z.x)
-                    && r.y > p.y.min(q.y)
-                    && r.y < p.y.max(q.y)
-                {
-                    remaining = remaining
-                        .checked_sub(1)
-                        .ok_or_else(|| err(Limit, wires[i].line, "wire crossing limit"))?;
-                    let owner = if rank[i] > rank[j] { i } else { j };
-                    let pt = Point { x: p.x, y: r.y };
-                    joins
-                        .entry((pt.x.to_bits(), pt.y.to_bits()))
-                        .and_modify(|e| {
-                            if rank[owner] > rank[e.0] {
-                                e.0 = owner;
-                            }
-                        })
-                        .or_insert((owner, pt));
+                if p.x == q.x && r.y == z.y && p.x > r.x.min(z.x) && p.x < r.x.max(z.x) {
+                    let (lo, hi) = (p.y.min(q.y), p.y.max(q.y));
+                    if same_net && r.y > lo && r.y < hi {
+                        remaining = remaining
+                            .checked_sub(1)
+                            .ok_or_else(|| err(Limit, wires[i].line, "wire crossing limit"))?;
+                        let pt = Point { x: p.x, y: r.y };
+                        joins.push((
+                            pt.x.to_bits(),
+                            pt.y.to_bits(),
+                            if rank[i] > rank[j] { i } else { j },
+                            pt,
+                        ));
+                    } else if !same_net && r.y >= lo + 5. && r.y <= hi - 5. {
+                        remaining = remaining
+                            .checked_sub(1)
+                            .ok_or_else(|| err(Limit, wires[v].line, "wire crossing limit"))?;
+                        wires[v].bridges.push((seg, Point { x: p.x, y: r.y }));
+                    }
                 }
-            }
-            if wires[i].net == wires[j].net
-                || a.y.min(b.y) > c.y.max(d.y)
-                || c.y.min(d.y) > a.y.max(b.y)
+            } else if !same_net
+                && wires[i].curve == Curve::Line
+                && wires[j].curve == Curve::Line
+                && a.y.min(b.y) <= c.y.max(d.y)
+                && c.y.min(d.y) <= a.y.max(b.y)
             {
-                continue;
-            }
-            if wires[i].curve == Curve::Line && wires[j].curve == Curve::Line {
                 let side = |a: Point, b: Point, c: Point| {
                     (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
                 };
@@ -1041,36 +1147,24 @@ fn crossings(wires: &mut [Wire<'_>], mut work: usize, mut remaining: usize) -> R
                         "use [ortho] for obstacle-avoiding orthogonal routes with bridges",
                     ));
                 }
-            } else if wires[i].curve == Curve::Ortho && wires[j].curve == Curve::Ortho {
-                let (v, seg, p, q, r, z) = if a.x == b.x {
-                    (i, s, a, b, c, d)
-                } else {
-                    (j, t, c, d, a, b)
-                };
-                if p.x != q.x
-                    || r.y != z.y
-                    || p.x <= r.x.min(z.x)
-                    || p.x >= r.x.max(z.x)
-                    || r.y < p.y.min(q.y) + 5.
-                    || r.y > p.y.max(q.y) - 5.
-                {
-                    continue;
-                }
-                remaining = remaining
-                    .checked_sub(1)
-                    .ok_or_else(|| err(Limit, wires[v].line, "wire crossing limit"))?;
-                wires[v].bridges.push((seg, Point { x: p.x, y: r.y }));
             }
         }
         active.push(idx);
     }
-    for (owner, pt) in joins.into_values() {
+    math::sort_slice(&mut joins, |a, b| {
+        a.0.cmp(&b.0)
+            .then(a.1.cmp(&b.1))
+            .then(rank[b.2].cmp(&rank[a.2]))
+    });
+    joins.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
+    for (_, _, owner, pt) in joins {
         wires[owner].joins.push(pt);
     }
     for w in wires.iter_mut().filter(|w| !w.bridges.is_empty()) {
-        w.bridges.sort_unstable_by(|(i, p), (j, q)| {
+        let pts = &w.points;
+        math::sort_slice(&mut w.bridges, |(i, p), (j, q)| {
             i.cmp(j).then_with(|| {
-                if w.points[*i].y < w.points[*i + 1].y {
+                if pts[*i].y < pts[*i + 1].y {
                     p.y.total_cmp(&q.y)
                 } else {
                     q.y.total_cmp(&p.y)
