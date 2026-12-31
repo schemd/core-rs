@@ -9,7 +9,7 @@ const raw = readFileSync(root + "/artifacts/schemd-contract.json");
 const digest = createHash("sha256").update(raw).digest("hex");
 assert.equal(
   digest,
-  "d4d0b504b83e020874b6b1448c88d98b7cbc8b818b540569fb02c26d46b390a4",
+  "1560fcda382d5d48efb4e983cd02f96d67f889ce4b68d5f79f0369ae0804710f",
 );
 const { language: l, core, format } = JSON.parse(raw);
 assert.equal(format, 1);

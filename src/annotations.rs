@@ -474,6 +474,8 @@ struct Target {
     reach: [f64; 4],
     slack: f64,
     label: f64,
+    // How far scripts of the label that point at the stroke move it out.
+    script: [f64; 4],
 }
 impl Target {
     fn new(a: &Annotation<'_>, parts: &[Component<'_>], wires: &[Wire<'_>]) -> Self {
@@ -483,6 +485,11 @@ impl Target {
         } else {
             mil(text_width(a.label, 11., false))
         };
+        let segments = parse_math_label(a.label);
+        // A raised script is smaller than the text beside it, so it needs less
+        // than its whole shift.
+        let script = [14_000., -7_000., 0., 0.]
+            .map(|em| segments.iter().map(|s| em * s.shift).fold(0., f64::max));
         let frac = match a.quantity {
             Quantity::Current(AnnotationPosition::Before) => 0.25,
             Quantity::Current(AnnotationPosition::After) => 0.75,
@@ -501,6 +508,7 @@ impl Target {
                 reach: [12_000.; 4],
                 slack: -1.,
                 label,
+                script,
             };
         }
         let end = |t: Terminal<'_>| {
@@ -546,6 +554,7 @@ impl Target {
             reach,
             slack,
             label,
+            script,
         }
     }
     fn place(&self, a: &Annotation<'_>, step: usize) -> Result<Mark> {
@@ -614,7 +623,9 @@ impl Target {
         let mut label = point(-4_000., 4_000.);
         if !a.label.is_empty() {
             let w = self.label;
-            let area = |at: Point| {
+            let mut script = 0.;
+            // The box reaches back over scripts that point at the stroke.
+            let area = |at: Point, script: f64| {
                 let left = at.x
                     - if !beside {
                         w / 2.
@@ -625,29 +636,31 @@ impl Target {
                     };
                 Rect {
                     l: left - 3_000.,
-                    t: at.y - 11_000.,
+                    t: at.y - 11_000. - script * ny.max(0.),
                     r: left + w + 3_000.,
-                    b: at.y + 4_000.,
+                    b: at.y + 4_000. - script * ny.min(0.),
                 }
             };
             // Signs keep the label between them while it fits. Everything else
             // sits outside the stroke, clear of its slope.
-            if !signs || boxes.iter().any(|b| b.hit(area(label))) {
+            if !signs || boxes.iter().any(|b| b.hit(area(label, 0.))) {
                 let lean = if beside {
                     8_000. * sx / sy
                 } else {
                     (w + 6_000.).min(sx) / 2. * (sy / sx) + if signs { 2_000. } else { 0. }
                 };
+                script = self.script[k];
+                let out = lean + script;
                 label = point(
                     8_000. + lean,
                     if ny < 0. {
-                        -7_000. - lean
+                        -7_000. - out
                     } else {
-                        15_000. + lean
+                        15_000. + out
                     },
                 )
             }
-            boxes.push(area(label))
+            boxes.push(area(label, script))
         }
         let mut rect = boxes[0];
         for &b in &boxes[1..] {
