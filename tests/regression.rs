@@ -269,6 +269,75 @@ fn uml_boxes_grow_with_their_text() {
 }
 
 #[test]
+fn absolute_coordinates_round_decimal_ties_before_float_conversion() {
+    for (input, expected) in [
+        ("128.0005", 128.001),
+        ("-128.0005", -128.001),
+        ("128.00049999999999999", 128.),
+        ("-0.0005", -0.001),
+        ("-0.0004", 0.),
+        ("0.9995", 1.),
+    ] {
+        let src = format!("resistor:A at ({input},{input}) #blue");
+        let p = compile(&src).unwrap().components()[0].center;
+        assert_eq!((p.x, p.y), (expected, expected), "{input}");
+        assert_eq!(p.x.is_sign_negative(), expected < 0.);
+    }
+    let overlapping = "resistor:A at (128.0005,150) #amber [labels=none]\nresistor:B at (212,150) #blue [labels=none]";
+    assert_eq!(compile(overlapping).unwrap_err().subcode, Subcode::Overlap);
+    assert!(compile("resistor:A at (128.0005x,150) #blue").is_err());
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn reused_standalone_art_takes_each_components_color() {
+    let svg = compile("junction:A at (100,100) #123456\nresistor:B at (250,100) #amber\njunction:C at (400,100) #abcdef")
+        .unwrap().to_svg().unwrap();
+    assert_eq!(svg.matches(r#"<circle fill="#).count(), 2);
+    for color in ["#123456", "#abcdef"] {
+        assert!(svg.contains(&format!(r#"<circle fill="{color}""#)), "{svg}");
+    }
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn fractional_bridge_endpoints_stay_on_the_millipoint_grid() {
+    let parts = "junction:H1 at (100,124.004) #blue
+junction:H2 at (400,124.004) #blue
+junction:V1 at (220,60) #blue
+junction:V2 at (220,450) #blue
+H1.node -> H2.node #blue [ortho]";
+    for (from, to, path) in [
+        (
+            "V1",
+            "V2",
+            "M 220 60 V 119.004 A 5 5 0 0 0 220 129.004 V 450",
+        ),
+        (
+            "V2",
+            "V1",
+            "M 220 450 V 129.004 A 5 5 0 0 1 220 119.004 V 60",
+        ),
+    ] {
+        let src = format!("{parts}\n{from}.node -> {to}.node #cyan [ortho]");
+        let doc = compile(&src).unwrap();
+        assert_eq!(doc.wires()[1].path_data(true), path);
+        if from == "V2" {
+            assert!(doc.to_svg().unwrap().contains("V129.004a5 5"));
+        }
+        for mode in [Mode::Static, Mode::EmbeddedCss, Mode::Full] {
+            let svg = doc
+                .render(RenderOptions {
+                    mode,
+                    ..Default::default()
+                })
+                .unwrap();
+            assert!(svg.contains(path), "{mode:?}");
+        }
+    }
+}
+
+#[test]
 fn touching_resistors_remain_valid() {
     let doc = compile(
         "resistor:A at (100.00049999999999,150) #amber [labels=none]\nresistor:B at (184,150) #blue [labels=none]",

@@ -57,11 +57,12 @@ impl Wire<'_> {
                     let mut y = p[0].y;
                     while let Some(&&(_, q)) = bridges.peek().filter(|z| z.0 == i) {
                         let dr = 5. * (p[1].y - p[0].y).signum();
-                        if y != q.y - dr {
-                            w!(out, " V {}", R(q.y - dr));
+                        let entry = milli(q.y - dr);
+                        if y != entry {
+                            w!(out, " V {}", N(entry));
                         }
-                        y = q.y + dr;
-                        w!(out, " A 5 5 0 0 {} {} {}", u8::from(dr < 0.), R(q.x), R(y));
+                        y = milli(q.y + dr);
+                        w!(out, " A 5 5 0 0 {} {} {}", u8::from(dr < 0.), R(q.x), N(y));
                         bridges.next();
                     }
                     if y != b.y {

@@ -4,15 +4,15 @@ use std::{
     hint::black_box,
     time::{Duration, Instant},
 };
-fn chain(n: usize) -> String {
+fn chain(n: usize, mixed: bool) -> String {
     let mut s = String::new();
     for i in 0..n {
-        writeln!(
-            s,
-            "resistor:R{i} \"10 k\" at ({},120) #amber",
-            100 + i * 160
-        )
-        .unwrap();
+        let kind = if mixed && i % 2 == 1 {
+            "capacitor"
+        } else {
+            "resistor"
+        };
+        writeln!(s, "{kind}:R{i} \"10 k\" at ({},120) #amber", 100 + i * 160).unwrap();
         if i > 0 {
             writeln!(s, "R{}.out -> R{i}.in #blue [ortho]", i - 1).unwrap()
         }
@@ -44,20 +44,24 @@ fn measure(name: &str, mut f: impl FnMut()) {
         times[3]
     )
 }
+#[cfg(feature = "svg")]
+fn render(name: &str, src: &str) {
+    let doc = compile(src).unwrap();
+    let mut buf = String::new();
+    measure(name, || {
+        doc.render_into(black_box(&mut buf)).unwrap();
+        black_box(&buf);
+    });
+}
 fn main() {
     for n in [4, 100, 1000] {
-        let src = chain(n);
+        let src = chain(n, false);
         measure(&format!("compile {n}"), || {
             black_box(compile(black_box(&src)).unwrap());
         });
         #[cfg(feature = "svg")]
-        {
-            let doc = compile(&src).unwrap();
-            let mut buf = String::new();
-            measure(&format!("render into buffer {n}"), || {
-                doc.render_into(black_box(&mut buf)).unwrap();
-                black_box(&buf);
-            });
-        }
+        render(&format!("render into buffer {n}"), &src);
     }
+    #[cfg(feature = "svg")]
+    render("render alternating 1000", &chain(1000, true));
 }

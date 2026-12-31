@@ -194,13 +194,12 @@ fn text_resvg(
     out.write_str("</text>")
 }
 
-fn art<'a>(c: &Component<'_>, cache: &'a mut (usize, String)) -> &'a str {
-    if cache.0 != c.variant {
-        cache.0 = c.variant;
-        cache.1.clear();
-        generated::compact_art(c.variant, &mut cache.1);
-    }
-    &cache.1
+fn art<'a>(c: &Component<'_>, cache: &'a mut [Option<String>]) -> &'a str {
+    cache[c.variant].get_or_insert_with(|| {
+        let mut glyph = String::new();
+        generated::compact_art(c.variant, &mut glyph);
+        glyph
+    })
 }
 
 /// A quantum gate with rows for its parameter, phase and matrix.
@@ -208,7 +207,7 @@ fn quantum(
     out: &mut Writer<'_>,
     c: &Component<'_>,
     paint: &str,
-    art_cache: &mut (usize, String),
+    art_cache: &mut [Option<String>],
 ) -> fmt::Result {
     let w = c.half.x - 23.;
     let h = c.half.y;
@@ -325,7 +324,7 @@ fn component(
     out: &mut Writer<'_>,
     c: &Component<'_>,
     palette: Palette<'_>,
-    art_cache: &mut (usize, String),
+    art_cache: &mut [Option<String>],
 ) -> fmt::Result {
     out.line = c.line;
     let paint = palette.resolve(c.color);
@@ -441,7 +440,7 @@ fn wire(out: &mut Writer<'_>, w: &Wire<'_>, palette: Palette<'_>) -> fmt::Result
             write!(
                 out,
                 "V{}a5 5 0 0 {} 0 {}",
-                R(center.y - d),
+                N(center.y - d),
                 u8::from(d > 0.),
                 R(2. * d)
             )?;
@@ -621,7 +620,7 @@ impl Document<'_> {
         for w in self.paint_order().into_iter().map(|i| &self.wires[i]) {
             wire(out, w, palette)?;
         }
-        let mut art_cache = (usize::MAX, String::new());
+        let mut art_cache = vec![None; VARIANTS.len()];
         for c in &self.components {
             component(out, c, palette, &mut art_cache)?;
         }

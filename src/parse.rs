@@ -21,6 +21,18 @@ pub(crate) fn decimal(s: &str) -> Option<f64> {
         None
     }
 }
+// Match parseMilli even when a decimal tie rounds down in binary (128.0005).
+fn coordinate(s: &str) -> Option<f64> {
+    let Some((whole, frac)) = s.split_once('.').filter(|(_, f)| f.len() > 3) else {
+        return decimal(s).map(milli);
+    };
+    let whole = decimal(whole)?;
+    if !frac.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let units = frac[..3].parse::<u16>().ok()? + u16::from(frac.as_bytes()[3] >= b'5');
+    Some((whole * 1000. + f64::from(units).copysign(whole)) / 1000. + 0.)
+}
 pub(super) fn word<'a>(s: &mut &'a str) -> &'a str {
     let end = s.find(char::is_whitespace).unwrap_or(s.len());
     let (a, b) = s.split_at(end);
@@ -223,13 +235,10 @@ pub(super) fn placement<'a>(s: &mut &'a str, line: usize) -> Result<Place<'a>> {
                 .and_then(|v| v.split_once(')'))
                 .ok_or_else(bad)?;
             let (x, y) = coords.split_once(',').ok_or_else(bad)?;
-            let x = decimal(x.trim()).ok_or_else(bad)?;
-            let y = decimal(y.trim()).ok_or_else(bad)?;
+            let x = coordinate(x.trim()).ok_or_else(bad)?;
+            let y = coordinate(y.trim()).ok_or_else(bad)?;
             *s = rest.trim_start();
-            return Ok(Place::At(Point {
-                x: milli(x),
-                y: milli(y),
-            }));
+            return Ok(Place::At(Point { x, y }));
         }
     }
     let mut rels = Vec::new();
