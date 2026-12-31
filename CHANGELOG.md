@@ -4,7 +4,7 @@ All notable changes to `schemd-core` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.4.1] - 2026-12-30
+## [0.4.1] - 2026-12-31
 
 This release makes the compiler faster and smaller. The public API is the same as in `0.4.0`.
 
