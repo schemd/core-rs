@@ -49,7 +49,7 @@ fn compile_inner<'a>(
         return Err(err(Limit, 1, "source character limit"));
     }
     let mut top = vec![];
-    let mut defs = FastMap::default();
+    let mut defs = HashMap::new();
     let mut open: Option<(&str, Block)> = None;
     for (i, raw) in source.lines().enumerate() {
         let line = i + 1;
@@ -100,9 +100,9 @@ fn compile_inner<'a>(
         defs: &defs,
         remaining: max.saturating_mul(3),
         stack: vec![],
-        used: FastSet::default(),
-        instances: FastSet::default(),
-        exposed: FastMap::default(),
+        used: HashSet::new(),
+        instances: HashSet::new(),
+        exposed: HashMap::new(),
         rows: vec![],
     };
     run.walk(&top, "", Point::default(), &[])?;
@@ -202,12 +202,12 @@ struct Block<'a> {
     body: Vec<Row<'a>>,
 }
 struct Expansion<'a> {
-    defs: &'a FastMap<&'a str, Block<'a>>,
+    defs: &'a HashMap<&'a str, Block<'a>>,
     remaining: usize,
     stack: Vec<String>,
-    used: FastSet<String>,
-    instances: FastSet<String>,
-    exposed: FastMap<String, String>,
+    used: HashSet<String>,
+    instances: HashSet<String>,
+    exposed: HashMap<String, String>,
     rows: Vec<(usize, String)>,
 }
 impl Expansion<'_> {

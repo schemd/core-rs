@@ -512,3 +512,62 @@ fn canonical_colors_keep_alpha_and_case_rules() {
         assert_eq!(parse_color(src).unwrap(), (kind, canonical.to_owned()));
     }
 }
+
+#[test]
+fn reports_underline_lines_longer_than_a_format_width() {
+    let label = "x".repeat(70_000);
+    let source =
+        format!("resistor:A at (100,100) #blue\nresistor:B \"{label}\" at (100,100) #blue");
+    let error = compile(&source).unwrap_err();
+    assert_eq!(error.line, 2);
+    let width = source.lines().nth(1).unwrap().len();
+    let report = error.render_report(&source);
+    assert!(report.contains(&format!("  | {}\n", "^".repeat(width))));
+    // A caret far into the line needs as much padding.
+    let mut error = error;
+    (error.column, error.end_column) = (Some(70_001), Some(70_003));
+    let report = error.render_report(&source);
+    assert!(report.contains(&format!("  | {}^^\n", " ".repeat(70_000))));
+}
+
+#[test]
+fn crossing_straight_wires_report_the_first_pair_in_source_order() {
+    // The first and the last wire coincide, and the one between crosses both. `@schemd/core` reports line 5.
+    let source = "nor:C0 at (100,100) #amber [standard=iec orientation=down]
+xor:C1 at (300,124) #blue [inputs=3]
+xor:C2 at (500,100) #amber [outputs=7]
+C1.in3 -> C2.out3 #cyan
+C0.in1 -> C2.in2 #cyan
+C1.in3 -> C2.out3 #blue";
+    let error = compile(source).unwrap_err();
+    assert_eq!(
+        (error.subcode, error.line),
+        (Subcode::WireRouteIntersects, 5)
+    );
+}
+
+#[test]
+fn curves_of_other_nets_count_toward_the_routing_limit() {
+    use std::fmt::Write;
+    let run = |curves: usize, work: usize| {
+        let mut source = String::from(
+            "junction:P at (-400,100) #blue\njunction:Q at (1300,3900) #blue\nP.node -> Q.node #blue [ortho]\n",
+        );
+        for i in 0..curves {
+            let y = i * 10;
+            writeln!(source, "junction:A{i} at ({},{y}) #blue", i % 2 * 40).unwrap();
+            writeln!(source, "junction:B{i} at ({},{y}) #blue", 900 + i % 2 * 40).unwrap();
+            writeln!(source, "A{i}.node -> B{i}.node #blue [bezier]").unwrap();
+        }
+        let mut options = Options::default();
+        options.limits.work = work;
+        compile_with(&source, options).map(|d| d.wires().len())
+    };
+    assert_eq!(run(200, Limits::default().work).unwrap(), 201);
+    assert_eq!(run(0, 100_000).unwrap(), 1);
+    let error = run(400, 100_000).unwrap_err();
+    assert_eq!(
+        (error.code, error.message.as_ref()),
+        (Code::Limit, "routing work limit")
+    );
+}

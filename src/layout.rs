@@ -224,7 +224,7 @@ impl Component<'_> {
 pub(super) fn place(
     parts: &mut [Component<'_>],
     places: &[Place<'_>],
-    ids: &FastMap<&str, usize>,
+    ids: &HashMap<&str, usize>,
     limit: usize,
 ) -> Result<()> {
     let mut pending = 0;
@@ -720,7 +720,7 @@ pub(super) fn route<'a>(
             .with_subcode(Subcode::WireTooClose));
         }
     }
-    let mut exits = FastMap::default();
+    let mut exits = HashMap::new();
     if !index.labels.boxes.is_empty() {
         for w in wires.iter().filter(|w| w.curve == Curve::Ortho) {
             for term in [w.from, w.to] {
@@ -837,7 +837,7 @@ pub(super) fn route<'a>(
     if tree {
         arrange(wires, &kept)
     }
-    let mut attached = FastMap::default();
+    let mut attached = HashMap::new();
     let mut leads = Vec::new();
     let bent = tree
         || wires.iter().any(|w| {
@@ -1098,18 +1098,25 @@ fn crossings(wires: &mut [Wire<'_>], mut work: usize, mut remaining: usize) -> R
             segments.push((a.x.min(b.x), a.x.max(b.x), i, j, a, b));
         }
     }
-    math::sort_slice(&mut segments, |a, b| a.0.total_cmp(&b.0));
+    // Ties keep source order, so the line of a limit error does not depend on the sort.
+    math::sort_slice(&mut segments, |a, b| {
+        a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)).then(a.3.cmp(&b.3))
+    });
     let mut rank = vec![0usize; wires.len()];
     for (at, i) in net::paint_order(wires).into_iter().enumerate() {
         rank[i] = at;
     }
     let mut joins = Vec::<(u64, u64, usize, Point)>::new();
     let mut active = Vec::<usize>::new();
+    // Straight wires that touch. As in `@schemd/core`, the first pair in source order is reported.
+    let mut touch: Option<(usize, usize)> = None;
     for (idx, &(left, _, i, s, a, b)) in segments.iter().enumerate() {
         active.retain(|&k| segments[k].1 >= left);
-        work = work
-            .checked_sub(active.len())
-            .ok_or_else(|| err(Limit, wires[i].line, "wire comparison limit"))?;
+        work = match work.checked_sub(active.len()) {
+            Some(left) => left,
+            None if touch.is_some() => break,
+            None => return Err(err(Limit, wires[i].line, "wire comparison limit")),
+        };
         for &other in &active {
             let (_, _, j, t, c, d) = segments[other];
             let same_net = wires[i].net == wires[j].net;
@@ -1117,6 +1124,9 @@ fn crossings(wires: &mut [Wire<'_>], mut work: usize, mut remaining: usize) -> R
                 && wires[j].curve == Curve::Ortho
                 && (!same_net || i != j)
             {
+                if touch.is_some() {
+                    continue;
+                }
                 let (v, seg, p, q, r, z) = if a.x == b.x {
                     (i, s, a, b, c, d)
                 } else {
@@ -1152,19 +1162,21 @@ fn crossings(wires: &mut [Wire<'_>], mut work: usize, mut remaining: usize) -> R
                     (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
                 };
                 if side(a, b, c) * side(a, b, d) <= 0. && side(c, d, a) * side(c, d, b) <= 0. {
-                    return Err(err(
-                        Routing,
-                        wires[i.max(j)].line,
-                        "separate straight wires touch or cross",
-                    )
-                    .with_subcode(Subcode::WireRouteIntersects)
-                    .with_hint(
-                        "use [ortho] for obstacle-avoiding orthogonal routes with bridges",
-                    ));
+                    let pair = (i.min(j), i.max(j));
+                    touch = Some(touch.map_or(pair, |t| t.min(pair)));
                 }
             }
         }
         active.push(idx);
+    }
+    if let Some((_, later)) = touch {
+        return Err(err(
+            Routing,
+            wires[later].line,
+            "separate straight wires touch or cross",
+        )
+        .with_subcode(Subcode::WireRouteIntersects)
+        .with_hint("use [ortho] for obstacle-avoiding orthogonal routes with bridges"));
     }
     math::sort_slice(&mut joins, |a, b| {
         a.0.cmp(&b.0)

@@ -239,13 +239,13 @@ pub(super) fn parse<'a>(raw: &'a str, line: usize) -> Result<Raw<'a>> {
 /// Resolve endpoints and branches. `fail` decides whether an error ends the pass.
 pub(super) fn bind<'a>(
     parts: &[Component<'a>],
-    ids: &FastMap<&str, usize>,
+    ids: &HashMap<&str, usize>,
     wires: &[Wire<'a>],
     raws: Vec<Raw<'a>>,
     mut fail: impl FnMut(Error) -> Result<()>,
 ) -> Result<Vec<Annotation<'a>>> {
     let pair = |a: Terminal<'a>, b: Terminal<'a>| (a.min(b), a.max(b));
-    let mut branches = FastMap::<_, (usize, usize)>::default();
+    let mut branches = HashMap::<_, (usize, usize)>::new();
     if raws
         .iter()
         .any(|r| matches!(r.quantity, Quantity::Current(_)) && r.from.0 != r.to.0)
@@ -254,7 +254,7 @@ pub(super) fn bind<'a>(
             branches.entry(pair(w.from, w.to)).or_insert((i, 0)).1 += 1
         }
     }
-    let mut seen = FastMap::default();
+    let mut seen = HashMap::new();
     let mut resolve = |r: Raw<'a>| -> Result<Annotation<'a>> {
         let line = r.line;
         let from = net::resolve(parts, ids, r.from, line)?;

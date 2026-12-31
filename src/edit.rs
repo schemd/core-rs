@@ -182,7 +182,7 @@ fn id(raw: &str) -> Option<&str> {
 impl Document<'_> {
     /// Freeze draft positions, optionally including relative declarations.
     pub fn materialize_placements(&self, source: &str, include_relative: bool) -> String {
-        let map: FastMap<_, _> = self.components.iter().map(|c| (c.id, c.center)).collect();
+        let map: HashMap<_, _> = self.components.iter().map(|c| (c.id, c.center)).collect();
         let lines: Vec<_> = source.split('\n').collect();
         let mut out = String::with_capacity(source.len());
         let mut offset = 0;

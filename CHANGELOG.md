@@ -17,6 +17,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - SVG output keeps the precision of fractional coordinates and quantum gate identifiers. Geometry snapshots keep their three-decimal formatting.
+- `render_report` and `render_diagnostics` no longer panic when the reported source line is longer than 65,535 characters.
+- When separate straight wires touch, the error names the same line as `@schemd/core`: that of the first pair in source order.
+- The routing work limit counts obstacles and curved wires again. The router marks the grid edges that curves close once for each wire, so sheets with many curves also compile much faster.
+- Maps keyed by names from the source use the seeded standard hasher again, so crafted component names cannot slow down compilation.
+- `tools/sync.mjs` generates the compact tables, and the parity workflow checks that `src/generated.rs` matches it.
 
 ## [0.4.0] - 2026-12-28
 

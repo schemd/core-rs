@@ -154,13 +154,14 @@ impl Error {
                     (Some(c), Some(e)) if e > c => e - c,
                     _ => text.trim_end().chars().count().saturating_sub(start).max(1),
                 };
+                // Format widths panic above `u16::MAX`, and source lines can be longer.
                 w!(
                     &mut out,
-                    "{:>pad$} |\n{ln} | {text}\n{:>pad$} | {:start$}{:^<len$}\n",
+                    "{:>pad$} |\n{ln} | {text}\n{:>pad$} | {}{}\n",
                     "",
                     "",
-                    "",
-                    ""
+                    " ".repeat(start),
+                    "^".repeat(len)
                 );
             }
         }

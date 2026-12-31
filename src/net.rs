@@ -10,7 +10,7 @@ pub(super) struct Link<'a> {
 
 /// Whether each wire belongs to a net with a closed loop.
 pub fn looped(wires: &[Wire<'_>]) -> Vec<bool> {
-    let mut pins = FastMap::default();
+    let mut pins = HashMap::new();
     let mut nets: Vec<_> = (0..wires.len()).collect();
     let mut closing = Vec::new();
     for (i, w) in wires.iter().enumerate() {
@@ -25,7 +25,7 @@ pub fn looped(wires: &[Wire<'_>]) -> Vec<bool> {
         Some(_) => (None, root(&mut nets, i)),
         None => (wires[i].net, 0),
     };
-    let all: FastSet<_> = closing.into_iter().map(&mut key).collect();
+    let all: HashSet<_> = closing.into_iter().map(&mut key).collect();
     (0..wires.len()).map(|i| all.contains(&key(i))).collect()
 }
 /// Paint order for wires (looped nets sorted by color; others keep source order).
@@ -58,7 +58,7 @@ fn union(p: &mut [usize], a: usize, b: usize) {
 }
 pub(super) fn resolve<'a>(
     parts: &[Component<'a>],
-    ids: &FastMap<&str, usize>,
+    ids: &HashMap<&str, usize>,
     (id, name): (&'a str, &'a str),
     line: usize,
 ) -> Result<Terminal<'a>> {
@@ -92,10 +92,10 @@ pub(super) fn resolve<'a>(
 pub(super) fn connect<'a>(
     parts: &[Component<'a>],
     links: Vec<Link<'a>>,
-    ids: &FastMap<&str, usize>,
+    ids: &HashMap<&str, usize>,
 ) -> Result<(Vec<Wire<'a>>, Vec<Net<'a>>)> {
-    let mut pins = FastMap::with_capacity_and_hasher(links.len() * 2, Default::default());
-    let mut names = FastMap::default();
+    let mut pins = HashMap::with_capacity(links.len() * 2);
+    let mut names = HashMap::new();
     let mut parents: Vec<_> = (0..links.len()).collect();
     let mut wires = Vec::with_capacity(links.len());
     let mut meta = Vec::with_capacity(links.len());
@@ -299,7 +299,7 @@ impl Document<'_> {
         }
         let mut parent: Vec<_> = (0..self.components.len()).collect();
         let mut connected = vec![false; parent.len()];
-        let mut seen = FastMap::default();
+        let mut seen = HashMap::new();
         for w in &self.wires {
             let (a, b) = (w.from, w.to);
             connected[a.component] = true;

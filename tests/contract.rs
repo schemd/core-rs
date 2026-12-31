@@ -324,3 +324,40 @@ fn workspace() {
         examples.len()
     );
 }
+
+/// `tools/sync.mjs` records what `@schemd/core` writes, and `src/render.rs` writes it by hand.
+#[cfg(feature = "svg")]
+#[test]
+fn styles_and_markers_match_core() {
+    let mut lines = include_str!("markup.txt").lines();
+    let defs = |mode, source: &str| {
+        compile(source)
+            .unwrap()
+            .render(RenderOptions {
+                mode,
+                id_prefix: "PROBE",
+                ..Default::default()
+            })
+            .unwrap()
+    };
+    let port = "port:X at (0,0) #blue";
+    for mode in [Mode::EmbeddedCss, Mode::Full] {
+        assert!(defs(mode, port).contains(lines.next().unwrap()), "{mode:?}");
+    }
+    for name in [
+        "arrow",
+        "open-arrow",
+        "dot",
+        "triangle",
+        "diamond",
+        "diamond-filled",
+    ] {
+        let source = format!(
+            "port:A at (0,0) #blue\nport:B at (220,0) #blue\nA.out -> B.in #blue [marker-end={name}]"
+        );
+        let marker = lines.next().unwrap();
+        assert!(marker.contains(&format!("PROBE-marker-{name}\"")));
+        assert!(defs(Mode::Static, &source).contains(marker), "{name}");
+    }
+    assert_eq!(lines.next(), None);
+}

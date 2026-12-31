@@ -109,7 +109,7 @@ impl Document<'_> {
     ) -> Result<()> {
         let (hook, embed) = (r.mode == Mode::Full && r.wires, r.mode == Mode::EmbeddedCss);
         let ids = if hook { self.net_ids() } else { Vec::new() };
-        let (mut map, mut groups) = (FastMap::default(), Vec::<Vec<usize>>::new());
+        let (mut map, mut groups) = (HashMap::new(), Vec::<Vec<usize>>::new());
         for i in self.paint_order() {
             let w = &self.wires[i];
             let j = if hook || w.has_markers(false) {

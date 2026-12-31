@@ -7,7 +7,12 @@
 //! assert_eq!(diagram.components()[0].port("out").unwrap().point.x, 162.0);
 //! # Ok::<(), schemd_core::Error>(())
 //! ```
-use std::{borrow::Cow, fmt, str::FromStr};
+use std::{
+    borrow::Cow,
+    collections::{HashMap, HashSet},
+    fmt,
+    str::FromStr,
+};
 
 macro_rules! w {
     ($o:expr, $($t:tt)*) => {{
@@ -15,30 +20,6 @@ macro_rules! w {
     }};
 }
 
-#[derive(Default)]
-pub(crate) struct FastHasher(u64);
-impl std::hash::Hasher for FastHasher {
-    fn finish(&self) -> u64 {
-        self.0
-    }
-    fn write(&mut self, bytes: &[u8]) {
-        let mut h = self.0;
-        for &b in bytes {
-            h = (h.rotate_left(5) ^ u64::from(b)).wrapping_mul(0x517cc1b727220a95);
-        }
-        self.0 = h;
-    }
-    fn write_usize(&mut self, i: usize) {
-        self.0 = (self.0.rotate_left(5) ^ i as u64).wrapping_mul(0x517cc1b727220a95);
-    }
-    fn write_u64(&mut self, i: u64) {
-        self.0 = (self.0.rotate_left(5) ^ i).wrapping_mul(0x517cc1b727220a95);
-    }
-}
-pub(crate) type FastMap<K, V> =
-    std::collections::HashMap<K, V, std::hash::BuildHasherDefault<FastHasher>>;
-pub(crate) type FastSet<K> =
-    std::collections::HashSet<K, std::hash::BuildHasherDefault<FastHasher>>;
 mod annotations;
 pub mod ast;
 pub mod builder;

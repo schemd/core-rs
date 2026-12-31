@@ -211,13 +211,20 @@ pub(super) struct Grid<'a, 'b> {
     pub net: Option<usize>,
 }
 
+fn cross(o: Point, p: Point, q: Point) -> f64 {
+    (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x)
+}
 fn segments_intersect(a: Point, b: Point, c: Point, d: Point) -> bool {
     let (u, v) = (span(a, b), span(c, d));
     if u.r < v.l || v.r < u.l || u.b < v.t || v.b < u.t {
         return false;
     }
-    let cr = |o: Point, p: Point, q: Point| (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
-    let (d1, d2, d3, d4) = (cr(a, b, c), cr(a, b, d), cr(c, d, a), cr(c, d, b));
+    let (d1, d2, d3, d4) = (
+        cross(a, b, c),
+        cross(a, b, d),
+        cross(c, d, a),
+        cross(c, d, b),
+    );
     (d1 * d2 < 0. && d3 * d4 < 0.)
         || (d1 == 0. && u.contains(c))
         || (d2 == 0. && u.contains(d))
@@ -510,6 +517,12 @@ impl Grid<'_, '_> {
         if tree && deg.len() < n {
             deg.resize(n, 0);
         }
+        // Marking a cell is much cheaper than a step of the search, so eight of them cost one unit.
+        let work = &mut index.work;
+        let mut charge = |cells: usize| -> Result<()> {
+            *work = work.checked_sub(cells / 8 + 1).ok_or_else(limit)?;
+            Ok(())
+        };
         for &(rect, mode) in obs.iter() {
             let (hb, vb) = if mode == 2 {
                 (BH_HARD, BV_HARD)
@@ -528,6 +541,7 @@ impl Grid<'_, '_> {
                     vb,
                 ),
             ] {
+                charge(xr.len() * yr.len())?;
                 for ry in yr {
                     for rx in xr.clone() {
                         flags[ry * width + rx] |= bit;
@@ -541,6 +555,7 @@ impl Grid<'_, '_> {
                 rng(ys, r.t, r.b, false),
                 v == s || v == t,
             );
+            charge(xr.len() * yr.len())?;
             for ry in yr {
                 for rx in xr.clone() {
                     flags[ry * width + rx] |= AVOID_RAW
@@ -554,6 +569,7 @@ impl Grid<'_, '_> {
         }
         for &z in same.iter() {
             let (xr, yr) = (rng(xs, z.l, z.r, false), rng(ys, z.t, z.b, false));
+            charge(xr.len() * yr.len())?;
             for ry in yr.clone() {
                 for rx in xr.clone() {
                     let idx = ry * width + rx;
@@ -579,6 +595,7 @@ impl Grid<'_, '_> {
                 rng(xs, line.l, line.r, false),
                 rng(ys, line.t, line.b, false),
             );
+            charge(xr.len() * yr.len())?;
             let db = match direction(u, v) {
                 1 => CU_ANY | CU_H,
                 2 => CU_ANY | CU_V,
@@ -596,10 +613,43 @@ impl Grid<'_, '_> {
                 }
             }
         }
-        let has_fixed = self
-            .fixed
-            .iter()
-            .any(|&(net, u, v)| net != self.net && in_win(span(u, v)));
+        // Straight and curved wires of other nets close the grid edges that they touch.
+        charge(self.fixed.len())?;
+        for &(net, u, v) in self.fixed {
+            if net == self.net || !in_win(span(u, v)) {
+                continue;
+            }
+            let turn = |p: Point| Point { x: p.y, y: p.x };
+            for (a, b, u, v, bit) in [
+                (&*xs, &*ys, u, v, BH_HARD),
+                (&*ys, &*xs, turn(u), turn(v), BV_HARD),
+            ] {
+                let line = span(u, v);
+                for j in rng(b, line.t, line.b, false) {
+                    let y = b[j];
+                    // The segment meets a line across it at one point, so on at most two edges.
+                    let edges = if u.y == v.y {
+                        edge_rng(a, line.l - 1., line.r + 1.)
+                    } else {
+                        let k =
+                            a.partition_point(|&x| cross(u, v, Point { x, y }) * (v.y - u.y) > 0.);
+                        k.saturating_sub(1)..(k + 1).min(a.len() - 1)
+                    };
+                    charge(edges.len())?;
+                    for i in edges {
+                        if segments_intersect(Point { x: a[i], y }, Point { x: a[i + 1], y }, u, v)
+                        {
+                            let at = if bit == BH_HARD {
+                                j * width + i
+                            } else {
+                                i * width + j
+                            };
+                            flags[at] |= bit;
+                        }
+                    }
+                }
+            }
+        }
         let cell =
             |p: Point| ys.partition_point(|&y| y < p.y) * width + xs.partition_point(|&x| x < p.x);
         let pt = |i: usize| Point {
@@ -620,6 +670,7 @@ impl Grid<'_, '_> {
         let ep = *epoch;
         queue.clear();
         if tree {
+            charge(tree_cells.len().saturating_mul(pins.len()))?;
             for &idx_u32 in tree_cells.iter() {
                 let i = idx_u32 as usize;
                 if (1..3).contains(&deg[i]) && (flags[i] & AVOID_RAW) == 0 {
@@ -721,14 +772,6 @@ impl Grid<'_, '_> {
                     x: xs[nx],
                     y: ys[ny],
                 };
-                if has_fixed
-                    && self
-                        .fixed
-                        .iter()
-                        .any(|&(net, u, v)| net != self.net && segments_intersect(p, q, u, v))
-                {
-                    continue;
-                }
                 if has_far {
                     if th {
                         let Some(pr) = shut(p) else { continue };

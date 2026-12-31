@@ -50,7 +50,7 @@ pub(super) fn apply(parts: &mut [Component<'_>], wires: &[Wire<'_>]) -> Result<(
     for &i in &order {
         waiting[i] = true
     }
-    let mut links = FastMap::default();
+    let mut links = HashMap::new();
     for w in wires {
         for (a, b) in [(w.from, w.to), (w.to, w.from)] {
             if waiting[a.component] && a.component != b.component {

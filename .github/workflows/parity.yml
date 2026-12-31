@@ -51,3 +51,9 @@ jobs:
             }
             console.log(`Parity verified against @schemd/core@${corePkg.version}`);
           '
+      - name: Verify the generated tables match the generator
+        run: |
+          (cd core && node scripts/check-contract.mjs)
+          cd core-rs
+          node tools/sync.mjs ../core
+          git diff --exit-code -- src tests

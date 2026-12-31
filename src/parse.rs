@@ -363,7 +363,7 @@ fn parse_line<'a>(
     raw: &'a str,
     line: usize,
     options: Options<'a>,
-    ids: &FastMap<&'a str, usize>,
+    ids: &HashMap<&'a str, usize>,
     components_len: usize,
     links_len: usize,
     annotations_len: usize,
@@ -490,7 +490,7 @@ fn compile_core<'a>(
     let cap = est.min(limits.components);
     let (mut components, mut places) = (Vec::with_capacity(cap), Vec::with_capacity(cap));
     let (mut links, mut raws) = (Vec::with_capacity(est.min(limits.connections)), Vec::new());
-    let mut ids = FastMap::with_capacity_and_hasher(cap, Default::default());
+    let mut ids = HashMap::with_capacity(cap);
     let mut terminals = 0usize;
     for (i, raw) in source.lines().enumerate() {
         let line = lines.get(i).copied().unwrap_or(i + 1);

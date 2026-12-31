@@ -809,10 +809,7 @@ impl Document<'_> {
         if styles {
             write_style_defs(&mut defs, &p, ports);
         }
-        let (mut symbols, mut vcache) = (
-            FastSet::default(),
-            FastMap::<usize, (String, String)>::default(),
-        );
+        let (mut symbols, mut vcache) = (HashSet::new(), HashMap::<usize, (String, String)>::new());
         for (i, &m) in MARKERS[1..].iter().enumerate() {
             if self.wires.iter().any(|w| {
                 let (a, b) = w.markers();
