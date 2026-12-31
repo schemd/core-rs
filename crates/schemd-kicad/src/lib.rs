@@ -49,6 +49,7 @@ mod convert;
 mod netlist;
 mod parse;
 pub mod sexp;
+mod spatial;
 
 use std::fmt;
 

@@ -1058,3 +1058,34 @@ V1.negative -> G1.in #slate [ortho]
     assert_eq!(a.netlist, b.netlist);
     assert_eq!(a.node_map, b.node_map);
 }
+
+#[test]
+fn colliding_hierarchical_ids_respect_reserved_suffixes() {
+    let source = "* hierarchy
+Rfoo_1_2 a b 1k
+Rfoo.1 b c 2k
+Rfoo/1 c d 3k
+Rfoo_1_4 d e 4k
+Rfoo:1 e f 5k
+Rfoo_1_3 f g 6k
+.end";
+    let result = import_spice(source, &ImportOptions::default()).unwrap();
+    assert!(result.verified);
+    let ids: Vec<_> = result
+        .ast
+        .components
+        .iter()
+        .map(|c| c.id.as_str())
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            "Rfoo_1_2",
+            "Rfoo_1",
+            "Rfoo_1_3",
+            "Rfoo_1_4",
+            "Rfoo_1_5",
+            "Rfoo_1_3_2"
+        ]
+    );
+}

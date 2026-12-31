@@ -110,8 +110,13 @@ pub(crate) fn parse_kicad_sch(root: &Sexp) -> Result<ParsedSchematic, Vec<Diagno
     }
 
     // Resolve single/multi-hop `(extends "Parent")` inheritance inside lib_symbols.
-    let keys: Vec<String> = lib_symbols.keys().cloned().collect();
-    for key in keys {
+    // Read only the original definitions while walking ancestors. Applying
+    // inherited pins early can copy a grandparent twice in hash iteration order.
+    let mut inherited = Vec::new();
+    for (key, def) in &lib_symbols {
+        if def.extends.is_none() {
+            continue;
+        }
         let mut chain = Vec::new();
         let mut cur = key.clone();
         while let Some(parent_short) = lib_symbols.get(&cur).and_then(|s| s.extends.clone()) {
@@ -123,7 +128,7 @@ pub(crate) fn parse_kicad_sch(root: &Sexp) -> Result<ParsedSchematic, Vec<Diagno
             } else {
                 parent_short
             };
-            if chain.contains(&parent_full) || parent_full == key {
+            if chain.contains(&parent_full) || parent_full == *key {
                 break;
             }
             chain.push(parent_full.clone());
@@ -138,16 +143,18 @@ pub(crate) fn parse_kicad_sch(root: &Sexp) -> Result<ParsedSchematic, Vec<Diagno
                     inherited_pins.extend(a.pins.iter().cloned());
                 }
             }
-            if let Some(target) = lib_symbols.get_mut(&key) {
-                target.is_power |= inherited_power;
-                if target.pins.is_empty() {
-                    target.pins = inherited_pins;
-                } else {
-                    for p in inherited_pins {
-                        if !target.pins.iter().any(|e| e.1.number == p.1.number) {
-                            target.pins.push(p);
-                        }
-                    }
+            inherited.push((key.clone(), inherited_power, inherited_pins));
+        }
+    }
+    for (key, power, pins) in inherited {
+        let target = lib_symbols.get_mut(&key).unwrap();
+        target.is_power |= power;
+        if target.pins.is_empty() {
+            target.pins = pins;
+        } else {
+            for p in pins {
+                if !target.pins.iter().any(|e| e.1.number == p.1.number) {
+                    target.pins.push(p);
                 }
             }
         }
@@ -239,17 +246,14 @@ pub(crate) fn parse_kicad_sch(root: &Sexp) -> Result<ParsedSchematic, Vec<Diagno
         let Some(pts) = wire.find("pts") else {
             continue;
         };
-        let coords: Vec<(f64, f64)> = pts
+        let mut coords = pts
             .find_all("xy")
-            .filter_map(|xy| Some((xy.f64_at(1)?, xy.f64_at(2)?)))
-            .collect();
-        for seg in coords.windows(2) {
-            wires.push(WireSeg {
-                x1: seg[0].0,
-                y1: seg[0].1,
-                x2: seg[1].0,
-                y2: seg[1].1,
-            });
+            .filter_map(|xy| Some((xy.f64_at(1)?, xy.f64_at(2)?)));
+        if let Some((mut x1, mut y1)) = coords.next() {
+            for (x2, y2) in coords {
+                wires.push(WireSeg { x1, y1, x2, y2 });
+                (x1, y1) = (x2, y2);
+            }
         }
     }
 
@@ -362,4 +366,22 @@ pub(crate) fn transform_pin(
     let rel_x = rx;
     let rel_y = -ry;
     (sx + rel_x, sy + rel_y, rel_x, rel_y)
+}
+
+#[test]
+fn multilevel_inheritance_reads_each_original_definition_once() {
+    let root = crate::sexp::parse(
+        r#"(kicad_sch
+        (lib_symbols
+            (symbol "D:Base" (pin passive line (at 0 0) (number "1")))
+            (symbol "D:Mid" (extends "Base") (pin passive line (at 1 1) (number "2")))
+            (symbol "D:Leaf" (extends "Mid")))
+        (symbol (lib_id "D:Leaf") (at 10 10)))"#,
+    )
+    .unwrap();
+    let sheet = parse_kicad_sch(&root).unwrap();
+    let pins = &sheet.symbols[0].pins;
+    assert_eq!(pins.len(), 2);
+    assert_eq!(pins[0].number, "1");
+    assert_eq!(pins[1].number, "2");
 }

@@ -335,3 +335,28 @@ pub(crate) fn sanitize_spice_token(raw: &str, fallback: &str) -> String {
         out
     }
 }
+
+// The value is the next suffix to try for a spelling. Keys are never removed,
+// so this skips no available names, even when an explicit "X_2" precedes "X".
+type Names = std::collections::HashMap<String, usize>;
+
+fn unique(base: String, names: &mut Names, fold_case: bool) -> String {
+    let key = if fold_case {
+        base.to_ascii_lowercase()
+    } else {
+        base.clone()
+    };
+    let Some(mut n) = names.get(&key).copied() else {
+        names.insert(key, 2);
+        return base;
+    };
+    loop {
+        let candidate = format!("{key}_{n}");
+        if !names.contains_key(&candidate) {
+            *names.get_mut(&key).unwrap() = n + 1;
+            names.insert(candidate, 2);
+            return format!("{base}_{n}");
+        }
+        n += 1;
+    }
+}

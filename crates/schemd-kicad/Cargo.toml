@@ -26,9 +26,19 @@ name = "schemd-kicad"
 required-features = ["cli"]
 
 [profile.release]
-lto = "thin"
+lto = true
 codegen-units = 1
 strip = "symbols"
+
+[profile.small]
+inherits = "release"
+opt-level = "z"
+panic = "abort"
+
+# Standalone library archives need no embedded LTO bitcode.
+[profile.compact]
+inherits = "small"
+lto = "off"
 
 [lints.rust]
 unsafe_code = "forbid"
