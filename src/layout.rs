@@ -1,4 +1,5 @@
 use super::*;
+use annotations::span;
 
 /// Parsed component placement strategy stored on [`Document::placements`].
 #[derive(Debug)]
@@ -83,6 +84,17 @@ pub struct Label<'a> {
     pub y: f64,
     /// SVG `text-anchor` value (`"start"`, `"middle"`, or `"end"`).
     pub anchor: &'static str,
+}
+impl Label<'_> {
+    pub(crate) fn horizontal(&self) -> (f64, f64) {
+        let half = text_width(self.text, 12., false) / 2.;
+        let offset = match self.anchor {
+            "start" => half,
+            "end" => -half,
+            _ => 0.,
+        };
+        (self.x + offset, half)
+    }
 }
 impl Component<'_> {
     /// Whether wires meet at the centre of this part from any side.
@@ -194,16 +206,10 @@ impl Component<'_> {
                 if label.text.is_empty() {
                     continue;
                 }
-                let w = text_width(label.text, 12., false);
-                let x = label.x
-                    + match label.anchor {
-                        "start" => w / 2.,
-                        "end" => -w / 2.,
-                        _ => 0.,
-                    };
+                let (x, half) = label.horizontal();
                 r.grow(Rect::at(
                     self.center.offset(x, label.y - 3.5),
-                    w / 2. + 4.,
+                    half + 4.,
                     8.5,
                 ))
             }
@@ -340,12 +346,12 @@ pub(super) fn place(
     }
     Ok(())
 }
-/// Which wires of a net are drawn first. A net without a route is drawn again with the next choice.
+/// Marker priority for successive routing attempts.
 #[derive(Clone, Copy, PartialEq)]
 enum First {
     /// Those with a triangle or a diamond at a test point.
     Long,
-    /// The others with a marker at a junction or a test point, as they cannot join their net beside it.
+    /// Other markers at junctions or test points need their own side.
     Short,
     Both,
 }
@@ -363,7 +369,7 @@ const CELL: f64 = 128.;
 fn cell(v: f64) -> i32 {
     (v / CELL).floor() as i32
 }
-struct SpanIndex {
+pub(super) struct SpanIndex {
     boxes: Vec<(Rect, usize)>,
     right: Vec<f64>,
     orig: (i32, i32),
@@ -373,27 +379,26 @@ struct SpanIndex {
 }
 impl SpanIndex {
     #[inline(never)]
-    fn new(mut boxes: Vec<(Rect, usize)>) -> Self {
+    pub(super) fn new(mut boxes: Vec<(Rect, usize)>) -> Self {
         math::sort_slice(&mut boxes, |a, b| {
             a.0.l.total_cmp(&b.0.l).then(a.1.cmp(&b.1))
         });
         let (mut edge, mut ov, mut right) =
             (f64::NEG_INFINITY, 0usize, Vec::with_capacity(boxes.len()));
-        let (mut x0, mut x1, mut y0, mut y1) = (i32::MAX, i32::MIN, i32::MAX, i32::MIN);
+        let (mut top, mut bottom) = (f64::INFINITY, f64::NEG_INFINITY);
         for &(r, _) in &boxes {
             ov += usize::from(r.l < edge);
             edge = edge.max(r.r);
             right.push(edge);
-            x0 = x0.min(cell(r.l));
-            x1 = x1.max(cell(r.r));
-            y0 = y0.min(cell(r.t));
-            y1 = y1.max(cell(r.b));
+            top = top.min(r.t);
+            bottom = bottom.max(r.b);
         }
+        let (x0, y0) = (boxes.first().map_or(0, |b| cell(b.0.l)), cell(top));
         let (mut offs, mut items, mut dims) = (Vec::new(), Vec::new(), (0, 0));
         if boxes.len() > 16 && ov > 8 {
             let (gw, gh) = (
-                (i64::from(x1) - i64::from(x0) + 1) as usize,
-                (i64::from(y1) - i64::from(y0) + 1) as usize,
+                (i64::from(cell(edge)) - i64::from(x0) + 1) as usize,
+                (i64::from(cell(bottom)) - i64::from(y0) + 1) as usize,
             );
             if gw.saturating_mul(gh) <= 16_384
                 && boxes
@@ -411,17 +416,17 @@ impl SpanIndex {
                     }
                 };
                 for &(r, _) in &boxes {
-                    visit(r, &mut |c| offs[c + 1] += 1);
+                    visit(r, &mut |c| offs[c] += 1);
                 }
                 for i in 1..offs.len() {
                     offs[i] += offs[i - 1];
                 }
                 items.resize(*offs.last().unwrap() as usize, 0);
-                let mut cur = offs.clone();
-                for (idx, &(r, _)) in boxes.iter().enumerate() {
+                // Fill backwards, turning cell ends into starts in place.
+                for (idx, &(r, _)) in boxes.iter().enumerate().rev() {
                     visit(r, &mut |c| {
-                        items[cur[c] as usize] = idx as u32;
-                        cur[c] += 1;
+                        offs[c] -= 1;
+                        items[offs[c] as usize] = idx as u32;
                     });
                 }
             }
@@ -436,7 +441,7 @@ impl SpanIndex {
         }
     }
     #[inline(never)]
-    fn query_dyn(
+    pub(super) fn query(
         &self,
         area: Rect,
         line: usize,
@@ -491,15 +496,6 @@ impl SpanIndex {
         }
         Ok(false)
     }
-    fn query(
-        &self,
-        area: Rect,
-        line: usize,
-        work: &mut usize,
-        mut visit: impl FnMut(Rect, usize) -> bool,
-    ) -> Result<bool> {
-        self.query_dyn(area, line, work, &mut visit)
-    }
 }
 struct Index {
     bodies: SpanIndex,
@@ -513,8 +509,7 @@ impl Index {
         line: usize,
         mut visit: impl FnMut(Rect, usize) -> bool,
     ) -> Result<bool> {
-        self.bodies
-            .query_dyn(area, line, &mut self.work, &mut visit)
+        self.bodies.query(area, line, &mut self.work, &mut visit)
     }
 }
 #[path = "grid.rs"]
@@ -540,13 +535,12 @@ fn ortho(
     if (s.x == t.x && a.point.x == s.x && t.x == b.point.x)
         || (s.y == t.y && a.point.y == s.y && t.y == b.point.y)
     {
-        let mut rect = Rect::at(a.point, 0.01, 0.01);
-        rect.grow(Rect::at(b.point, 0.01, 0.01));
+        let own = span(a.point, b.point);
+        let rect = own.pad(0.01);
         let forward = |p: Port<'_>, q: Port<'_>| {
             (q.point.x - p.point.x) * p.normal.x + (q.point.y - p.point.y) * p.normal.y >= 0.
         };
         // At a junction or a test point a marker has a side of its own.
-        let own = grid::span(a.point, b.point);
         let stacked = grid.owners.iter().any(|&i| grid.parts[i].meets())
             && grid.runs().any(|(marked, run)| {
                 let x = run.r.min(own.r) - run.l.max(own.l);
@@ -557,9 +551,11 @@ fn ortho(
                     && !(run.contains(a.point) && run.contains(b.point))
             });
         // The line may lead through the text of a test point, which `Grid::path` goes round.
-        let covered = index.labels.query(rect, line, &mut index.work, |l, _| {
-            !l.inside(s) && !l.inside(t)
-        })?;
+        let covered = index
+            .labels
+            .query(rect, line, &mut index.work, &mut |l, _| {
+                !l.inside(s) && !l.inside(t)
+            })?;
         if !stacked
             && !covered
             && forward(a, b)
@@ -592,7 +588,6 @@ pub(super) fn route<'a>(
         b: h as f64,
     });
     let mut extent = parts[0].extent();
-    let mut bodies_raw = Vec::with_capacity(parts.len());
     let mut boxes = Vec::with_capacity(parts.len());
     for (i, c) in parts.iter().enumerate() {
         let e = c.extent();
@@ -607,9 +602,7 @@ pub(super) fn route<'a>(
             );
         }
         extent.grow(e);
-        let b = c.body();
-        bodies_raw.push(b);
-        boxes.push((b, i))
+        boxes.push((c.body(), i))
     }
     let mut labels = Vec::new();
     for (i, c) in parts.iter().enumerate() {
@@ -625,7 +618,7 @@ pub(super) fn route<'a>(
         work: o.limits.work,
     };
     for (i, c) in parts.iter().enumerate() {
-        let body = bodies_raw[i];
+        let body = c.body();
         if index.query(body, c.line, |r, j| {
             if j >= i {
                 return false;
@@ -691,7 +684,7 @@ pub(super) fn route<'a>(
             }
             Ok(())
         };
-        let mut start = 0;
+        let (mut start, mut next) = (0, 0);
         while start < term_pts.len() {
             let (cx, cy) = (term_pts[start].0, term_pts[start].1);
             let mut end = start + 1;
@@ -703,14 +696,13 @@ pub(super) fn route<'a>(
                     check(term_pts[i], term_pts[j], &mut index.work)?;
                 }
             }
-            for (nx, ny) in [
-                (cx, cy + 1),
-                (cx + 1, cy - 1),
-                (cx + 1, cy),
-                (cx + 1, cy + 1),
-            ] {
-                let mut k = term_pts[end..].partition_point(|t| (t.0, t.1) < (nx, ny)) + end;
-                while k < term_pts.len() && term_pts[k].0 == nx && term_pts[k].1 == ny {
+            // The lower bound in the next column only moves forward.
+            next = next.max(end);
+            while next < term_pts.len() && (term_pts[next].0, term_pts[next].1) < (cx + 1, cy - 1) {
+                next += 1;
+            }
+            for (nx, mut k) in [(cx, end), (cx + 1, next)] {
+                while k < term_pts.len() && term_pts[k].0 == nx && term_pts[k].1 <= cy + 1 {
                     for &a in &term_pts[start..end] {
                         check(a, term_pts[k], &mut index.work)?;
                     }
@@ -741,8 +733,8 @@ pub(super) fn route<'a>(
                 let mut q = c.escape(pin, bounds);
                 index
                     .labels
-                    .query(grid::span(p, q), w.line, &mut index.work, |r, _| {
-                        if r.hit(grid::span(p, q)) {
+                    .query(span(p, q), w.line, &mut index.work, &mut |r, _| {
+                        if r.hit(span(p, q)) {
                             if p.x <= r.l {
                                 q.x = r.l;
                             } else if p.x >= r.r {
@@ -799,8 +791,8 @@ pub(super) fn route<'a>(
         );
         (!early, a.min(b), a.max(b), a > b, look)
     };
-    // A trunk branches from a wire that is written before it, so its net keeps the order of the source. The other nets of
-    // such a document keep it too, unless they have a test point or a loop, or some wire has no route.
+    // Trunks depend on earlier wires. Keep source order except for loops,
+    // test points and retries in other nets.
     let has_trunk = wires.iter().any(|w| w.trunk.is_some());
     let num_nets = if has_trunk {
         wires

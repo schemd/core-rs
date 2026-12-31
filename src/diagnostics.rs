@@ -263,41 +263,26 @@ pub struct AnnotationOverlap {
     pub target_index: usize,
 }
 
-fn label_boxes(c: &Component<'_>, pos_override: Option<&str>) -> [Option<(&'static str, Rect)>; 2] {
-    if c.family == Family::Uml {
-        return [None, None];
-    }
-    let labels = c.text_with_pos(pos_override);
-    let mut out = [None, None];
-    for (idx, role) in [(0, "id"), (1, "value")] {
-        let l = &labels[idx];
-        if l.text.is_empty() {
-            continue;
-        }
-        let w = text_width(l.text, 12., false);
-        let x = l.x
-            + match l.anchor {
-                "start" => w / 2.,
-                "end" => -w / 2.,
-                _ => 0.,
-            };
-        out[idx] = Some((
-            role,
-            Rect {
-                l: c.center.x + x - (w / 2. + 2.),
-                r: c.center.x + x + (w / 2. + 2.),
-                t: c.center.y + l.y - 10.,
-                b: c.center.y + l.y + 3.,
-            },
-        ));
-    }
-    out
+fn label_boxes(c: &Component<'_>, pos: Option<&str>) -> impl Iterator<Item = (&'static str, Rect)> {
+    ["id", "value"]
+        .into_iter()
+        .zip(c.text_with_pos(pos))
+        .filter(|(_, l)| !l.text.is_empty())
+        .map(|(role, l)| {
+            let (x, half) = l.horizontal();
+            (
+                role,
+                Rect {
+                    l: c.center.x + x - (half + 2.),
+                    r: c.center.x + x + (half + 2.),
+                    t: c.center.y + l.y - 10.,
+                    b: c.center.y + l.y + 3.,
+                },
+            )
+        })
 }
 
 fn segment_hits_rect(a: Point, b: Point, r: Rect) -> bool {
-    if a.x.max(b.x) <= r.l || a.x.min(b.x) >= r.r || a.y.max(b.y) <= r.t || a.y.min(b.y) >= r.b {
-        return false;
-    }
     if (a.x - b.x).abs() < 1e-9 || (a.y - b.y).abs() < 1e-9 {
         return true;
     }
@@ -306,8 +291,7 @@ fn segment_hits_rect(a: Point, b: Point, r: Rect) -> bool {
         x: (a.x + b.x) * 0.5,
         y: (a.y + b.y) * 0.5,
     };
-    let inside = |p: Point| p.x > r.l && p.x < r.r && p.y > r.t && p.y < r.b;
-    inside(a) || inside(b) || inside(mid)
+    r.inside(a) || r.inside(b) || r.inside(mid)
 }
 
 impl Document<'_> {
@@ -315,57 +299,68 @@ impl Document<'_> {
     /// labels, or routed wires, suggesting a clear `label-pos` when available.
     #[must_use]
     pub fn check_label_overlaps(&self) -> Vec<LabelOverlap> {
-        let bodies: Vec<Rect> = self.components.iter().map(Component::body).collect();
-        let all_labels: Vec<[Option<(&'static str, Rect)>; 2]> = self
-            .components
-            .iter()
-            .map(|c| label_boxes(c, None))
-            .collect();
-
-        let hits_anything = |ci: usize, rect: Rect| -> Option<(&'static str, usize)> {
-            for (j, &body) in bodies.iter().enumerate() {
-                if j != ci && rect.hit(body) {
-                    return Some(("body", j));
-                }
+        let n = self.components.len();
+        let mut boxes = Vec::new();
+        let mut labels = Vec::new();
+        for (i, c) in self.components.iter().enumerate() {
+            boxes.push((c.body(), i));
+            for (role, rect) in label_boxes(c, None) {
+                labels.push((i, role, rect));
+                boxes.push((rect, n + i));
             }
-            for (j, boxes) in all_labels.iter().enumerate() {
-                if j == ci {
-                    continue;
-                }
-                for b in boxes.iter().flatten() {
-                    if rect.hit(b.1) {
-                        return Some(("label", j));
+        }
+        if labels.is_empty() {
+            return Vec::new();
+        }
+        let mut segments = Vec::new();
+        for (i, w) in self.wires.iter().enumerate() {
+            for p in w.points.windows(2) {
+                boxes.push((annotations::span(p[0], p[1]), 2 * n + segments.len()));
+                segments.push((i, p));
+            }
+        }
+        let index = layout::SpanIndex::new(boxes);
+        let hits_anything = |ci: usize, rect: Rect| {
+            // Lowest key preserves body, label, wire and source order.
+            let mut best = usize::MAX;
+            let mut work = usize::MAX;
+            index
+                .query(rect, 0, &mut work, &mut |_, j| {
+                    if j >= best || j == ci || j == n + ci {
+                        return false;
                     }
-                }
-            }
-            for (wi, w) in self.wires.iter().enumerate() {
-                for seg in w.points.windows(2) {
-                    if segment_hits_rect(seg[0], seg[1], rect) {
-                        return Some(("wire", wi));
+                    if j >= 2 * n {
+                        let p = segments[j - 2 * n].1;
+                        if !segment_hits_rect(p[0], p[1], rect) {
+                            return false;
+                        }
                     }
-                }
+                    best = j;
+                    false
+                })
+                .unwrap();
+            match best {
+                usize::MAX => None,
+                i if i < n => Some(("body", i)),
+                i if i < 2 * n => Some(("label", i - n)),
+                i => Some(("wire", segments[i - 2 * n].0)),
             }
-            None
         };
 
         let mut overlaps = Vec::new();
-        for (ci, boxes) in all_labels.iter().enumerate() {
-            for &(role, rect) in boxes.iter().flatten() {
-                if let Some((target_kind, target_index)) = hits_anything(ci, rect) {
-                    let suggested = ["top", "bottom", "left", "right"].into_iter().find(|&pos| {
-                        let cand = label_boxes(&self.components[ci], Some(pos));
-                        cand.iter()
-                            .flatten()
-                            .all(|&(_, r)| hits_anything(ci, r).is_none())
-                    });
-                    overlaps.push(LabelOverlap {
-                        component: ci,
-                        label_role: role,
-                        target_kind,
-                        target_index,
-                        suggested_label_pos: suggested,
-                    });
-                }
+        for (ci, role, rect) in labels {
+            if let Some((target_kind, target_index)) = hits_anything(ci, rect) {
+                let suggested = ["top", "bottom", "left", "right"].into_iter().find(|&pos| {
+                    label_boxes(&self.components[ci], Some(pos))
+                        .all(|(_, r)| hits_anything(ci, r).is_none())
+                });
+                overlaps.push(LabelOverlap {
+                    component: ci,
+                    label_role: role,
+                    target_kind,
+                    target_index,
+                    suggested_label_pos: suggested,
+                });
             }
         }
         overlaps

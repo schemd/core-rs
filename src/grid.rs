@@ -55,7 +55,7 @@ fn edge_rng(a: &[f64], lo: f64, hi: f64) -> std::ops::Range<usize> {
 }
 
 impl Rect {
-    pub(super) fn pad(self, d: f64) -> Rect {
+    pub(crate) fn pad(self, d: f64) -> Rect {
         Rect {
             l: self.l - d,
             r: self.r + d,
@@ -63,7 +63,7 @@ impl Rect {
             b: self.b + d,
         }
     }
-    pub(super) fn inside(self, p: Point) -> bool {
+    pub(crate) fn inside(self, p: Point) -> bool {
         self.l < p.x && p.x < self.r && self.t < p.y && p.y < self.b
     }
 }
@@ -147,14 +147,6 @@ fn axis(v: &mut Vec<f64>, out: &mut Vec<f64>, low: f64, high: f64, gap: f64) {
     }
 }
 
-pub(super) fn span(p: Point, q: Point) -> Rect {
-    Rect {
-        l: p.x.min(q.x),
-        r: p.x.max(q.x),
-        t: p.y.min(q.y),
-        b: p.y.max(q.y),
-    }
-}
 fn direction(p: Point, q: Point) -> usize {
     if p.x != q.x {
         1
@@ -220,24 +212,17 @@ pub(super) struct Grid<'a, 'b> {
 }
 
 fn segments_intersect(a: Point, b: Point, c: Point, d: Point) -> bool {
-    if !span(a, b).contains(c)
-        && !span(a, b).contains(d)
-        && !span(c, d).contains(a)
-        && !span(c, d).contains(b)
-        && (a.x.max(b.x) < c.x.min(d.x)
-            || c.x.max(d.x) < a.x.min(b.x)
-            || a.y.max(b.y) < c.y.min(d.y)
-            || c.y.max(d.y) < a.y.min(b.y))
-    {
+    let (u, v) = (span(a, b), span(c, d));
+    if u.r < v.l || v.r < u.l || u.b < v.t || v.b < u.t {
         return false;
     }
     let cr = |o: Point, p: Point, q: Point| (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
     let (d1, d2, d3, d4) = (cr(a, b, c), cr(a, b, d), cr(c, d, a), cr(c, d, b));
     (d1 * d2 < 0. && d3 * d4 < 0.)
-        || (d1 == 0. && span(a, b).contains(c))
-        || (d2 == 0. && span(a, b).contains(d))
-        || (d3 == 0. && span(c, d).contains(a))
-        || (d4 == 0. && span(c, d).contains(b))
+        || (d1 == 0. && u.contains(c))
+        || (d2 == 0. && u.contains(d))
+        || (d3 == 0. && v.contains(a))
+        || (d4 == 0. && v.contains(b))
 }
 impl Grid<'_, '_> {
     pub fn runs(&self) -> impl Iterator<Item = (bool, Rect)> + '_ {
@@ -426,7 +411,7 @@ impl Grid<'_, '_> {
         })?;
         index
             .labels
-            .query(win.pad(12.), self.line, &mut index.work, |l, _| {
+            .query(win.pad(12.), self.line, &mut index.work, &mut |l, _| {
                 if !l.inside(s) && !l.inside(t) {
                     obs.push((l, 2))
                 }

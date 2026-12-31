@@ -59,6 +59,12 @@ fn main() {
         measure(&format!("compile {n}"), || {
             black_box(compile(black_box(&src)).unwrap());
         });
+        if n == 1000 {
+            let doc = compile(&src).unwrap();
+            measure("label overlaps 1000", || {
+                black_box(doc.check_label_overlaps());
+            });
+        }
         #[cfg(feature = "svg")]
         render(&format!("render into buffer {n}"), &src);
     }

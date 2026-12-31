@@ -48,42 +48,46 @@ fn main() {
         ));
     }
     let mut pairs = Vec::new();
+    let mut counts = vec![0u32; 65536];
     for tok in 0x80u8..=0xFE {
-        let mut cnt = HashMap::<(u8, u8), usize>::new();
+        counts.fill(0);
+        let (mut best, mut max) = ([0, 0], 0);
         for s in &pool {
             let mut i = 0;
             while i + 1 < s.len() {
                 if s[i] == 0xFF || s[i + 1] == 0xFF {
                     i += if s[i] == 0xFF { 2 } else { 3 };
                 } else {
-                    *cnt.entry((s[i], s[i + 1])).or_default() += 1;
+                    let key = [s[i], s[i + 1]];
+                    let n = &mut counts[u16::from_be_bytes(key) as usize];
+                    *n += 1;
+                    if *n > max || *n == max && key < best {
+                        (best, max) = (key, *n);
+                    }
                     i += 1;
                 }
             }
         }
-        let Some((&best, _)) = cnt
-            .iter()
-            .max_by(|(a, x), (b, y)| x.cmp(y).then(b.cmp(a)))
-            .filter(|&(_, &f)| f >= 4)
-        else {
+        if max < 4 {
             break;
-        };
-        pairs.push(best);
+        }
+        pairs.push((best[0], best[1]));
         for s in &mut pool {
-            let (mut dst, mut i) = (Vec::with_capacity(s.len()), 0);
+            let (mut dst, mut i) = (0, 0);
             while i < s.len() {
-                if s[i] == 0xFF && i + 1 < s.len() {
-                    dst.extend_from_slice(&s[i..i + 2]);
-                    i += 2;
-                } else if i + 1 < s.len() && (s[i], s[i + 1]) == best {
-                    dst.push(tok);
-                    i += 2;
-                } else {
-                    dst.push(s[i]);
+                if s[i] == 0xFF {
+                    s[dst] = 0xFF;
+                    dst += 1;
                     i += 1;
+                } else if s[i..].starts_with(&best) {
+                    i += 1;
+                    s[i] = tok;
                 }
+                s[dst] = s[i];
+                dst += 1;
+                i += 1;
             }
-            *s = dst;
+            s.truncate(dst);
         }
     }
     let (mut blob, mut offs) = (Vec::new(), Vec::with_capacity(pool.len() + 1));

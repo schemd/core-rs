@@ -4,6 +4,20 @@ All notable changes to `schemd-core` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Automatic placement checks groups of nearby parts together. It keeps the same placement order and charges the same comparison budget when a whole group can be skipped.
+- The router reuses its search buffers and indexes component bodies, labels and wire terminals. Net construction records each terminal on its first visit and preserves source order.
+- `check_label_overlaps` searches nearby parts and wires while keeping the same order for reported conflicts and suggested positions.
+- SVG and document JSON writers use fewer temporary strings. Standalone SVG rendering reuses decoded artwork for repeated symbols, including when different kinds alternate.
+- The build script packs SVG artwork with a reusable frequency table. The CLI and browser builds use more compact symbol data.
+
+### Fixed
+
+- SVG output keeps the precision of fractional coordinates and quantum gate identifiers. Geometry snapshots keep their three-decimal formatting.
+
 ## [0.4.0] - 2026-12-28
 
 This release follows `@schemd/core` `1.11.0`, which changes how wires meet at a test point.

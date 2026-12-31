@@ -6,6 +6,15 @@ All notable changes to `schemd-spice` are documented in this file. The compiler 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Import and export spend less time assigning suffixes when hierarchical names or case variants map to the same identifier. Explicit suffixes stay reserved, and names are still assigned in source order.
+- Import parses simple cards with fewer allocations and reuses the terminal lists for topology verification. Parameter expressions, continuations and strict-mode diagnostics keep their existing handling.
+- Export writes cards directly into the output buffer, reuses node names and emits each referenced model once in sorted order.
+- Standalone builds offer `--profile small --features cli` for the CLI and `--profile compact --lib` for the Rust library archive. Both profiles optimize for size and abort on panic. Use `--release` for speed.
+
 ## [0.4.0] - 2026-12-29
 
 ### Changed

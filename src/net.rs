@@ -138,7 +138,8 @@ pub(super) fn connect<'a>(
         } else {
             None
         };
-        for term in [from, to] {
+        let mut fresh = [true; 2];
+        for (term, first) in [from, to].into_iter().zip(&mut fresh) {
             let expected = parts[term.component].width(term.port);
             if expected != width {
                 let sub = if expected > 1 && width == 1 {
@@ -159,6 +160,7 @@ pub(super) fn connect<'a>(
             }
             if signal {
                 if let Some(j) = pins.insert(term, i) {
+                    *first = false;
                     union(&mut parents, i, j)
                 }
             }
@@ -178,7 +180,7 @@ pub(super) fn connect<'a>(
             _ => Curve::Line,
         };
         let sig_kind = get(&attrs, "signal").unwrap_or("electrical");
-        meta.push((!signal, net_name, sig_kind, width as u16));
+        meta.push((fresh, net_name, sig_kind, width as u16));
         wires.push(Wire {
             ordinal: i,
             from,
@@ -194,9 +196,11 @@ pub(super) fn connect<'a>(
             attrs,
         });
     }
+    drop(pins);
+    drop(names);
     let mut nets = Vec::<Net>::new();
     for i in 0..wires.len() {
-        let (relation, name, signal, width) = meta[i];
+        let (fresh, name, signal, width) = meta[i];
         let j = root(&mut parents, i);
         let idx = if let Some(idx) = wires[j].net {
             idx
@@ -222,8 +226,8 @@ pub(super) fn connect<'a>(
             ));
         }
         net.name = net.name.or(name);
-        for t in [wires[i].from, wires[i].to] {
-            if relation || pins.remove(&t).is_some() {
+        for (t, first) in [wires[i].from, wires[i].to].into_iter().zip(fresh) {
+            if first {
                 net.terminals.push(t)
             }
         }

@@ -440,3 +440,75 @@ fn detailed_quantum_gate_preserves_symbol_id_and_reference() {
         .unwrap();
     assert!(note.contains(r#"width="138.51999999999998""#));
 }
+
+#[test]
+fn draft_blocks_keep_the_comparison_budget() {
+    use std::fmt::Write;
+    let mut source = String::from("resistor:R0 #amber\n");
+    for i in 1..65 {
+        writeln!(
+            source,
+            "resistor:R{i} #amber\nR{}.out -> R{i}.in #blue [ortho]",
+            i - 1
+        )
+        .unwrap();
+    }
+    let mut options = Options::default();
+    options.limits.work = 65 * 64 / 2;
+    let doc = compile_with(&source, options).unwrap();
+    assert_eq!(doc.snapshot(), compile(&source).unwrap().snapshot());
+    options.limits.work -= 1;
+    let error = compile_with(&source, options).unwrap_err();
+    assert_eq!((error.code, error.line), (Code::Limit, 128));
+    assert_eq!(error.message, "draft comparison limit");
+}
+
+#[test]
+fn clearance_search_includes_both_neighboring_rows() {
+    for (a, b) in [(100, 99), (100, 100), (99, 100)] {
+        let src = format!(
+            "resistor:A at (107,{a}) #blue
+resistor:B at (200,{b}) #blue
+resistor:C at (100,300) #blue
+resistor:D at (400,300) #blue
+A.out -> C.out #blue [ortho]
+B.in -> D.in #blue [ortho]"
+        );
+        let error = compile(&src).unwrap_err();
+        assert_eq!((error.subcode, error.line), (Subcode::WireTooClose, 6));
+    }
+}
+
+#[test]
+fn overlapping_labels_choose_the_first_body_in_source_order() {
+    use std::fmt::Write;
+    for (x, y) in [(450, 150), (150, 450)] {
+        let mut src = format!(
+            "resistor:A at ({x},200) #blue
+resistor:B at ({y},200) #blue
+resistor:C \"A very very long value overlapping several components\" at (300,170) #blue\n"
+        );
+        for i in 0..25 {
+            writeln!(src, "resistor:Z{i} at (100,{}) #blue", 500 + i * 160).unwrap();
+        }
+        let hits = compile(&src).unwrap().check_label_overlaps();
+        let hit = hits
+            .iter()
+            .find(|h| h.component == 2 && h.label_role == "value")
+            .unwrap();
+        assert_eq!((hit.target_kind, hit.target_index), ("body", 0));
+        assert_eq!(hit.suggested_label_pos, Some("top"));
+    }
+}
+
+#[test]
+fn canonical_colors_keep_alpha_and_case_rules() {
+    for (src, kind, canonical) in [
+        ("#Amber", "token", "amber"),
+        ("#AbC", "css", "#abc"),
+        ("rgba(1, 2, 3, 0.5)", "css", "rgb(1 2 3 / 0.5)"),
+        ("hsl(180 40% 50% / 25%)", "css", "hsl(180 40% 50% / 25%)"),
+    ] {
+        assert_eq!(parse_color(src).unwrap(), (kind, canonical.to_owned()));
+    }
+}

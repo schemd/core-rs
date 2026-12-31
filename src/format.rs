@@ -9,54 +9,50 @@ pub fn format_number(n: f64) -> String {
     let _ = math::write_scaled(&mut s, (n * 1000. + 0.5).floor(), 1000, false);
     s
 }
-pub(crate) fn color_cow(s: &str) -> (&'static str, Cow<'_, str>) {
-    if !s.contains('(') && !s.bytes().any(|b| b.is_ascii_uppercase()) {
-        let v = s.trim_start_matches('#');
-        if s.starts_with('#') && v.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return ("css", Cow::Borrowed(s));
-        }
-        return (
-            if generated::COLORS.contains(&v) {
-                "token"
-            } else {
-                "alias"
-            },
-            Cow::Borrowed(v),
-        );
-    }
-    let (k, v) = color(s);
-    (k, Cow::Owned(v))
-}
-#[inline(never)]
-pub(crate) fn color(s: &str) -> (&'static str, String) {
+pub(crate) fn color_cow<'a>(s: &'a str) -> (&'static str, Cow<'a, str>) {
     if let Some((name, body)) = s.split_once('(') {
-        let mut v = body
+        let v = body
             .trim_end_matches(')')
             .split([',', '/', ' '])
             .map(str::trim)
             .filter(|s| !s.is_empty());
-        let channels = v.by_ref().take(3).collect::<Vec<_>>().join(" ");
-        return (
-            "css",
-            format!(
-                "{}({channels}{})",
-                name[..3].to_ascii_lowercase(),
-                v.next().map_or(String::new(), |a| format!(" / {a}"))
-            ),
-        );
+        let mut css = name[..3].to_ascii_lowercase();
+        css.push('(');
+        for (i, value) in v.take(4).enumerate() {
+            css.push_str(match i {
+                0 => "",
+                3 => " / ",
+                _ => " ",
+            });
+            css.push_str(value);
+        }
+        css.push(')');
+        return ("css", Cow::Owned(css));
     }
-    let v = s.trim_start_matches('#').to_ascii_lowercase();
+    let lower = |s: &'a str| {
+        if s.bytes().any(|b| b.is_ascii_uppercase()) {
+            Cow::Owned(s.to_ascii_lowercase())
+        } else {
+            Cow::Borrowed(s)
+        }
+    };
+    let v = s.trim_start_matches('#');
     if s.starts_with('#') && v.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return ("css", s.to_ascii_lowercase());
+        return ("css", lower(s));
     }
+    let v = lower(v);
     (
-        if generated::COLORS.contains(&v.as_str()) {
+        if generated::COLORS.contains(&v.as_ref()) {
             "token"
         } else {
             "alias"
         },
         v,
     )
+}
+pub(crate) fn color(s: &str) -> (&'static str, String) {
+    let (kind, value) = color_cow(s);
+    (kind, value.into_owned())
 }
 /// Validate and classify a color token as `("token" | "alias" | "css", canonical_value)`.
 pub fn parse_color(s: &str) -> Result<(&'static str, String)> {
@@ -182,11 +178,7 @@ impl<'a> Wire<'a> {
     /// Canonical curve name (`"line"`, `"ortho"`, or `"bezier"`).
     #[must_use]
     pub fn curve_name(&self) -> &'static str {
-        match self.curve {
-            Curve::Line => "line",
-            Curve::Ortho => "ortho",
-            Curve::Bezier => "bezier",
-        }
+        self.curve.as_str()
     }
 }
 impl Component<'_> {
@@ -399,12 +391,12 @@ impl Document<'_> {
             if let Some(o) = get(&c.attrs, "orientation") {
                 w!(&mut out, " orient={o}");
             }
-            let (k, v) = color(c.color);
+            let (k, v) = color_cow(c.color);
             w!(&mut out, " color={k}:{v}\n");
         }
         let ids = self.net_ids();
         for w in &self.wires {
-            let ((a, b), (k, v)) = (w.markers(), color(w.color));
+            let ((a, b), (k, v)) = (w.markers(), color_cow(w.color));
             w!(
                 &mut out,
                 "trace {}->{} curve={} markers={a}/{b} color={k}:{v}",
