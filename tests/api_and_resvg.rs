@@ -490,6 +490,7 @@ device:D "Service" at (180,150) #blue [width=160 height=100]
 package:P "Pkg" at (460,150) #blue [width=160 height=100]
 controlled:U at (720,150) #blue [targets=2 operator="X" orientation=down]
 cphase:C at (920,150) #blue
+controlled:S at (1090,150) #blue [targets=2 operator="SWAP" orientation=up]
 "#,
     )
     .unwrap();
@@ -500,7 +501,11 @@ cphase:C at (920,150) #blue
         assert!(svg.contains("M-80 -50H0v12H80V50H-80Z"));
         assert_eq!(svg.matches(">X</text>").count(), 2);
         assert_eq!(svg.matches(">P</text>").count(), 1);
+        assert_eq!(svg.matches(">SWAP</text>").count(), 2);
+        assert!(svg.contains(r#"transform="rotate(90)""#));
         assert!(svg.contains("M -42 9 H -7 M 7 9 H 42"));
+        assert!(svg.contains(r#"x="-6" y="9""#));
+        assert!(svg.contains("M -42 0 H -24 M 24 0 H 42"));
     }
 }
 

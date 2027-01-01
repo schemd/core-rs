@@ -352,13 +352,20 @@ fn component(
     } else {
         c.option("operator")
     } {
+        let vertical = c.turn % 2 == 1 && name.encode_utf16().nth(1).is_some();
+        if vertical {
+            out.write_str(r#"<g transform="rotate(90)">"#)?;
+        }
         for p in c.pins.iter().filter(|p| p.0.starts_with("target")) {
             let Point { x, y } = Point {
                 x: 0.,
                 y: f64::from(p.2) / 1000.,
             }
-            .rotate(c.turn);
+            .rotate(c.turn - u8::from(vertical));
             text_resvg(out, x, y + 3.5, "middle", 10., paint, name)?;
+        }
+        if vertical {
+            out.write_str("</g>")?;
         }
     }
     for l in c.text() {

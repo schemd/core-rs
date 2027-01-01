@@ -473,15 +473,20 @@ impl Component<'_> {
                 let mut text = String::new();
                 if !op.is_empty() {
                     let value = math(op);
-                    text.push_str("<g @3>");
+                    let vertical = self.turn % 2 == 1 && op.encode_utf16().nth(1).is_some();
+                    text.push_str(if vertical {
+                        r#"<g @3 transform="rotate(90)">"#
+                    } else {
+                        "<g @3>"
+                    });
                     for target in self.pins.iter().filter(|p| p.0.starts_with("target")) {
                         let Point { x, y } = Point {
                             x: 0.,
                             y: target.2 as f64 / 1000.,
                         }
-                        .rotate(self.turn);
+                        .rotate(self.turn - u8::from(vertical));
                         write!(&mut text,r#"<text class="schematic-gate-symbol" {TEXT} x="{}" y="{}" text-anchor="middle" font-size="10""#,N(x),N(y+3.5)).unwrap();
-                        write_fit_text(&mut text, op, 10., 11.);
+                        write_fit_text(&mut text, op, 10., 44.);
                         write!(&mut text, ">{value}</text>").unwrap();
                     }
                     text.push_str("</g>");
@@ -570,6 +575,11 @@ impl Component<'_> {
         };
         let line = |d: String| format!(r#"<path{paint} d="{d}" />"#);
         let label = |y: f64, size: u8, weight: &str| {
+            let x = if matches!(self.kind, "node" | "device" | "execution") {
+                -6
+            } else {
+                0
+            };
             let name = if color.is_some() {
                 content(
                     if self.label.is_empty() {
@@ -583,7 +593,7 @@ impl Component<'_> {
                 "VAL".into()
             };
             format!(
-                r#"<text class="schematic-uml-text" {ink} x="0" y="{}" text-anchor="middle" font-size="{size}"{weight}>{name}</text>"#,
+                r#"<text class="schematic-uml-text" {ink} x="{x}" y="{}" text-anchor="middle" font-size="{size}"{weight}>{name}</text>"#,
                 N(y)
             )
         };
@@ -670,7 +680,7 @@ impl Component<'_> {
                 return line(format!(
                     "M{l} {h}l12-10H{r}V{}l-12 10H{l}Z M{l} {h}H{a}V{b}M{a} {h}l12-10",
                     N(y - 10.)
-                )) + &label(4., 12, "");
+                )) + &label(9., 12, "");
             }
             "activation" => return shape("", y * 2., ""),
             "fragment" | "interaction" => {

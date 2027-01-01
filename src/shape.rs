@@ -180,18 +180,9 @@ impl Component<'_> {
             .map(|p| f64::from(p.2) / 1000.)
             .enumerate()
             .collect();
-        if let ("cnot", [(_, a), (_, b)]) = (self.kind, &order[..]) {
-            let (an, bn) = (N(*a), N(*b));
-            s.path(format_args!(
-                "M -42 {an} H 42 M -42 {bn} H 42 M 0 {an} V {bn} M -7 {bn} H 7 M 0 {} V {}",
-                N(b - 7.),
-                N(b + 7.)
-            ));
-            s.circle(pen.solid, 0., *a, 4);
-            s.circle(pen.line, 0., *b, 10);
-            return "cnot".into();
-        }
-        let nc = self.count("controls");
+        let cnot = self.kind == "cnot";
+        let nc = if cnot { 1 } else { self.count("controls") };
+        let half = if self.kind == "controlled" { 24 } else { 7 };
         let control = self.option("control").unwrap_or("");
         let boxed = matches!(self.kind, "controlled" | "cphase");
         if self.fitted {
@@ -201,8 +192,9 @@ impl Component<'_> {
         let mut low = top;
         write!(s.0, r#"<path{} d=""#, pen.line).unwrap();
         for (j, &(i, y)) in order.iter().enumerate() {
+            let height = if i < nc { 5. } else { 7. };
             let gap = if boxed {
-                if i < nc { 5 } else { 7 }
+                if i < nc { 5 } else { half }
             } else if self.kind == "delay" {
                 12
             } else {
@@ -214,9 +206,9 @@ impl Component<'_> {
             }
             s.0.push_str("42");
             if boxed && j > 0 {
-                write!(s.0, "M0 {}V{}", N(low), N(y - gap as f64)).unwrap();
+                write!(s.0, "M0 {}V{}", N(low), N(y - height)).unwrap();
             }
-            low = if boxed { y + gap as f64 } else { y };
+            low = if boxed { y + height } else { y };
         }
         s.0.push('"');
         s.0.push_str(pen.end);
@@ -247,10 +239,10 @@ impl Component<'_> {
                         ("swap", ..) => s.path(format_args!("M-6 {}l12 12m0-12l-12 12", N(y - 6.))),
                         (_, true, "negative") => s.circle(pen.line, 0., y, 5),
                         (_, true, "classical") => s.rect(pen.solid, [-5., y - 5., 10., 10.], ""),
-                        (_, true, _) if boxed => s.circle(pen.solid, 0., y, 5),
-                        ("cz", ..) | (_, true, _) => s.circle(pen.solid, 0., y, 4),
+                        ("cz", ..) | (_, true, _) => s.circle(pen.solid, 0., y, 5),
                         ("controlled" | "cphase", ..) => {
-                            s.rect(pen.line, [-7., y - 7., 14., 14.], r#" rx="2""#)
+                            let w = f64::from(half);
+                            s.rect(pen.line, [-w, y - 7., 2. * w, 14.], r#" rx="2""#)
                         }
                         _ => {
                             s.circle(pen.line, 0., y, 7);
@@ -259,6 +251,9 @@ impl Component<'_> {
                     }
                 }
             }
+        }
+        if cnot {
+            return "cnot".into();
         }
         format!(
             "quantum-{}-{control}-{nc}-{}-{}",
