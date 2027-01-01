@@ -288,7 +288,27 @@ fn component(
     if c.turn != 0 {
         write!(out, r#"<g transform="rotate({})">"#, u16::from(c.turn) * 90)?;
     }
-    if c.family == Family::Uml && c.has("width") {
+    if c.kind == "note" && matches!(c.pins, Cow::Owned(_)) {
+        // Standalone notes retain the unrounded width of the measured label.
+        let Point { x, y } = c.half;
+        write!(
+            out,
+            r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"/>"#,
+            R(-x),
+            R(-y),
+            R(x * 2.),
+            R(y * 2.)
+        )?;
+        text_resvg(
+            out,
+            0.,
+            20. - y,
+            "middle",
+            12.,
+            paint,
+            if c.label.is_empty() { c.id } else { c.label },
+        )?;
+    } else if c.family == Family::Uml && c.has("width") {
         out.write_str(&c.uml(Some(paint)))?;
     } else if c.kind == "ic" {
         chip(out, c, paint)?;

@@ -511,6 +511,7 @@ fn sized_uml_uses_literal_labels_and_numeric_script_offsets_in_resvg() {
         r#"
 class:C "VAL & X_1" at (200,150) #blue [width=180 attributes="a_2" operations="f()"]
 node:N "Box" at (500,150) #blue
+note:T "Memo" at (680,150) #blue
 "#,
     )
     .unwrap();
@@ -520,6 +521,7 @@ node:N "Box" at (500,150) #blue
     assert!(svg.contains(">a<tspan"));
     assert!(svg.contains(">f()</text>"));
     assert!(svg.contains(">Box</text>"));
+    assert!(svg.contains("M -48 -32 H 34 L 48 -18 V 32"));
     assert!(!svg.contains("@3"));
 }
 
