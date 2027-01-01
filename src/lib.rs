@@ -1,6 +1,6 @@
 #![warn(missing_docs)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
-//! Zero-dependency Rust compiler for [schemd](https://github.com/schemd/core) diagrams, based on `@schemd/core` 1.11.1.
+//! Zero-dependency Rust compiler for [schemd](https://github.com/schemd/core) diagrams, based on `@schemd/core` 1.12.0.
 //!
 //! ```
 //! let diagram = schemd_core::compile(r#"resistor:R1 "10 k\Omega" at (120,120) #amber"#)?;

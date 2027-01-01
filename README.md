@@ -6,7 +6,7 @@ Compile [schemd](https://github.com/schemd/core) diagrams in Rust from the DSL o
 
 ## Features
 
-- All 115 component kinds from `@schemd/core` 1.11.1, including IEC gates, resistors, fixed inductors and four-terminal transformers.
+- All 115 component kinds from `@schemd/core` 1.12.0, including IEC gates, resistors, fixed inductors and four-terminal transformers.
 - All eight transistor types draw a circle by default. Use `[type=nmos enclosure=none]` or `.enclosure(TransistorEnclosure::None)` to omit it. The pins stay in place.
 - Parameterized subcircuits, relative and draft placement, `fit=wires`, orthogonal routing, bridges, junctions and directed voltage and current references.
 - Netlist audits, descriptions, snapshots, canonical formatting, source edits and full-mode SVG recovery (`parse_schematic_svg`).

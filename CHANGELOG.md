@@ -4,9 +4,9 @@ All notable changes to `schemd-core` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-31
 
-This version follows `@schemd/core` `1.11.1` and the label fix that was merged after it ([schemd/core#54](https://github.com/schemd/core/pull/54)).
+This release follows `@schemd/core` `1.12.0`.
 
 ### Added
 
