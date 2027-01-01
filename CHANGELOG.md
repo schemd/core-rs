@@ -4,6 +4,18 @@ All notable changes to `schemd-core` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+This version follows `@schemd/core` `1.11.1` and the label fix that was merged after it ([schemd/core#54](https://github.com/schemd/core/pull/54)).
+
+### Fixed
+
+- The label of a `voltage` or `current` above its arrow moves up when it has a subscript, and one below its arrow moves down when it has a superscript. Before, the `1` of `I_1` lay on the arrowhead.
+  - Labels without such a script keep their position, and so do all labels beside a vertical arrow. The netlist and the wires are the same.
+  - With automatic bounds the sheet can grow by a few units. On a full sheet with fixed `bounds`, the label can now cross the edge, which is an error. Choose another `side` or a larger sheet.
+- `check_annotation_overlaps` reports a wire between such a label and its arrow, and `side=auto` avoids it. On a crowded sheet the reference can take another place.
+- Labels that are not well formed, such as `I_\rm{1` and `I_{_}`, are read as in `@schemd/core`. Offsets of deeply nested scripts round as they do there.
+
 ## [0.4.1] - 2026-12-31
 
 This release makes the compiler faster and smaller. The public API is the same as in `0.4.0`.

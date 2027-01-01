@@ -344,6 +344,187 @@ fn overlaps_name_the_covered_element() {
     assert!(hits.iter().any(|h| h.target_index == 1), "{hits:?}");
 }
 
+/// The baseline of a label from the stroke. An arrowhead is 4 units high on each side.
+#[test]
+fn scripts_clear_the_arrow() {
+    use AnnotationSide::{Bottom, Top};
+    for (label, side, baseline) in [
+        // Scripts that point away from the stroke, and labels without scripts, stay where they were.
+        ("I", Top, -7.),
+        ("I", Bottom, 15.),
+        ("I^2", Top, -7.),
+        ("I_1", Bottom, 15.),
+        // The others move out, further when a script has a script of its own.
+        ("I_1", Top, -11.9),
+        ("I_{a_b}", Top, -15.33),
+        ("I^2", Bottom, 18.85),
+        ("x^{a^b}", Bottom, 21.545),
+        ("I_1^2", Top, -11.9),
+        ("I_1^2", Bottom, 18.85),
+        // An escaped character is text, and so is a brace that is never closed.
+        (r"I\_1", Top, -7.),
+        (r"I\^2", Bottom, 15.),
+        (r"I_\rm{1", Top, -7.),
+    ] {
+        for mark in ["current \"L\" along", "voltage \"L\" across"] {
+            let source = format!(
+                "resistor:R1 at (100,200) #amber\nresistor:R2 at (400,200) #amber\nR1.out -> R2.in #slate [line]\n{} R1.out -> R2.in [side={side}]",
+                mark.replace('L', label)
+            );
+            let doc = compile(&source).unwrap();
+            let m = &doc.annotations()[0].mark;
+            assert_eq!(milli(m.label.y - m.start.y), baseline, "{source}");
+        }
+        // Beside a vertical stroke the text does not reach the arrow.
+        for (beside, x) in [("right", 8.), ("left", -8.)] {
+            let turned = format!(
+                "resistor:R1 at (200,100) #amber [orientation=down]\nresistor:R2 at (200,400) #amber [orientation=down]\nR1.out -> R2.in #slate [line]\ncurrent \"{label}\" along R1.out -> R2.in [side={beside}]"
+            );
+            let doc = compile(&turned).unwrap();
+            let m = &doc.annotations()[0].mark;
+            assert_eq!(milli(m.label.x - m.start.x), x);
+            assert_eq!(milli(m.label.y - (m.start.y + m.end.y) / 2.), 4.);
+        }
+    }
+}
+
+/// The expected positions in the next three tests are those of `@schemd/core`.
+#[test]
+fn scripts_add_to_the_slope_of_the_arrow() {
+    for (label, side, y) in [
+        ("I", "top", 228.898),
+        ("I_1", "top", 223.),
+        ("I^2", "top", 227.9),
+        ("I", "bottom", 279.102),
+        ("I_1", "bottom", 280.1),
+        ("I^2", "bottom", 283.95),
+    ] {
+        let source = format!(
+            "resistor:R1 at (100,200) #amber\nresistor:R2 at (400,300) #amber\nR1.out -> R2.in #slate [line]\ncurrent \"{label}\" along R1.out -> R2.in [side={side}]"
+        );
+        let doc = compile(&source).unwrap();
+        assert_eq!(milli(doc.annotations()[0].mark.label.y), y, "{source}");
+    }
+}
+
+#[test]
+fn scripts_move_a_label_only_outside_the_signs() {
+    for (label, side, y) in [
+        // Between the signs nothing lies under the text.
+        ("V_1", "top", 154.),
+        ("V^2", "bottom", 232.),
+        // A label too wide for the gap sits outside it.
+        ("VVVVVVVV", "top", 141.),
+        ("VVVVVVV_1", "top", 136.1),
+        ("VVVVVVV^1", "top", 141.),
+        ("VVVVVVVV", "bottom", 245.),
+        ("VVVVVVV_1", "bottom", 245.),
+        ("VVVVVVV^1", "bottom", 248.85),
+    ] {
+        let source = format!(
+            "resistor:R1 at (200,200) #amber\nvoltage \"{label}\" across R1.in -> R1.out [style=signs side={side}]"
+        );
+        let doc = compile(&source).unwrap();
+        assert_eq!(milli(doc.annotations()[0].mark.label.y), y, "{source}");
+    }
+}
+
+#[test]
+fn references_with_scripts_share_a_side() {
+    let source = "resistor:R1 at (100,200) #amber
+resistor:R2 at (400,200) #amber
+R1.out -> R2.in #slate [line]
+current \"I_1\" along R1.out -> R2.in [side=top pos=before]
+current \"I_2\" along R1.out -> R2.in [side=top]
+current \"I^3\" along R1.out -> R2.in [side=bottom]
+voltage \"V_1\" across R1.out -> R2.in [side=top]
+current along R1.out -> R2.in [side=top pos=after]";
+    let doc = compile(source).unwrap();
+    let marks: Vec<_> = doc
+        .annotations()
+        .iter()
+        .map(|a| (milli(a.mark.start.y), milli(a.mark.label.y)))
+        .collect();
+    assert_eq!(
+        marks[..4],
+        [(188., 176.1), (188., 176.1), (212., 230.85), (152., 140.1)]
+    );
+    // Without a label only the arrow takes space.
+    assert_eq!(marks[4].0, 188.);
+    assert!(doc.check_annotation_overlaps().is_empty());
+}
+
+#[test]
+fn a_script_can_push_a_label_off_a_fixed_sheet() {
+    for (label, height) in [("I", 131), ("I^2", 135)] {
+        let source = format!(
+            "junction:J1 at (100,100) #slate\njunction:J2 at (400,100) #slate\nJ1.node -> J2.node #slate [line]\ncurrent \"{label}\" along J1.node -> J2.node [side=bottom]"
+        );
+        let sheet = |height| Options {
+            bounds: Some((500, height)),
+            ..Options::default()
+        };
+        assert!(compile_with(&source, sheet(height)).is_ok(), "{label}");
+        let e = compile_with(&source, sheet(height - 1)).unwrap_err();
+        assert_eq!((e.code, e.line), (Code::Geometry, 4), "{label}");
+    }
+}
+
+/// Labels that are not well formed, read as `@schemd/core` reads them.
+#[test]
+fn malformed_scripts_are_read_as_in_core() {
+    let runs = |s: &str| {
+        parse_math_label(s)
+            .into_iter()
+            .map(|p| (p.value, milli(p.shift)))
+            .collect::<Vec<_>>()
+    };
+    let text = |s: &str, shift| (s.to_string(), shift);
+    for open in [r"I_\rm{1", r"I^\text{1", r"I_\mathrm{1"] {
+        assert_eq!(runs(open), [text("I{1", 0.)], "{open}");
+    }
+    assert_eq!(runs(r"I_\rm{1}"), [text("I", 0.), text("1", 0.35)]);
+    assert_eq!(
+        runs("I_{_}x"),
+        [text("I", 0.), text("}", 0.595), text("x", 0.35)]
+    );
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn nested_script_offsets_round_as_in_core() {
+    let svg = render_math_label("I_{a_{b_{c_d}}}");
+    assert!(
+        svg.ends_with(r#"<tspan dy="-0.8865em" font-size="100%"></tspan>"#),
+        "{svg}"
+    );
+}
+
+#[test]
+fn a_wire_between_a_label_and_its_arrow_is_noticed() {
+    use AnnotationSide::{Bottom, Top};
+    for (label, side, free, y) in [
+        ("I_1", Top, Bottom, 181),
+        ("I_{a_b}", Top, Bottom, 178),
+        ("I^2", Bottom, Top, 219),
+        ("x^{a^b}", Bottom, Top, 222),
+    ] {
+        let source = format!(
+            "resistor:R1 at (100,200) #amber\nresistor:R2 at (600,200) #amber\njunction:J1 at (250,{y}) #slate\njunction:J2 at (450,{y}) #slate\nR1.out -> R2.in #slate [line]\nJ1.node -> J2.node #slate [line]\ncurrent \"{label}\" along R1.out -> R2.in"
+        );
+        let fixed = format!("{source} [side={side}]");
+        let doc = compile(&fixed).unwrap();
+        let [hit] = &doc.check_annotation_overlaps()[..] else {
+            panic!("one overlap: {fixed}")
+        };
+        assert_eq!((hit.target_kind, hit.target_index), ("wire", 1));
+        // An automatic side takes the free one.
+        let doc = compile(&source).unwrap();
+        assert_eq!(doc.annotations()[0].mark.side, free);
+        assert!(doc.check_annotation_overlaps().is_empty());
+    }
+}
+
 #[cfg(feature = "svg")]
 #[test]
 fn drawings_carry_references_through_recovery() {

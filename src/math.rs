@@ -74,7 +74,7 @@ pub fn parse_math_label(s: &str) -> Vec<Segment> {
     let mut i = 0;
     while i < s.len() {
         let &(end, mut kind, mut scale, mut shift) = contexts.last().unwrap();
-        if i >= end {
+        if i == end {
             contexts.pop();
             continue;
         }
@@ -91,7 +91,7 @@ pub fn parse_math_label(s: &str) -> Vec<Segment> {
             continue;
         }
         let script = matches!(b, b'^' | b'_')
-            && i + 1 < end
+            && i + 1 < s.len()
             && (!at.starts_with("_{") && !at.starts_with("^{") || paired(i + 1).is_some());
         if script {
             let sub = b == b'_';
@@ -109,7 +109,8 @@ pub fn parse_math_label(s: &str) -> Vec<Segment> {
                 if t.is_empty() {
                     i += n;
                     at = &s[i..];
-                    if !at.starts_with('{') {
+                    // An unclosed brace is text on the baseline, not a script.
+                    if !at.starts_with('{') || paired(i).is_none() {
                         continue;
                     }
                 }
@@ -363,6 +364,17 @@ impl fmt::Display for Raw {
     }
 }
 
+// Rounds like `toFixed(4)`: at a half, the part the product lost decides.
+#[cfg(feature = "svg")]
+fn ems(v: f64) -> f64 {
+    let n = v * 1e4;
+    if n.fract().abs() == 0.5 && v.mul_add(1e4, -n) * n < 0. {
+        n.trunc()
+    } else {
+        n.round()
+    }
+}
+
 #[cfg(feature = "svg")]
 pub(crate) fn spans(out: &mut impl fmt::Write, s: &str) -> fmt::Result {
     if !special(s) {
@@ -375,12 +387,7 @@ pub(crate) fn spans(out: &mut impl fmt::Write, s: &str) -> fmt::Result {
     let mut prev = 0.;
     for seg in parts {
         out.write_str(r#"<tspan dy=""#)?;
-        write_scaled(
-            out,
-            (((seg.shift - prev) / seg.scale) * 1e4).round(),
-            10000,
-            false,
-        )?;
+        write_scaled(out, ems((seg.shift - prev) / seg.scale), 10000, false)?;
         out.write_str(r#"em" font-size=""#)?;
         write_scaled(out, (seg.scale * 1e4).round(), 100, false)?;
         out.write_str(r#"%">"#)?;
@@ -390,7 +397,7 @@ pub(crate) fn spans(out: &mut impl fmt::Write, s: &str) -> fmt::Result {
     }
     if prev != 0. {
         out.write_str(r#"<tspan dy=""#)?;
-        write_scaled(out, (-prev * 1e4).round(), 10000, false)?;
+        write_scaled(out, ems(-prev), 10000, false)?;
         out.write_str(r#"em" font-size="100%"></tspan>"#)?;
     }
     Ok(())
