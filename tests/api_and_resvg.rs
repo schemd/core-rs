@@ -480,3 +480,225 @@ fn adversarial_inputs_never_panic() {
         }
     }
 }
+
+#[cfg(feature = "svg")]
+#[test]
+fn resized_uml_faces_and_quantum_targets_keep_their_geometry() {
+    let doc = compile(
+        r#"
+device:D "Service" at (180,150) #blue [width=160 height=100]
+package:P "Pkg" at (460,150) #blue [width=160 height=100]
+controlled:U at (720,150) #blue [targets=2 operator="X" orientation=down]
+cphase:C at (920,150) #blue
+controlled:S at (1090,150) #blue [targets=2 operator="SWAP" orientation=up]
+"#,
+    )
+    .unwrap();
+    let compact = doc.to_resvg_svg(Palette::Light).unwrap();
+    assert_strict_resvg_invariants(&compact);
+    for svg in [compact, doc.to_svg().unwrap()] {
+        assert!(svg.contains("M-80 -40l12-10H80V40l-12 10H-80Z"));
+        assert!(svg.contains("M-80 -50H0v12H80V50H-80Z"));
+        assert_eq!(svg.matches(">X</text>").count(), 2);
+        assert_eq!(svg.matches(">P</text>").count(), 1);
+        assert_eq!(svg.matches(">SWAP</text>").count(), 2);
+        assert!(svg.contains(r#"transform="rotate(90)""#));
+        assert!(svg.contains("M -42 9 H -7 M 7 9 H 42"));
+        assert!(svg.contains(r#"x="-6" y="9""#));
+        assert!(svg.contains("M -42 0 H -24 M 24 0 H 42"));
+    }
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn sized_uml_uses_literal_labels_and_numeric_script_offsets_in_resvg() {
+    let doc = compile(
+        r#"
+class:C "VAL & X_1" at (200,150) #blue [width=180 attributes="a_2" operations="f()"]
+node:N "Box" at (500,150) #blue
+note:T "Memo" at (680,150) #blue
+"#,
+    )
+    .unwrap();
+    let svg = doc.to_resvg_svg(Palette::Dark).unwrap();
+    assert_strict_resvg_invariants(&svg);
+    assert!(svg.contains(">VAL &amp; X<tspan"));
+    assert!(svg.contains(">a<tspan"));
+    assert!(svg.contains(">f()</text>"));
+    assert!(svg.contains(">Box</text>"));
+    assert!(svg.contains("M -48 -32 H 34 L 48 -18 V 32"));
+    assert!(!svg.contains("@3"));
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn fitted_control_between_two_targets_keeps_both_operators() {
+    let doc = compile(
+        r#"
+prepare:A at (80, 200) #blue
+prepare:B at (80, 300) #blue
+prepare:C at (80, 100) #blue
+controlled:G at (300, 200) #purple [fit=wires targets=2 operator="Ry" control=negative]
+A.out -> G.in1 #blue [ortho]
+B.out -> G.in2 #blue [ortho]
+C.out -> G.in3 #blue [ortho]
+"#,
+    )
+    .unwrap();
+    for svg in [
+        doc.to_resvg_svg(Palette::Light).unwrap(),
+        doc.to_svg().unwrap(),
+    ] {
+        assert!(svg.contains("M0 -93V-5"));
+        assert!(svg.contains("M0 5V93"));
+        assert!(svg.contains(r#"x="0" y="-96.5""#));
+        assert!(svg.contains(r#"x="0" y="103.5""#));
+        assert_eq!(svg.matches(">Ry</text>").count(), 2);
+    }
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn transistors_can_omit_only_their_circle() {
+    const RING: &str = r#"r="30""#;
+    let circles = |svg: &str| svg.matches(RING).count();
+    for name in TransistorType::ALL.iter().map(|t| t.as_str()) {
+        for orientation in ["right", "down", "left", "up"] {
+            let source = |option: &str| {
+                format!(
+                    "transistor:Q at (200,200) #blue [type={name}{option} orientation={orientation}]\n\
+                     testpoint:T at (400,330) #blue\nQ.e -> T.node #blue [ortho]"
+                )
+            };
+            let (normal, circle, bare) = (
+                source(""),
+                source(" enclosure=circle"),
+                source(" enclosure=none"),
+            );
+            let [normal, circle, bare] = [&normal, &circle, &bare].map(|s| compile(s).unwrap());
+            assert_eq!(circle.to_svg().unwrap(), normal.to_svg().unwrap());
+            assert_eq!(circle.document_json(), normal.document_json());
+            assert!(!normal.document_json().contains("enclosure"));
+            assert!(bare.document_json().contains(r#""enclosure":"none""#));
+
+            let resvg = |d: &Document<'_>| d.to_resvg_svg(Palette::Light).unwrap();
+            assert_eq!(
+                (
+                    circles(&normal.to_svg().unwrap()),
+                    circles(&bare.to_svg().unwrap())
+                ),
+                (1, 0)
+            );
+            assert_eq!((circles(&resvg(&normal)), circles(&resvg(&bare))), (1, 0));
+            assert_strict_resvg_invariants(&resvg(&bare));
+
+            let (a, b) = (&normal.components()[0], &bare.components()[0]);
+            for pin in ["b", "c", "e"] {
+                assert_eq!(a.port(pin), b.port(pin), "{name} {orientation} {pin}");
+            }
+            assert_eq!(normal.wires()[0].points, bare.wires()[0].points);
+            assert!(
+                !circle.components()[0]
+                    .declaration(Standard::Ieee)
+                    .contains("enclosure")
+            );
+            let declaration = b.declaration(Standard::Ieee);
+            assert!(declaration.contains("enclosure=none"), "{declaration}");
+            compile(&declaration).unwrap();
+        }
+    }
+    assert!(compile("transistor:Q at (200,200) #blue [enclosure=square]").is_err());
+    assert!(compile("diode:D at (200,200) #blue [enclosure=none]").is_err());
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn the_builder_and_one_sheet_accept_both_enclosures() {
+    let builder = SchematicBuilder::new()
+        .transistor("Q1", |c| {
+            c.at(120.0, 120.0)
+                .color(SemanticColor::Blue)
+                .transistor_type(TransistorType::Nmos)
+                .enclosure(TransistorEnclosure::None)
+        })
+        .transistor("Q2", |c| {
+            c.at(320.0, 120.0)
+                .color(SemanticColor::Blue)
+                .transistor_type(TransistorType::Nmos)
+        });
+    let source = builder.to_dsl();
+    assert!(source.contains("enclosure=none"), "{source}");
+    let doc = compile(&source).unwrap();
+    let svg = doc.render(RenderOptions::default()).unwrap();
+    assert_eq!(svg.matches(r#"r="30""#).count(), 1);
+    for key in [
+        r#"symbol-transistor-nmos">"#,
+        r#"symbol-transistor-nmos-none">"#,
+    ] {
+        assert_eq!(svg.matches(key).count(), 1, "{key}");
+    }
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn symbol_text_takes_its_colour_from_a_group() {
+    let doc = compile(
+        "and:G at (100,100) #blue [standard=iec]\nmeter:M at (250,100) #amber [type=voltmeter]\n\
+         mux:X at (400,100) #cyan\ncontrolled:U at (550,100) #purple [operator=\"Ry\"]",
+    )
+    .unwrap();
+    let svg = doc.render(RenderOptions::default()).unwrap();
+    assert_eq!(
+        svg.matches(r#"<text class="schematic-gate-symbol""#)
+            .count(),
+        4
+    );
+    for text in svg.split("<text ").skip(1) {
+        let tag = text.split('>').next().unwrap();
+        assert!(!tag.contains("schematic-token"), "{tag}");
+    }
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn one_glyph_operators_stay_upright_and_one_wire_marks_keep_their_height() {
+    let both = |source: &str| {
+        let doc = compile(source).unwrap();
+        [
+            doc.render(RenderOptions::default()).unwrap(),
+            doc.to_resvg_svg(Palette::Light).unwrap(),
+        ]
+    };
+    for orientation in ["down", "up"] {
+        for (name, turned) in [
+            ("X", false),
+            ("θ", false),
+            (r"\theta", false),
+            ("𝑈", false),
+            ("U^2", true),
+            ("Ry", true),
+        ] {
+            let source = format!(
+                "controlled:G at (200,200) #blue [operator=\"{name}\" orientation={orientation}]"
+            );
+            for svg in both(&source) {
+                assert_eq!(
+                    svg.contains(r#"transform="rotate(90)"><text"#),
+                    turned,
+                    "{name} {orientation}"
+                );
+            }
+        }
+    }
+    for (kind, mark) in [("delay", r#"height="30""#), ("barrier", "M 0 -16 V 16")] {
+        for fit in ["", " fit=wires"] {
+            let source = format!(
+                "testpoint:A at (60,200) #blue\n{kind}:D at (200,200) #blue [wires=1{fit}]\n\
+                 A.node -> D.in1 #blue [ortho]"
+            );
+            for svg in both(&source) {
+                assert!(svg.contains(mark), "{kind}{fit}: {svg}");
+            }
+        }
+    }
+}

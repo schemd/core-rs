@@ -119,7 +119,10 @@ impl Component<'_> {
                 field(out, "standard", raw("standard"))?;
             }
             "ground" => field(out, "groundStyle", c.option("style"))?,
-            "transistor" => field(out, "transistorType", ty)?,
+            "transistor" => {
+                field(out, "transistorType", ty)?;
+                field(out, "enclosure", raw("enclosure").filter(|v| *v == "none"))?;
+            }
             "diode" => field(out, "diodeType", ty)?,
             "transformer" => {
                 field(out, "core", c.option("core"))?;

@@ -34,7 +34,7 @@ pub use ast::{
     GroundStyle, InductorType, LabelPosition, Marker, Orientation, Placement, PlacementKind,
     PlacementRelation, ResistorType, SchematicAst, SemanticColor, SignalKind, SourceType, Stroke,
     SubcircuitDecl, SubcircuitInstance, SwitchType, TransformerCore, TransformerDots,
-    TransistorType, UmlRelation,
+    TransistorEnclosure, TransistorType, UmlRelation,
 };
 pub use builder::{
     ComponentBuilder, CurrentBuilder, InstanceBuilder, SchematicBuilder, SubcircuitBuilder,

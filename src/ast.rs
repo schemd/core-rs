@@ -221,6 +221,12 @@ table_enum! {
 }
 
 table_enum! {
+    /// Transistor outline (`enclosure=...`).
+    #[non_exhaustive]
+    pub enum TransistorEnclosure (generated::TRANSISTOR_ENCLOSURES) { Circle, None }
+}
+
+table_enum! {
     /// Source variants (`type=...`).
     #[non_exhaustive]
     pub enum SourceType (generated::SOURCE_TYPES) {

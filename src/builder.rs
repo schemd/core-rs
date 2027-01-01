@@ -360,6 +360,7 @@ impl ComponentBuilder {
         dots: TransformerDots => "dots";
         diode_type: DiodeType => "type";
         transistor_type: TransistorType => "type";
+        enclosure: TransistorEnclosure => "enclosure";
         source_type: SourceType => "type";
         switch_type: SwitchType => "type";
         ground_style: GroundStyle => "style";
