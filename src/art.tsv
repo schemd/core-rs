@@ -77,10 +77,10 @@ amplifier-comparator	~AM -48 -13 H -30 M -48 13 H -30 M -30 -30 L 30 0 -30 30 Z 
 amplifier-instrumentation	~AM -48 -13 H -30 M -48 13 H -30 M -30 -30 L 30 0 -30 30 Z M 30 0 H 48 M 0 -36 V -15 M 0 15 V 36 M -25 -17 H -17 M -21 -21 V -13 M -25 13 H -17~H	
 resonator-crystal	~AM -42 0 H -12 M -12 -18 V 18 M 12 -18 V 18 M 12 0 H 42~H~D-7~I-14~K14~J28~H	
 resonator-ceramic	~AM -42 0 H -12 M -12 -18 V 18 M 12 -18 V 18 M 12 0 H 42~H~D-7~I-14~K14~J28~H	
-meter-voltmeter	~AM-42 0H-24M24 0H42~H~C0~N0~O24~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I5~G14">V~L
-meter-ammeter	~AM-42 0H-24M24 0H42~H~C0~N0~O24~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I5~G14">A~L
+meter-voltmeter	~AM-42 0H-24M24 0H42~H~C0~N0~O24~H	~M~Egate-symbol~F0~I5~G14">V~L</g>
+meter-ammeter	~AM-42 0H-24M24 0H42~H~C0~N0~O24~H	~M~Egate-symbol~F0~I5~G14">A~L</g>
 load-lamp	~AM-42 0H-24M24 0H42M -15 -15 L 15 15 M 15 -15 L -15 15~H~C0~N0~O24~H	
-load-motor	~AM-42 0H-24M24 0H42~H~C0~N0~O24~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I5~G14">M~L
+load-motor	~AM-42 0H-24M24 0H42~H~C0~N0~O24~H	~M~Egate-symbol~F0~I5~G14">M~L</g>
 load-speaker	~AM-42 0H-24M24 0H42M -12 -9 H -3 L 8 -19 V 19 L -3 9 H -12 Z M 13 -10 Q 22 0 13 10~H~C0~N0~O24~H	
 load-buzzer	~AM-42 0H-24M24 0H42M -12 -9 H -3 L 8 -18 V 18 L -3 9 H -12 Z M 13 -8 L 20 -14 M 15 0 H 24 M 13 8 L 20 14~H~C0~N0~O24~H	
 		
@@ -102,28 +102,28 @@ digital-buffer-tristate-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 24
 digital-buffer-tristate-inverter-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 32 0 H 44~H~C28~N0~O4~H~AM 0 42 V 10.154~H	
 digital-buffer-schmitt-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 24 0 H 44 M-20 7H-6V-7H2M-14 7V-7H-6~H	
 digital-buffer-schmitt-inverter-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 32 0 H 44 M-20 7H-6V-7H2M-14 7V-7H-6~H~C28~N0~O4~H	
-digital-logic-high-0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">1~L
-digital-logic-low-0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">0~L
-digital-logic-unknown-0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">X~L
-digital-logic-high-z-0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">Z~L
-digital-clock--0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">CLK~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">SR-LATCH~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">D-LATCH~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">D~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">JK~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">T~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">MUX~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">DEMUX~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">ENC~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">DEC~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">REG~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">CTR~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">HA~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">FA~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">CMP~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">TAP~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">SPLITTER~L
-		~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">JOINER~L
+digital-logic-high-0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~M~Egate-symbol~F0~I4~G11">1~L</g>
+digital-logic-low-0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~M~Egate-symbol~F0~I4~G11">0~L</g>
+digital-logic-unknown-0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~M~Egate-symbol~F0~I4~G11">X~L</g>
+digital-logic-high-z-0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~M~Egate-symbol~F0~I4~G11">Z~L</g>
+digital-clock--0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~M~Egate-symbol~F0~I4~G11">CLK~L</g>
+		~M~Egate-symbol~F0~I4~G11">SR-LATCH~L</g>
+		~M~Egate-symbol~F0~I4~G11">D-LATCH~L</g>
+		~M~Egate-symbol~F0~I4~G11">D~L</g>
+		~M~Egate-symbol~F0~I4~G11">JK~L</g>
+		~M~Egate-symbol~F0~I4~G11">T~L</g>
+		~M~Egate-symbol~F0~I4~G11">MUX~L</g>
+		~M~Egate-symbol~F0~I4~G11">DEMUX~L</g>
+		~M~Egate-symbol~F0~I4~G11">ENC~L</g>
+		~M~Egate-symbol~F0~I4~G11">DEC~L</g>
+		~M~Egate-symbol~F0~I4~G11">REG~L</g>
+		~M~Egate-symbol~F0~I4~G11">CTR~L</g>
+		~M~Egate-symbol~F0~I4~G11">HA~L</g>
+		~M~Egate-symbol~F0~I4~G11">FA~L</g>
+		~M~Egate-symbol~F0~I4~G11">CMP~L</g>
+		~M~Egate-symbol~F0~I4~G11">TAP~L</g>
+		~M~Egate-symbol~F0~I4~G11">SPLITTER~L</g>
+		~M~Egate-symbol~F0~I4~G11">JOINER~L</g>
 quantum-shell-50-50	~D-25~I-25~K50~J50~Q3~H~AM -48 0 H -25 M 25 0 H 48~H	~M~Egate-symbol~F0~I4~G14">H~L</g>
 		
 quantum-shell-50-50	~D-25~I-25~K50~J50~Q3~H~AM -48 0 H -25 M 25 0 H 48~H	~M~Egate-symbol~F0~I4~G14">VAL~L</g>

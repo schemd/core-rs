@@ -16,6 +16,8 @@ This version follows `@schemd/core` `1.11.1` and the label fix that was merged a
 
 - The electrical symbols follow [schemd/core#56](https://github.com/schemd/core/pull/56). Transistor arrows show the polarity of each type and the open switch and relay leads reach their pins.
 - Quantum wires stop at hollow controls and target boxes. Each target has a wider box. Long operator names turn with vertical wires. IEC gate labels stay upright.
+- Text inside gates, blocks and meters is no longer outlined when a stylesheet sets the stroke of a token.
+- A `delay` or `barrier` on one wire keeps its height with `fit=wires`.
 - The faces of UML deployment boxes meet at their corners. A package has its tab at the top left, including when resized. Port positions and netlists stay the same.
 - The label of a `voltage` or `current` above its arrow moves up when it has a subscript, and one below its arrow moves down when it has a superscript. Before, the `1` of `I_1` lay on the arrowhead.
   - Labels without such a script keep their position, and so do all labels beside a vertical arrow. The netlist and the wires are the same.

@@ -638,3 +638,67 @@ fn the_builder_and_one_sheet_accept_both_enclosures() {
         assert_eq!(svg.matches(key).count(), 1, "{key}");
     }
 }
+
+#[cfg(feature = "svg")]
+#[test]
+fn symbol_text_takes_its_colour_from_a_group() {
+    let doc = compile(
+        "and:G at (100,100) #blue [standard=iec]\nmeter:M at (250,100) #amber [type=voltmeter]\n\
+         mux:X at (400,100) #cyan\ncontrolled:U at (550,100) #purple [operator=\"Ry\"]",
+    )
+    .unwrap();
+    let svg = doc.render(RenderOptions::default()).unwrap();
+    assert_eq!(
+        svg.matches(r#"<text class="schematic-gate-symbol""#)
+            .count(),
+        4
+    );
+    for text in svg.split("<text ").skip(1) {
+        let tag = text.split('>').next().unwrap();
+        assert!(!tag.contains("schematic-token"), "{tag}");
+    }
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn one_glyph_operators_stay_upright_and_one_wire_marks_keep_their_height() {
+    let both = |source: &str| {
+        let doc = compile(source).unwrap();
+        [
+            doc.render(RenderOptions::default()).unwrap(),
+            doc.to_resvg_svg(Palette::Light).unwrap(),
+        ]
+    };
+    for orientation in ["down", "up"] {
+        for (name, turned) in [
+            ("X", false),
+            ("θ", false),
+            (r"\theta", false),
+            ("𝑈", false),
+            ("U^2", true),
+            ("Ry", true),
+        ] {
+            let source = format!(
+                "controlled:G at (200,200) #blue [operator=\"{name}\" orientation={orientation}]"
+            );
+            for svg in both(&source) {
+                assert_eq!(
+                    svg.contains(r#"transform="rotate(90)"><text"#),
+                    turned,
+                    "{name} {orientation}"
+                );
+            }
+        }
+    }
+    for (kind, mark) in [("delay", r#"height="30""#), ("barrier", "M 0 -16 V 16")] {
+        for fit in ["", " fit=wires"] {
+            let source = format!(
+                "testpoint:A at (60,200) #blue\n{kind}:D at (200,200) #blue [wires=1{fit}]\n\
+                 A.node -> D.in1 #blue [ortho]"
+            );
+            for svg in both(&source) {
+                assert!(svg.contains(mark), "{kind}{fit}: {svg}");
+            }
+        }
+    }
+}

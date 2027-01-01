@@ -352,7 +352,7 @@ fn component(
     } else {
         c.option("operator")
     } {
-        let vertical = c.turn % 2 == 1 && name.encode_utf16().nth(1).is_some();
+        let vertical = c.turn % 2 == 1 && math_label_glyph_length(name) > 1;
         if vertical {
             out.write_str(r#"<g transform="rotate(90)">"#)?;
         }

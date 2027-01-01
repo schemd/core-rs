@@ -212,8 +212,8 @@ impl Component<'_> {
         }
         s.0.push('"');
         s.0.push_str(pen.end);
-        if order.len() == 1 && !self.fitted {
-            (top, low) = (-8., 8.);
+        if order.len() == 1 {
+            (top, low) = (top - 8., low + 8.);
         }
         match self.kind {
             "barrier" => write!(

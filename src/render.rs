@@ -264,8 +264,6 @@ impl RenderOptions<'_> {
     }
     #[inline(never)]
     fn write_expanded(&self, out: &mut String, s: &str, c: &Component<'_>) {
-        const GATE_CLS: &str =
-            r#"class="schematic-token schematic-token--blue schematic-gate-symbol""#;
         let (b, qfit, mut lit, mut i) = (
             s.as_bytes(),
             c.family == Family::Quantum && s.contains(r#"font-size="14">VAL<"#),
@@ -274,16 +272,6 @@ impl RenderOptions<'_> {
         );
         while i < b.len() {
             match b[i] {
-                b'c' if s[i..].starts_with(GATE_CLS) => {
-                    out.push_str(&s[lit..i]);
-                    w!(
-                        out,
-                        "{}",
-                        Paint(*self, c.color, "schematic-gate-symbol", None)
-                    );
-                    i += GATE_CLS.len();
-                    lit = i;
-                }
                 b'@' if matches!(b.get(i + 1), Some(b'0'..=b'3')) => {
                     out.push_str(&s[lit..i]);
                     match b[i + 1] {
@@ -462,7 +450,7 @@ impl Component<'_> {
                     _ => "=1",
                 };
                 format!(
-                    r#"<text class="schematic-token schematic-token--blue schematic-gate-symbol" {TEXT} x="0" y="4" text-anchor="middle" font-size="14">{sign}</text>"#
+                    r#"<g @3><text class="schematic-gate-symbol" {TEXT} x="0" y="4" text-anchor="middle" font-size="14">{sign}</text></g>"#
                 )
             } else if matches!(self.kind, "controlled" | "cphase") {
                 let op = if self.kind == "cphase" {
@@ -473,7 +461,7 @@ impl Component<'_> {
                 let mut text = String::new();
                 if !op.is_empty() {
                     let value = math(op);
-                    let vertical = self.turn % 2 == 1 && op.encode_utf16().nth(1).is_some();
+                    let vertical = self.turn % 2 == 1 && math_label_glyph_length(op) > 1;
                     text.push_str(if vertical {
                         r#"<g @3 transform="rotate(90)">"#
                     } else {
@@ -706,7 +694,7 @@ impl Component<'_> {
             }
             "component" | "artifact" => {
                 let icon = if self.kind == "component" {
-                    "h14v16h-14zm-3 3h6v4h-6zm0 6h6v4h-6z"
+                    "h14v16h-14v-3h3v-4h-6v4h3m0-4v-2h3v-4h-6v4h3m0-4v-3"
                 } else {
                     "h9l5 5v11h-14zm9 0v5h5"
                 };
