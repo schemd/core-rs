@@ -39,59 +39,6 @@ impl Sketch<'_> {
     }
 }
 impl Component<'_> {
-    /// Sized UML outlines with a single centred title. Both SVG writers
-    /// use the same title baseline and font size.
-    pub(crate) fn uml_box(&self, paint: &str) -> Option<(String, f64, u8)> {
-        let Point { x, y } = self.half;
-        let (l, t, r, b) = (N(-x), N(-y), N(x), N(y));
-        let mut out = String::new();
-        let (baseline, size) = match self.kind {
-            "package" => {
-                write!(
-                    out,
-                    r#"<path{paint} d="M{l} {t}H0v12H{r}V{b}H{l}ZM{l} {}H0" />"#,
-                    N(12. - y)
-                )
-                .unwrap();
-                (10., 13)
-            }
-            "node" | "device" | "execution" => {
-                let (a, h) = (N(x - 12.), N(10. - y));
-                write!(out, r#"<path{paint} d="M{l} {h}l12-10H{r}V{}l-12 10H{l}Z M{l} {h}H{a}V{b}M{a} {h}l12-10" />"#, N(y - 10.)).unwrap();
-                (4., 12)
-            }
-            "component" | "artifact" | "partition" => {
-                write!(
-                    out,
-                    r#"<rect{paint} x="{l}" y="{t}" width="{}" height="{}" rx="1" />"#,
-                    N(x * 2.),
-                    N(y * 2.)
-                )
-                .unwrap();
-                if self.kind == "partition" {
-                    write!(out, r#"<path{paint} d="M{} {t}V{b}" />"#, N(10. - x)).unwrap();
-                    (4., 12)
-                } else {
-                    let icon = if self.kind == "component" {
-                        "h14v16h-14zm-3 3h6v4h-6zm0 6h6v4h-6z"
-                    } else {
-                        "h9l5 5v11h-14zm9 0v5h5"
-                    };
-                    write!(
-                        out,
-                        r#"<path{paint} d="M{} {}{icon}" />"#,
-                        N(x - 20.),
-                        N(4. - y)
-                    )
-                    .unwrap();
-                    (9., 12)
-                }
-            }
-            _ => return None,
-        };
-        Some((out, baseline, size))
-    }
-
     /// Symbol key and artwork, or `None` for a symbol of one fixed shape.
     pub(crate) fn shape(&self, pen: &Pen) -> Option<(String, String)> {
         let gate = self.family == Family::Digital && self.has("standard");

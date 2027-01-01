@@ -140,7 +140,7 @@ quantum-control-positive-0-0-1	~AM-42 0H-5M5 0H42~H~R0~N0~O5~H
 quantum-control-negative-0-0-1	~AM-42 0H-5M5 0H42~H~C0~N0~O5~H	
 quantum-control-classical-0-0-1	~AM-42 0H-5M5 0H42~H<rect @1 x="-5~I-5~K10~J10~H	
 		
-		~M~Egate-symbol~F0~I12.5~G10">P~L</g>
+		
 		
 		
 		
@@ -149,39 +149,39 @@ quantum-control-classical-0-0-1	~AM-42 0H-5M5 0H42~H<rect @1 x="-5~I-5~K10~J10~H
 		
 quantum-classical-bit--0-0-1	~AM -40 -2 H 40 M -40 2 H 40~H	
 quantum-classical-register--0-0-1	~AM -40 -2 H 40 M -40 2 H 40~H	
-	~S-60~I-42~K120~J84~Q2~H~BM -60 -6 H 60 M -60 18 H 60~H~Euml-text~F0~I-19~G13~PVAL~L	
-	~S-60~I-49~K120~J98~Q2~H~BM -60 1 H 60 M -60 25 H 60~H~Euml-text schematic-uml-stereotype~F0~I-36~G11">«interface»~L~Euml-text~F0~I-17~G13~PVAL~L	
+		
+		
 	<circle @3 cx="0~N0~O10~H	
 	~BM 0 -10 A 10 10 0 0 0 0 10~H	
-	~S-60~I-49~K120~J98~Q2~H~BM -60 1 H 60 M -60 25 H 60~H~Euml-text schematic-uml-stereotype~F0~I-36~G11">«enumeration»~L~Euml-text~F0~I-17~G13~PVAL~L	
-	~S-60~I-49~K120~J98~Q2~H~BM -60 1 H 60 M -60 25 H 60~H~Euml-text schematic-uml-stereotype~F0~I-36~G11">«datatype»~L~Euml-text~F0~I-17~G13~PVAL~L	
-	~S-60~I-42~K120~J84~Q2~H~BM -60 -6 H 60 M -60 18 H 60~H~Euml-text~F0~I-19~G13~PVAL~L	
-	~S-48~I-32~K96~J64~Q1~H~BM28 -28h14v16h-14zm-3 3h6v4h-6zm0 6h6v4h-6z~H~Euml-text~F0~I9~G12">VAL~L	
+		
+		
+		
+		
 	~S-7~I-7~K14~J14~H	
-	~S-48~I-32~K96~J64~Q1~H~BM28 -28h9l5 5v11h-14zm9 0v5h5~H~Euml-text~F0~I9~G12">VAL~L	
-	~BM-48 -22l12-10H48V22l-12 10H-48Z M-48 -22H36V32M36 -22l12-10~H~Euml-text~F0~I4~G12">VAL~L	
-	~BM-48 -22l12-10H48V22l-12 10H-48Z M-48 -22H36V32M36 -22l12-10~H~Euml-text~F0~I4~G12">VAL~L	
-	~BM-48 -22l12-10H48V22l-12 10H-48Z M-48 -22H36V32M36 -22l12-10~H~Euml-text~F0~I4~G12">VAL~L	
-	~S-48~I-32~K96~J64~Q1~H~Euml-text~F0~I4~G12">VAL~L	
+		
+		
+		
+		
+		
 	<circle @3 cx="0~N-28~O9~H~BM 0 -19 V 12 M -20 -5 H 20 M 0 12 L -17 37 M 0 12 L 17 37~H~Euml-text~F0~I49~G12">VAL~L	
-	<ellipse @3 cx="0~N0~Q56" ry="28~H~Euml-text~F0~I4~G13">VAL~L	
-	~S-56~I-20~K112~J40~Q10~H~Euml-text~F0~I1~G13~PVAL~L	
-	~S-48~I-90~K96~J32~Q2~H~Euml-text~F0~I-69~G12">VAL~L<path @3 stroke-dasharray="6 5" d="M 0 -58 V 90~H	
-	~S-48~I-32~K96~J64~Q10~H~Euml-text~F0~I4~G12">VAL~L	
+		
+		
+		
+		
 	~BM 0 -17 L 17 0 0 17 -17 0 Z~H	
 	~BM 0 -17 L 17 0 0 17 -17 0 Z~H	
 	<rect @2 x="-38~I-4~K76~J8~Q1~H	
 	<rect @2 x="-38~I-4~K76~J8~Q1~H	
 	<circle @3 cx="0~N0~O11~H<circle @2 cx="0~N0~O6~H	
 	<circle @3 cx="0~N0~O11~H~BM -7 -7 L 7 7 M 7 -7 L -7 7~H	
-	~S-48~I-32~K96~J64~Q1~H~Euml-text~F0~I4~G12">VAL~L	
+		
 	~BM -21 -14 H 5 L 21 0 5 14 H -21 Z~H	
 	~BM -21 -14 H 21 L 5 0 21 14 H -21 Z~H	
-	~S-48~I-32~K96~J64~Q1~H~BM-38 -32V32~H~Euml-text~F0~I4~G12">VAL~L	
-	~S-48~I-48~K96~J96~H	
+		
+		
 	~BM -10 -10 L 10 10 M 10 -10 L -10 10~H	
-	~S-48~I-32~K96~J64~H~BM -48 -12 H 10 L 20 -22 V -32~H~Euml-text~F-42~I-18" font-size="11">alt~L~Euml-text~F0~I4~G12">VAL~L	
-	~S-48~I-32~K96~J64~H~BM -48 -12 H 10 L 20 -22 V -32~H~Euml-text~F-42~I-18" font-size="11">ref~L~Euml-text~F0~I4~G12">VAL~L	
+		
+		
 	<circle @2 cx="0~N0~O5~H	
 	<circle @2 cx="0~N0~O5~H	
 	<circle @3 cx="0~N0~O5~H	
@@ -192,9 +192,9 @@ quantum-classical-register--0-0-1	~AM -40 -2 H 40 M -40 2 H 40~H
 	<circle @3 cx="0~N0~O10~H	
 	<circle @3 cx="0~N0~O10~H~BM -6 -6 L 6 6 M 6 -6 L -6 6~H	
 	~BM -9 -9 L 9 9 M 9 -9 L -9 9~H	
-	<rect @3 stroke-dasharray="6 4" x="-48~I-32~K96~J64~Q1~H~Euml-text~F0~I4~G12">VAL~L	
-	~BM -48 -32 H 34 L 48 -18 V 32 H -48 Z M 34 -32 V -18 H 48~H~Euml-text~F0~I4~G12">VAL~L	
-	~BM-48 -32H0v12H48V32H-48ZM-48 -20H0~H~Euml-text~F0~I10~G13">VAL~L	
+		
+		
+		
 	<circle @2 cx="0~N0~O10~H	
 	<circle @3 cx="0~N0~O11~H<circle @2 cx="0~N0~O6~H	
 		

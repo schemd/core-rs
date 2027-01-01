@@ -503,3 +503,49 @@ cphase:C at (920,150) #blue
         assert!(svg.contains("M -42 9 H -7 M 7 9 H 42"));
     }
 }
+
+#[cfg(feature = "svg")]
+#[test]
+fn sized_uml_uses_literal_labels_and_numeric_script_offsets_in_resvg() {
+    let doc = compile(
+        r#"
+class:C "VAL & X_1" at (200,150) #blue [width=180 attributes="a_2" operations="f()"]
+node:N "Box" at (500,150) #blue
+"#,
+    )
+    .unwrap();
+    let svg = doc.to_resvg_svg(Palette::Dark).unwrap();
+    assert_strict_resvg_invariants(&svg);
+    assert!(svg.contains(">VAL &amp; X<tspan"));
+    assert!(svg.contains(">a<tspan"));
+    assert!(svg.contains(">f()</text>"));
+    assert!(svg.contains(">Box</text>"));
+    assert!(!svg.contains("@3"));
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn fitted_control_between_two_targets_keeps_both_operators() {
+    let doc = compile(
+        r#"
+prepare:A at (80, 200) #blue
+prepare:B at (80, 300) #blue
+prepare:C at (80, 100) #blue
+controlled:G at (300, 200) #purple [fit=wires targets=2 operator="Ry" control=negative]
+A.out -> G.in1 #blue [ortho]
+B.out -> G.in2 #blue [ortho]
+C.out -> G.in3 #blue [ortho]
+"#,
+    )
+    .unwrap();
+    for svg in [
+        doc.to_resvg_svg(Palette::Light).unwrap(),
+        doc.to_svg().unwrap(),
+    ] {
+        assert!(svg.contains("M0 -93V-5"));
+        assert!(svg.contains("M0 5V93"));
+        assert!(svg.contains(r#"x="0" y="-96.5""#));
+        assert!(svg.contains(r#"x="0" y="103.5""#));
+        assert_eq!(svg.matches(">Ry</text>").count(), 2);
+    }
+}

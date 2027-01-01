@@ -269,69 +269,6 @@ fn chip(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
     text_resvg(out, 0., 4., "middle", 12., paint, c.label)
 }
 
-const UML_ROWS: [&str; 3] = ["attributes", "operations", "details"];
-
-fn uml(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
-    let Point { x: w, y: h } = c.half;
-    if let Some((outline, y, size)) = c.uml_box("") {
-        out.write_str(&outline)?;
-        return text_resvg(
-            out,
-            0.,
-            y,
-            "middle",
-            f64::from(size),
-            paint,
-            if c.label.is_empty() { c.id } else { c.label },
-        );
-    }
-    match c.kind {
-        "usecase" => write!(out, r#"<ellipse rx="{}" ry="{}"/>"#, R(w), R(h))?,
-        "lifeline" => write!(
-            out,
-            r#"<rect x="{}" y="{}" width="{}" height="32"/><path stroke-dasharray="6 5" d="M0 {}V{}"/>"#,
-            R(-w),
-            R(-h),
-            R(w * 2.),
-            R(32. - h),
-            R(h)
-        )?,
-        _ => write!(
-            out,
-            r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"/>"#,
-            R(-w),
-            R(-h),
-            R(w * 2.),
-            R(h * 2.)
-        )?,
-    }
-    let mut y = 20. - h;
-    if let Some(st) = c.option("stereotype") {
-        text_resvg(out, 0., y, "middle", 11., paint, st)?;
-        y += 15.;
-    }
-    text_resvg(
-        out,
-        0.,
-        y,
-        "middle",
-        12.,
-        paint,
-        if c.label.is_empty() { c.id } else { c.label },
-    )?;
-    for k in UML_ROWS {
-        if let Some(rows) = c.option(k) {
-            y += 8.;
-            write!(out, r#"<path d="M{} {}H{}"/>"#, R(-w), R(y), R(w))?;
-            for row in rows.split(';').map(str::trim).filter(|r| !r.is_empty()) {
-                y += 16.;
-                text_resvg(out, 6. - w, y, "start", 11., paint, row)?;
-            }
-        }
-    }
-    Ok(())
-}
-
 fn component(
     out: &mut Writer<'_>,
     c: &Component<'_>,
@@ -351,12 +288,8 @@ fn component(
     if c.turn != 0 {
         write!(out, r#"<g transform="rotate({})">"#, u16::from(c.turn) * 90)?;
     }
-    if c.family == Family::Uml
-        && (matches!(c.pins, Cow::Owned(_))
-            || c.option("stereotype").is_some()
-            || UML_ROWS.into_iter().any(|k| c.option(k).is_some()))
-    {
-        uml(out, c, paint)?;
+    if c.family == Family::Uml && c.has("width") {
+        out.write_str(&c.uml(Some(paint)))?;
     } else if c.kind == "ic" {
         chip(out, c, paint)?;
     } else if c.details().next().is_some() {
@@ -371,11 +304,7 @@ fn component(
         if let Some((_, vector)) = c.shape(&PLAIN) {
             write_with_paint(out, &vector, paint)?;
         }
-        let glyph = if c.kind == "cphase" {
-            ""
-        } else {
-            art(c, art_cache)
-        };
+        let glyph = art(c, art_cache);
         if let Some((left, right)) = glyph.split_once(">VAL<") {
             write_with_paint(out, left, paint)?;
             out.write_char('>')?;
