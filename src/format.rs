@@ -185,7 +185,7 @@ impl Component<'_> {
     /// Format this component as a canonical single-line schemd declaration.
     #[must_use]
     pub fn declaration(&self, standard: Standard) -> String {
-        const KEYS: &str = "type core dots style control operator parameter phase matrix controls targets wires inputs outputs standard left right top bottom stereotype attributes operations details width height fit orientation labels label-pos";
+        const KEYS: &str = "type enclosure core dots style control operator parameter phase matrix controls targets wires inputs outputs standard left right top bottom stereotype attributes operations details width height fit orientation labels label-pos";
         let mut opts = vec![];
         let ty = self.option("type");
         for key in KEYS.split(' ') {
