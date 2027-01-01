@@ -556,3 +556,85 @@ C.out -> G.in3 #blue [ortho]
         assert_eq!(svg.matches(">Ry</text>").count(), 2);
     }
 }
+
+#[cfg(feature = "svg")]
+#[test]
+fn transistors_can_omit_only_their_circle() {
+    const RING: &str = r#"r="30""#;
+    let circles = |svg: &str| svg.matches(RING).count();
+    for name in TransistorType::ALL.iter().map(|t| t.as_str()) {
+        for orientation in ["right", "down", "left", "up"] {
+            let source = |option: &str| {
+                format!(
+                    "transistor:Q at (200,200) #blue [type={name}{option} orientation={orientation}]\n\
+                     testpoint:T at (400,330) #blue\nQ.e -> T.node #blue [ortho]"
+                )
+            };
+            let (normal, circle, bare) = (
+                source(""),
+                source(" enclosure=circle"),
+                source(" enclosure=none"),
+            );
+            let [normal, circle, bare] = [&normal, &circle, &bare].map(|s| compile(s).unwrap());
+            assert_eq!(circle.to_svg().unwrap(), normal.to_svg().unwrap());
+            assert_eq!(circle.document_json(), normal.document_json());
+            assert!(!normal.document_json().contains("enclosure"));
+            assert!(bare.document_json().contains(r#""enclosure":"none""#));
+
+            let resvg = |d: &Document<'_>| d.to_resvg_svg(Palette::Light).unwrap();
+            assert_eq!(
+                (
+                    circles(&normal.to_svg().unwrap()),
+                    circles(&bare.to_svg().unwrap())
+                ),
+                (1, 0)
+            );
+            assert_eq!((circles(&resvg(&normal)), circles(&resvg(&bare))), (1, 0));
+            assert_strict_resvg_invariants(&resvg(&bare));
+
+            let (a, b) = (&normal.components()[0], &bare.components()[0]);
+            for pin in ["b", "c", "e"] {
+                assert_eq!(a.port(pin), b.port(pin), "{name} {orientation} {pin}");
+            }
+            assert_eq!(normal.wires()[0].points, bare.wires()[0].points);
+            assert!(
+                !circle.components()[0]
+                    .declaration(Standard::Ieee)
+                    .contains("enclosure")
+            );
+            let declaration = b.declaration(Standard::Ieee);
+            assert!(declaration.contains("enclosure=none"), "{declaration}");
+            compile(&declaration).unwrap();
+        }
+    }
+    assert!(compile("transistor:Q at (200,200) #blue [enclosure=square]").is_err());
+    assert!(compile("diode:D at (200,200) #blue [enclosure=none]").is_err());
+}
+
+#[cfg(feature = "svg")]
+#[test]
+fn the_builder_and_one_sheet_accept_both_enclosures() {
+    let builder = SchematicBuilder::new()
+        .transistor("Q1", |c| {
+            c.at(120.0, 120.0)
+                .color(SemanticColor::Blue)
+                .transistor_type(TransistorType::Nmos)
+                .enclosure(TransistorEnclosure::None)
+        })
+        .transistor("Q2", |c| {
+            c.at(320.0, 120.0)
+                .color(SemanticColor::Blue)
+                .transistor_type(TransistorType::Nmos)
+        });
+    let source = builder.to_dsl();
+    assert!(source.contains("enclosure=none"), "{source}");
+    let doc = compile(&source).unwrap();
+    let svg = doc.render(RenderOptions::default()).unwrap();
+    assert_eq!(svg.matches(r#"r="30""#).count(), 1);
+    for key in [
+        r#"symbol-transistor-nmos">"#,
+        r#"symbol-transistor-nmos-none">"#,
+    ] {
+        assert_eq!(svg.matches(key).count(), 1, "{key}");
+    }
+}

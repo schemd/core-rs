@@ -27,13 +27,21 @@ diode-varactor	~AM-42 0H-14V-16L10 0-14 16V0M10-16V16M42 0H16M16-16V16~H
 diode-scr	~AM-42 0H-14V-16L10 0-14 16V0M10-16V16M42 0H10M10 10L22 22H34~H	
 diode-triac	~AM-42 0H-14V-18L14-9-14 0V18M42 0H14V18L-14 9 14 0V-18M14 12L27 25H34~H	
 transistor-npn	~C0~N0~O30~H~AM-8-18V18M-8-6L8-22H42M-8 6L8 22H42M-42 0H-8~H<path @1 stroke-opacity="0" d="M4 18l-10-4 6-6Z~H	
+transistor-npn-none	~AM-8-18V18M-8-6L8-22H42M-8 6L8 22H42M-42 0H-8~H<path @1 stroke-opacity="0" d="M4 18l-10-4 6-6Z~H	
 transistor-pnp	~C0~N0~O30~H~AM-8-18V18M-8-6L8-22H42M-8 6L8 22H42M-42 0H-8~H<path @1 stroke-opacity="0" d="M-4 10l10 4-6 6Z~H	
+transistor-pnp-none	~AM-8-18V18M-8-6L8-22H42M-8 6L8 22H42M-42 0H-8~H<path @1 stroke-opacity="0" d="M-4 10l10 4-6 6Z~H	
 transistor-nmos	~C0~N0~O30~H~AM-4-13H12V-22H42M-4 13H12V22H42M-42 0H-12M-12-18V18M-4-18V-8M-4-4V4M-4 8V18M-4 0H12V13~H<path @1 stroke-opacity="0" d="M-2 0l10-5v10Z~H	
+transistor-nmos-none	~AM-4-13H12V-22H42M-4 13H12V22H42M-42 0H-12M-12-18V18M-4-18V-8M-4-4V4M-4 8V18M-4 0H12V13~H<path @1 stroke-opacity="0" d="M-2 0l10-5v10Z~H	
 transistor-pmos	~C0~N0~O30~H~AM-4-13H12V-22H42M-4 13H12V22H42M-42 0H-12M-12-18V18M-4-18V-8M-4-4V4M-4 8V18M-4 0H12V13~H<path @1 stroke-opacity="0" d="M10 0l-10-5v10Z~H	
+transistor-pmos-none	~AM-4-13H12V-22H42M-4 13H12V22H42M-42 0H-12M-12-18V18M-4-18V-8M-4-4V4M-4 8V18M-4 0H12V13~H<path @1 stroke-opacity="0" d="M10 0l-10-5v10Z~H	
 transistor-njfet	~C0~N0~O30~H~AM-4-13H12V-22H42M-4 13H12V22H42M-42 0H-4M-4-18V18~H<path @1 stroke-opacity="0" d="M-4 0l-10-5v10Z~H	
+transistor-njfet-none	~AM-4-13H12V-22H42M-4 13H12V22H42M-42 0H-4M-4-18V18~H<path @1 stroke-opacity="0" d="M-4 0l-10-5v10Z~H	
 transistor-pjfet	~C0~N0~O30~H~AM-4-13H12V-22H42M-4 13H12V22H42M-42 0H-4M-4-18V18~H<path @1 stroke-opacity="0" d="M-16 0l10-5v10Z~H	
+transistor-pjfet-none	~AM-4-13H12V-22H42M-4 13H12V22H42M-42 0H-4M-4-18V18~H<path @1 stroke-opacity="0" d="M-16 0l10-5v10Z~H	
 transistor-nigbt	~C0~N0~O30~H~AM-8-18V18M-8-6L8-22H42M-8 6L8 22H42M-42 0H-16M-16-18V18~H<path @1 stroke-opacity="0" d="M4 18l-10-4 6-6Z~H	
+transistor-nigbt-none	~AM-8-18V18M-8-6L8-22H42M-8 6L8 22H42M-42 0H-16M-16-18V18~H<path @1 stroke-opacity="0" d="M4 18l-10-4 6-6Z~H	
 transistor-pigbt	~C0~N0~O30~H~AM-8-18V18M-8-6L8-22H42M-8 6L8 22H42M-42 0H-16M-16-18V18~H<path @1 stroke-opacity="0" d="M-4 10l10 4-6 6Z~H	
+transistor-pigbt-none	~AM-8-18V18M-8-6L8-22H42M-8 6L8 22H42M-42 0H-16M-16-18V18~H<path @1 stroke-opacity="0" d="M-4 10l10 4-6 6Z~H	
 	~BM -42 0 H -24 M 24 0 H 42 M -24 -16 H 14 L 24 0 L 14 16 H -24 Z~H	
 ground-chassis	~AM 0 -42 V -10~H~AM -20 -10 H 20 M -14 -10 L -20 2 M 0 -10 L -6 2 M 14 -10 L 8 2~H	
 ground-earth	~AM 0 -42 V -10~H~AM -20 -10 H 20 M -13 -3 H 13 M -6 4 H 6~H	

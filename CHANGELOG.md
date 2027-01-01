@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 This version follows `@schemd/core` `1.11.1` and the label fix that was merged after it ([schemd/core#54](https://github.com/schemd/core/pull/54)).
 
+### Added
+
+- `enclosure=none` draws any of the eight transistor types without its circle, as in [schemd/core#56](https://github.com/schemd/core/pull/56). The circle stays the default. In the builder, use `.enclosure(TransistorEnclosure::None)`. Pins, wire routes and netlists are the same with both values.
+
 ### Fixed
 
 - The electrical symbols follow [schemd/core#56](https://github.com/schemd/core/pull/56). Transistor arrows show the polarity of each type and the open switch and relay leads reach their pins.
