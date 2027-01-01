@@ -9,7 +9,7 @@ const raw = readFileSync(root + "/artifacts/schemd-contract.json");
 const digest = createHash("sha256").update(raw).digest("hex");
 assert.equal(
   digest,
-  "1560fcda382d5d48efb4e983cd02f96d67f889ce4b68d5f79f0369ae0804710f",
+  "8013ddb29e74f7000d4ff2fb61c96486fde5bcfe89c0275b00c3faa6adceea51",
 );
 const { language: l, core, format } = JSON.parse(raw);
 assert.equal(format, 1);
@@ -60,6 +60,7 @@ const shared = {
       (kind) => [kind.toUpperCase() + "_TYPES", enumOf(kind, "type")],
     ),
   ),
+  TRANSISTOR_ENCLOSURES: enumOf("transistor", "enclosure"),
   TRANSFORMER_CORES: enumOf("transformer", "core"),
   TRANSFORMER_DOTS: enumOf("transformer", "dots"),
 };
@@ -212,7 +213,8 @@ for (const { kind, family, options, requiresOneOf, conflicts } of Object.values(
     const counted = !["buffer", "logic", "clock"].includes(kind) &&
       ["outputs", "targets", "wires"].some(has);
     if (counted || kind === "cnot") art = "\t\t" + art.split("\t")[2];
-    if (kind === "ic") art = "\t\t";
+    // Both SVG writers draw sized UML elements and phase labels from the instance.
+    if (kind === "ic" || kind === "cphase" || (family === "uml" && has("width"))) art = "\t\t";
     const fixed = ports.filter((p) =>
       !counted || kind === "comparator" || !/^(in|out|control|target)\d*$/.test(p.id));
     glyphs.push(art);

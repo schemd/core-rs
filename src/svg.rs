@@ -269,57 +269,6 @@ fn chip(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
     text_resvg(out, 0., 4., "middle", 12., paint, c.label)
 }
 
-const UML_ROWS: [&str; 3] = ["attributes", "operations", "details"];
-
-fn uml(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
-    let Point { x: w, y: h } = c.half;
-    match c.kind {
-        "usecase" => write!(out, r#"<ellipse rx="{}" ry="{}"/>"#, R(w), R(h))?,
-        "lifeline" => write!(
-            out,
-            r#"<rect x="{}" y="{}" width="{}" height="32"/><path stroke-dasharray="6 5" d="M0 {}V{}"/>"#,
-            R(-w),
-            R(-h),
-            R(w * 2.),
-            R(32. - h),
-            R(h)
-        )?,
-        _ => write!(
-            out,
-            r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"/>"#,
-            R(-w),
-            R(-h),
-            R(w * 2.),
-            R(h * 2.)
-        )?,
-    }
-    let mut y = 20. - h;
-    if let Some(st) = c.option("stereotype") {
-        text_resvg(out, 0., y, "middle", 11., paint, st)?;
-        y += 15.;
-    }
-    text_resvg(
-        out,
-        0.,
-        y,
-        "middle",
-        12.,
-        paint,
-        if c.label.is_empty() { c.id } else { c.label },
-    )?;
-    for k in UML_ROWS {
-        if let Some(rows) = c.option(k) {
-            y += 8.;
-            write!(out, r#"<path d="M{} {}H{}"/>"#, R(-w), R(y), R(w))?;
-            for row in rows.split(';').map(str::trim).filter(|r| !r.is_empty()) {
-                y += 16.;
-                text_resvg(out, 6. - w, y, "start", 11., paint, row)?;
-            }
-        }
-    }
-    Ok(())
-}
-
 fn component(
     out: &mut Writer<'_>,
     c: &Component<'_>,
@@ -339,12 +288,28 @@ fn component(
     if c.turn != 0 {
         write!(out, r#"<g transform="rotate({})">"#, u16::from(c.turn) * 90)?;
     }
-    if c.family == Family::Uml
-        && (matches!(c.pins, Cow::Owned(_))
-            || c.option("stereotype").is_some()
-            || UML_ROWS.into_iter().any(|k| c.option(k).is_some()))
-    {
-        uml(out, c, paint)?;
+    if c.kind == "note" && matches!(c.pins, Cow::Owned(_)) {
+        // Standalone notes retain the unrounded width of the measured label.
+        let Point { x, y } = c.half;
+        write!(
+            out,
+            r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3"/>"#,
+            R(-x),
+            R(-y),
+            R(x * 2.),
+            R(y * 2.)
+        )?;
+        text_resvg(
+            out,
+            0.,
+            20. - y,
+            "middle",
+            12.,
+            paint,
+            if c.label.is_empty() { c.id } else { c.label },
+        )?;
+    } else if c.family == Family::Uml && c.has("width") {
+        out.write_str(&c.uml(Some(paint)))?;
     } else if c.kind == "ic" {
         chip(out, c, paint)?;
     } else if c.details().next().is_some() {
@@ -354,17 +319,10 @@ fn component(
         const PLAIN: shape::Pen = shape::Pen {
             line: "",
             solid: r#" fill="currentColor" stroke="none""#,
-            text: "",
             end: "/>",
         };
         if let Some((_, vector)) = c.shape(&PLAIN) {
             write_with_paint(out, &vector, paint)?;
-            if let Some(name) = c.option("operator") {
-                for p in c.pins.iter().filter(|p| p.0.starts_with("target")) {
-                    let y = f64::from(p.2) / 1000. + 4.;
-                    text_resvg(out, 0., y, "middle", 12., paint, name)?
-                }
-            }
         }
         let glyph = art(c, art_cache);
         if let Some((left, right)) = glyph.split_once(">VAL<") {
@@ -379,6 +337,36 @@ fn component(
     }
     if c.turn != 0 {
         out.write_str("</g>")?;
+    }
+    if c.family == Family::Digital && c.option("standard") == Some("iec") {
+        let sign = match c.kind {
+            "and" | "nand" => "&",
+            "or" | "nor" => "≥1",
+            "not" => "1",
+            _ => "=1",
+        };
+        text_resvg(out, 0., 4., "middle", 14., paint, sign)?;
+    }
+    if let Some(name) = if c.kind == "cphase" {
+        Some("P")
+    } else {
+        c.option("operator")
+    } {
+        let vertical = c.turn % 2 == 1 && math_label_glyph_length(name) > 1;
+        if vertical {
+            out.write_str(r#"<g transform="rotate(90)">"#)?;
+        }
+        for p in c.pins.iter().filter(|p| p.0.starts_with("target")) {
+            let Point { x, y } = Point {
+                x: 0.,
+                y: f64::from(p.2) / 1000.,
+            }
+            .rotate(c.turn - u8::from(vertical));
+            text_resvg(out, x, y + 3.5, "middle", 10., paint, name)?;
+        }
+        if vertical {
+            out.write_str("</g>")?;
+        }
     }
     for l in c.text() {
         text_resvg(out, l.x, l.y, l.anchor, 12., ink, l.text)?;

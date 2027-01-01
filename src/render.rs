@@ -110,7 +110,6 @@ fn math(s: &str) -> String {
 const GATE: Pen = Pen {
     line: " @3",
     solid: "",
-    text: r#" class="schematic-gate-symbol""#,
     end: " />",
 };
 const BLOCK: Pen = Pen {
@@ -265,8 +264,6 @@ impl RenderOptions<'_> {
     }
     #[inline(never)]
     fn write_expanded(&self, out: &mut String, s: &str, c: &Component<'_>) {
-        const GATE_CLS: &str =
-            r#"class="schematic-token schematic-token--blue schematic-gate-symbol""#;
         let (b, qfit, mut lit, mut i) = (
             s.as_bytes(),
             c.family == Family::Quantum && s.contains(r#"font-size="14">VAL<"#),
@@ -275,16 +272,6 @@ impl RenderOptions<'_> {
         );
         while i < b.len() {
             match b[i] {
-                b'c' if s[i..].starts_with(GATE_CLS) => {
-                    out.push_str(&s[lit..i]);
-                    w!(
-                        out,
-                        "{}",
-                        Paint(*self, c.color, "schematic-gate-symbol", None)
-                    );
-                    i += GATE_CLS.len();
-                    lit = i;
-                }
                 b'@' if matches!(b.get(i + 1), Some(b'0'..=b'3')) => {
                     out.push_str(&s[lit..i]);
                     match b[i + 1] {
@@ -455,12 +442,46 @@ impl Component<'_> {
         }
         let gate = self.family == Family::Digital && self.option("standard").is_some();
         if let Some((key, vector)) = self.shape(if gate { &GATE } else { &BLOCK }) {
-            let inner = match self.option("operator") {
-                Some(v) => format!(
-                    r#"<text class="schematic-token schematic-token--blue schematic-gate-symbol" {TEXT} x="0" y="4" text-anchor="middle" font-size="11">{}</text>"#,
-                    math(v)
-                ),
-                None => inner,
+            let inner = if gate && self.option("standard") == Some("iec") {
+                let sign = match self.kind {
+                    "and" | "nand" => "&amp;",
+                    "or" | "nor" => "≥1",
+                    "not" => "1",
+                    _ => "=1",
+                };
+                format!(
+                    r#"<g @3><text class="schematic-gate-symbol" {TEXT} x="0" y="4" text-anchor="middle" font-size="14">{sign}</text></g>"#
+                )
+            } else if matches!(self.kind, "controlled" | "cphase") {
+                let op = if self.kind == "cphase" {
+                    "P"
+                } else {
+                    self.option("operator").unwrap_or("")
+                };
+                let mut text = String::new();
+                if !op.is_empty() {
+                    let value = math(op);
+                    let vertical = self.turn % 2 == 1 && math_label_glyph_length(op) > 1;
+                    text.push_str(if vertical {
+                        r#"<g @3 transform="rotate(90)">"#
+                    } else {
+                        "<g @3>"
+                    });
+                    for target in self.pins.iter().filter(|p| p.0.starts_with("target")) {
+                        let Point { x, y } = Point {
+                            x: 0.,
+                            y: target.2 as f64 / 1000.,
+                        }
+                        .rotate(self.turn - u8::from(vertical));
+                        write!(&mut text,r#"<text class="schematic-gate-symbol" {TEXT} x="{}" y="{}" text-anchor="middle" font-size="10""#,N(x),N(y+3.5)).unwrap();
+                        write_fit_text(&mut text, op, 10., 44.);
+                        write!(&mut text, ">{value}</text>").unwrap();
+                    }
+                    text.push_str("</g>");
+                }
+                text
+            } else {
+                inner
             };
             return (key, vector, inner);
         }
@@ -496,7 +517,7 @@ impl Component<'_> {
             return (format!("quantum-shell-{width}-{height}"), shell, inside);
         }
         if self.family == Family::Uml && self.has("width") {
-            return (String::new(), self.uml(), String::new());
+            return (String::new(), self.uml(None), String::new());
         }
         if self.kind == "source" && !inner.is_empty() {
             let Point { x, y } = Point { x: 11., y: 0. }.rotate(self.turn);
@@ -520,19 +541,47 @@ impl Component<'_> {
         (key, vector, inner)
     }
     #[inline(never)]
-    fn uml(&self) -> String {
+    pub(crate) fn uml(&self, color: Option<&str>) -> String {
+        let paint = if color.is_some() { "" } else { " @3" };
+        let text = color.map(|c| format!(r#"fill="{}" stroke="none""#, Esc(c)));
+        let ink = text.as_deref().unwrap_or(TEXT);
+        let content = |s: &str, size: u8| {
+            if color.is_none() {
+                return math(s);
+            }
+            let mut buf = String::new();
+            spans_resvg(&mut buf, s, f64::from(size)).unwrap();
+            buf
+        };
         let Point { x, y } = self.half;
         let (l, t, w, r, b) = (N(-x), N(-y), N(x * 2.), N(x), N(y));
         let shape = |extra: &str, h: f64, rx: &str| {
             format!(
-                r#"<rect @3{extra} x="{l}" y="{t}" width="{w}" height="{}"{rx} />"#,
+                r#"<rect{paint}{extra} x="{l}" y="{t}" width="{w}" height="{}"{rx} />"#,
                 N(h)
             )
         };
-        let line = |d: String| format!(r#"<path @3 d="{d}" />"#);
+        let line = |d: String| format!(r#"<path{paint} d="{d}" />"#);
         let label = |y: f64, size: u8, weight: &str| {
+            let x = if matches!(self.kind, "node" | "device" | "execution") {
+                -6
+            } else {
+                0
+            };
+            let name = if color.is_some() {
+                content(
+                    if self.label.is_empty() {
+                        self.id
+                    } else {
+                        self.label
+                    },
+                    size,
+                )
+            } else {
+                "VAL".into()
+            };
             format!(
-                r#"<text class="schematic-uml-text" {TEXT} x="0" y="{}" text-anchor="middle" font-size="{size}"{weight}>VAL</text>"#,
+                r#"<text class="schematic-uml-text" {ink} x="{x}" y="{}" text-anchor="middle" font-size="{size}"{weight}>{name}</text>"#,
                 N(y)
             )
         };
@@ -549,10 +598,10 @@ impl Component<'_> {
             for (i, row) in list.iter().enumerate() {
                 w!(
                     out,
-                    r#"<text class="schematic-uml-text schematic-uml-row" {TEXT} x="{}" y="{}" font-size="12">{}</text>"#,
+                    r#"<text class="schematic-uml-text schematic-uml-row" {ink} x="{}" y="{}" font-size="12">{}</text>"#,
                     N(8. - x),
                     N(y + 16. * i as f64),
-                    math(row)
+                    content(row, 12)
                 );
             }
         };
@@ -566,9 +615,9 @@ impl Component<'_> {
             if let Some(s) = st {
                 w!(
                     &mut out,
-                    r#"<text class="schematic-uml-text schematic-uml-stereotype" {TEXT} x="0" y="{}" text-anchor="middle" font-size="11">«{}»</text>"#,
+                    r#"<text class="schematic-uml-text schematic-uml-stereotype" {ink} x="0" y="{}" text-anchor="middle" font-size="11">«{}»</text>"#,
                     N(13. - y),
-                    math(s)
+                    content(s, 11)
                 );
             }
             out += &label(if st.is_some() { 32. } else { 23. } - y, 13, BOLD);
@@ -589,13 +638,13 @@ impl Component<'_> {
         let icon = match self.kind {
             "usecase" => {
                 return format!(
-                    r#"<ellipse @3 cx="0" cy="0" rx="{r}" ry="{b}" />{}"#,
+                    r#"<ellipse{paint} cx="0" cy="0" rx="{r}" ry="{b}" />{}"#,
                     label(4., 13, "")
                 );
             }
             "lifeline" => {
                 return format!(
-                    r#"{}{}<path @3 stroke-dasharray="6 5" d="M 0 {} V {b}" />"#,
+                    r#"{}{}<path{paint} stroke-dasharray="6 5" d="M 0 {} V {b}" />"#,
                     shape("", 32., r#" rx="2""#),
                     label(21. - y, 12, ""),
                     N(32. - y)
@@ -611,18 +660,20 @@ impl Component<'_> {
                 )) + &label(4., 12, "");
             }
             "package" => {
+                return line(format!("M{l} {t}H0v12H{r}V{b}H{l}ZM{l} {}H0", N(12. - y)))
+                    + &label(10., 13, "");
+            }
+            "node" | "device" | "execution" => {
+                let (a, h) = (N(x - 12.), N(10. - y));
                 return line(format!(
-                    "M {l} {} V {b} H {r} V {t} H {} L {} {} Z",
-                    N(12. - y),
-                    N(54f64.min(x) - x),
-                    N(64f64.min(x + 10.) - x),
-                    N(12. - y)
-                )) + &label(4., 13, "");
+                    "M{l} {h}l12-10H{r}V{}l-12 10H{l}Z M{l} {h}H{a}V{b}M{a} {h}l12-10",
+                    N(y - 10.)
+                )) + &label(9., 12, "");
             }
             "activation" => return shape("", y * 2., ""),
             "fragment" | "interaction" => {
                 return format!(
-                    r#"{}{}<text class="schematic-uml-text" {TEXT} x="{}" y="{}" font-size="11">{}</text>{}"#,
+                    r#"{}{}<text class="schematic-uml-text" {ink} x="{}" y="{}" font-size="11">{}</text>{}"#,
                     shape("", y * 2., ""),
                     line(format!(
                         "M {l} {} H {} L {} {} V {t}",
@@ -641,20 +692,17 @@ impl Component<'_> {
                     label(4., 12, "")
                 );
             }
-            "component" => line(format!(
-                "M {} {} h 14 v 10 h -14 z M {} {} h 14 v 10 h -14 z",
-                N(x - 22.),
-                N(10. - y),
-                N(x - 22.),
-                N(25. - y)
-            )),
-            "artifact" => line(format!("M {} {t} v 16 h 16", N(x - 16.))),
-            "node" | "device" | "execution" => line(format!(
-                "M {l} {} l 12 -10 h {w} l -12 10 M {r} {t} v {} l -12 10",
-                N(10. - y),
-                N(y * 2. - 10.)
-            )),
-            "partition" => line(format!("M {} {t} V {b}", N(28. - x))),
+            "component" | "artifact" => {
+                let icon = if self.kind == "component" {
+                    "h14v16h-14v-3h3v-4h-6v4h3m0-4v-2h3v-4h-6v4h3m0-4v-3"
+                } else {
+                    "h9l5 5v11h-14zm9 0v5h5"
+                };
+                return shape("", y * 2., r#" rx="1""#)
+                    + &line(format!("M{} {}{icon}", N(x - 20.), N(4. - y)))
+                    + &label(9., 12, "");
+            }
+            "partition" => line(format!("M{} {t}V{b}", N(10. - x))),
             _ => String::new(),
         };
         shape(

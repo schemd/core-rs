@@ -4,12 +4,21 @@ All notable changes to `schemd-core` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-31
 
-This version follows `@schemd/core` `1.11.1` and the label fix that was merged after it ([schemd/core#54](https://github.com/schemd/core/pull/54)).
+This release follows `@schemd/core` `1.12.0`.
+
+### Added
+
+- `enclosure=none` draws any of the eight transistor types without its circle, as in [schemd/core#56](https://github.com/schemd/core/pull/56). The circle stays the default. In the builder, use `.enclosure(TransistorEnclosure::None)`. Pins, wire routes and netlists are the same with both values.
 
 ### Fixed
 
+- The electrical symbols follow [schemd/core#56](https://github.com/schemd/core/pull/56). Transistor arrows show the polarity of each type and the open switch and relay leads reach their pins.
+- Quantum wires stop at hollow controls and target boxes. Each target has a wider box. Long operator names turn with vertical wires. IEC gate labels stay upright.
+- Text inside gates, blocks and meters is no longer outlined when a stylesheet sets the stroke of a token.
+- A `delay` or `barrier` on one wire keeps its height with `fit=wires`.
+- The faces of UML deployment boxes meet at their corners. A package has its tab at the top left, including when resized. Port positions and netlists stay the same.
 - The label of a `voltage` or `current` above its arrow moves up when it has a subscript, and one below its arrow moves down when it has a superscript. Before, the `1` of `I_1` lay on the arrowhead.
   - Labels without such a script keep their position, and so do all labels beside a vertical arrow. The netlist and the wires are the same.
   - With automatic bounds the sheet can grow by a few units. On a full sheet with fixed `bounds`, the label can now cross the edge, which is an error. Choose another `side` or a larger sheet.
