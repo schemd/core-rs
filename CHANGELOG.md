@@ -23,6 +23,7 @@ This version follows `@schemd/core` `1.11.1` and the label fix that was merged a
   - Labels without such a script keep their position, and so do all labels beside a vertical arrow. The netlist and the wires are the same.
   - With automatic bounds the sheet can grow by a few units. On a full sheet with fixed `bounds`, the label can now cross the edge, which is an error. Choose another `side` or a larger sheet.
 - `check_annotation_overlaps` reports a wire between such a label and its arrow, and `side=auto` avoids it. On a crowded sheet the reference can take another place.
+- Labels that are not well formed, such as `I_\rm{1` and `I_{_}`, are read as in `@schemd/core`. Offsets of deeply nested scripts round as they do there.
 
 ## [0.4.1] - 2026-12-31
 
