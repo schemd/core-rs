@@ -7,7 +7,6 @@ use std::fmt::Write;
 pub(crate) struct Pen {
     pub line: &'static str,
     pub solid: &'static str,
-    pub text: &'static str,
     pub end: &'static str,
 }
 struct Sketch<'p>(String, &'p Pen);
@@ -40,6 +39,59 @@ impl Sketch<'_> {
     }
 }
 impl Component<'_> {
+    /// Sized UML outlines with a single centred title. Both SVG writers
+    /// use the same title baseline and font size.
+    pub(crate) fn uml_box(&self, paint: &str) -> Option<(String, f64, u8)> {
+        let Point { x, y } = self.half;
+        let (l, t, r, b) = (N(-x), N(-y), N(x), N(y));
+        let mut out = String::new();
+        let (baseline, size) = match self.kind {
+            "package" => {
+                write!(
+                    out,
+                    r#"<path{paint} d="M{l} {t}H0v12H{r}V{b}H{l}ZM{l} {}H0" />"#,
+                    N(12. - y)
+                )
+                .unwrap();
+                (10., 13)
+            }
+            "node" | "device" | "execution" => {
+                let (a, h) = (N(x - 12.), N(10. - y));
+                write!(out, r#"<path{paint} d="M{l} {h}l12-10H{r}V{}l-12 10H{l}Z M{l} {h}H{a}V{b}M{a} {h}l12-10" />"#, N(y - 10.)).unwrap();
+                (4., 12)
+            }
+            "component" | "artifact" | "partition" => {
+                write!(
+                    out,
+                    r#"<rect{paint} x="{l}" y="{t}" width="{}" height="{}" rx="1" />"#,
+                    N(x * 2.),
+                    N(y * 2.)
+                )
+                .unwrap();
+                if self.kind == "partition" {
+                    write!(out, r#"<path{paint} d="M{} {t}V{b}" />"#, N(10. - x)).unwrap();
+                    (4., 12)
+                } else {
+                    let icon = if self.kind == "component" {
+                        "h14v16h-14zm-3 3h6v4h-6zm0 6h6v4h-6z"
+                    } else {
+                        "h9l5 5v11h-14zm9 0v5h5"
+                    };
+                    write!(
+                        out,
+                        r#"<path{paint} d="M{} {}{icon}" />"#,
+                        N(x - 20.),
+                        N(4. - y)
+                    )
+                    .unwrap();
+                    (9., 12)
+                }
+            }
+            _ => return None,
+        };
+        Some((out, baseline, size))
+    }
+
     /// Symbol key and artwork, or `None` for a symbol of one fixed shape.
     pub(crate) fn shape(&self, pen: &Pen) -> Option<(String, String)> {
         let gate = self.family == Family::Digital && self.has("standard");
@@ -84,14 +136,7 @@ impl Component<'_> {
             0.
         };
         if iec {
-            let sign = match kind {
-                "and" | "nand" => "&amp;",
-                "or" | "nor" => "≥1",
-                "not" => "1",
-                _ => "=1",
-            };
             s.rect(pen.line, [-32., -h, 64., 2. * h], r#" rx="2""#);
-            write!(s.0, r#"<text{} fill="currentColor" stroke="none" x="0" y="4" text-anchor="middle" font-size="14">{sign}</text>"#, pen.text).unwrap()
         } else if or {
             let hn = N(h);
             s.path(format_args!(
@@ -179,8 +224,16 @@ impl Component<'_> {
         )
     }
     fn rails(&self, s: &mut Sketch<'_>) -> String {
-        let (rails, pen) = (self.offsets(-1), s.1);
-        if let ("cnot", [a, b]) = (self.kind, &rails[..]) {
+        let pen = s.1;
+        // Keep the original index so fitted controls can lie between targets.
+        let mut order: Vec<_> = self
+            .pins
+            .iter()
+            .filter(|p| p.3 == -1)
+            .map(|p| f64::from(p.2) / 1000.)
+            .enumerate()
+            .collect();
+        if let ("cnot", [(_, a), (_, b)]) = (self.kind, &order[..]) {
             let (an, bn) = (N(*a), N(*b));
             s.path(format_args!(
                 "M -42 {an} H 42 M -42 {bn} H 42 M 0 {an} V {bn} M -7 {bn} H 7 M 0 {} V {}",
@@ -191,18 +244,38 @@ impl Component<'_> {
             s.circle(pen.line, 0., *b, 10);
             return "cnot".into();
         }
-        let (mut top, mut low) = (rails[0], rails[0]);
-        for &y in &rails {
-            top = y.min(top);
-            low = y.max(low);
-            s.path(format_args!("M -42 {} H 42", N(y)))
-        }
-        // One rail alone still has a mark of this height.
-        if rails.len() == 1 && !self.fitted {
-            (top, low) = (-8., 8.)
-        }
         let nc = self.count("controls");
         let control = self.option("control").unwrap_or("");
+        let boxed = matches!(self.kind, "controlled" | "cphase");
+        if self.fitted {
+            order.sort_unstable_by(|a, b| a.1.total_cmp(&b.1));
+        }
+        let mut top = order[0].1;
+        let mut low = top;
+        write!(s.0, r#"<path{} d=""#, pen.line).unwrap();
+        for (j, &(i, y)) in order.iter().enumerate() {
+            let gap = if boxed {
+                if i < nc { 5 } else { 7 }
+            } else if self.kind == "delay" {
+                12
+            } else {
+                0
+            };
+            write!(s.0, "M -42 {} H ", N(y)).unwrap();
+            if gap != 0 {
+                write!(s.0, "-{gap} M {gap} {} H ", N(y)).unwrap();
+            }
+            s.0.push_str("42");
+            if boxed && j > 0 {
+                write!(s.0, "M0 {}V{}", N(low), N(y - gap as f64)).unwrap();
+            }
+            low = if boxed { y + gap as f64 } else { y };
+        }
+        s.0.push('"');
+        s.0.push_str(pen.end);
+        if order.len() == 1 && !self.fitted {
+            (top, low) = (-8., 8.);
+        }
         match self.kind {
             "barrier" => write!(
                 s.0,
@@ -219,24 +292,22 @@ impl Component<'_> {
                 r#" rx="2""#,
             ),
             kind => {
-                s.path(format_args!("M 0 {} V {}", N(top), N(low)));
-                for (i, &y) in rails.iter().enumerate() {
-                    let near = |d: f64| (N(y - d), N(y + d));
+                if !boxed {
+                    s.path(format_args!("M 0 {} V {}", N(top), N(low)));
+                }
+                for (i, y) in order {
                     match (kind, i < nc, control) {
-                        ("swap", ..) => {
-                            let (a, b) = near(6.);
-                            s.path(format_args!("M -6 {a} L 6 {b} M 6 {a} L -6 {b}"))
-                        }
+                        ("swap", ..) => s.path(format_args!("M-6 {}l12 12m0-12l-12 12", N(y - 6.))),
                         (_, true, "negative") => s.circle(pen.line, 0., y, 5),
                         (_, true, "classical") => s.rect(pen.solid, [-5., y - 5., 10., 10.], ""),
+                        (_, true, _) if boxed => s.circle(pen.solid, 0., y, 5),
                         ("cz", ..) | (_, true, _) => s.circle(pen.solid, 0., y, 4),
                         ("controlled" | "cphase", ..) => {
-                            s.rect(pen.line, [-10., y - 10., 20., 20.], r#" rx="2""#)
+                            s.rect(pen.line, [-7., y - 7., 14., 14.], r#" rx="2""#)
                         }
                         _ => {
-                            let (a, b) = near(7.);
-                            s.circle(pen.line, 0., y, 10);
-                            s.path(format_args!("M -7 {} H 7 M 0 {a} V {b}", N(y)))
+                            s.circle(pen.line, 0., y, 7);
+                            s.path(format_args!("M0 {}v14", N(y - 7.)));
                         }
                     }
                 }

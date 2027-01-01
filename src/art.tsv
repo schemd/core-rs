@@ -1,53 +1,53 @@
 <path @0 d="	<path @3 d="	<circle @0 cx="	<rect @0 x="	<text class="schematic-	" fill="currentColor" stroke="none" x="	" text-anchor="middle" font-size="	" />	" y="	" height="	" width="	</text>	<g @3>	" cy="	" r="	" font-weight="600">	" rx="	<circle @1 cx="	<rect @3 x="
 resistor	~AM -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42~H	
 resistor-iec	~AM -42 0 H -26 M 26 0 H 42~H~D-26~I-10~K52~J20~H	
-resistor-variable	~AM -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42~H~AM -18 20 L 18 -20 M 11 -20 H 18 V -13~H	
-resistor-variable-iec	~AM -42 0 H -26 M 26 0 H 42~H~D-26~I-10~K52~J20~H~AM -18 20 L 18 -20 M 11 -20 H 18 V -13~H	
-resistor-rheostat	~AM -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42~H~AM -18 20 L 18 -20 M 11 -20 H 18 V -13~H	
-resistor-rheostat-iec	~AM -42 0 H -26 M 26 0 H 42~H~D-26~I-10~K52~J20~H~AM -18 20 L 18 -20 M 11 -20 H 18 V -13~H	
-resistor-potentiometer	~AM -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42~H~AM -18 20 L 18 -20 M 11 -20 H 18 V -13 M 0 28 V 12~H	
-resistor-potentiometer-iec	~AM -42 0 H -26 M 26 0 H 42~H~D-26~I-10~K52~J20~H~AM -18 20 L 18 -20 M 11 -20 H 18 V -13 M 0 28 V 10~H	
-resistor-thermistor	~AM -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42~H~AM -18 19 L 18 -19 M 10 -19 H 18 V -11~H	
-resistor-thermistor-iec	~AM -42 0 H -26 M 26 0 H 42~H~D-26~I-10~K52~J20~H~AM -18 19 L 18 -19 M 10 -19 H 18 V -11~H	
-resistor-ldr	~AM -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42~H~AM 15 -27 L 4 -16 M 4 -16 H 9 V -21 M 27 -20 L 16 -9 M 16 -9 H 21 V -14~H	
-resistor-ldr-iec	~AM -42 0 H -26 M 26 0 H 42~H~D-26~I-10~K52~J20~H~AM 15 -27 L 4 -16 M 4 -16 H 9 V -21 M 27 -20 L 16 -9 M 16 -9 H 21 V -14~H	
-capacitor	~AM -42 0 H -7 M -7 -18 V 18 M 7 -18 V 18 M 7 0 H 42~H	
-capacitor-variable	~AM -42 0 H -7 M -7 -18 V 18 M 7 -18 V 18 M 7 0 H 42~H~AM -18 20 L 18 -20 M 11 -20 H 18 V -13~H	
-capacitor-polarized	~AM -42 0 H -7 M -7 -18 V 18 M 7 -18 Q 13 0 7 18 M 7 0 H 42~H~AM -17 -12 H -9 M -13 -16 V -8~H	
-inductor	~AM -42 0 H -28 C -28 -16 -14 -16 -14 0 C -14 -16 0 -16 0 0 C 0 -16 14 -16 14 0 C 14 -16 28 -16 28 0 H 42~H	
+resistor-variable	~AM -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42~H~AM-20 20L20-20~H<path @1 stroke-opacity="0" d="M20-20l-3 7-4-4Z~H	
+resistor-variable-iec	~AM -42 0 H -26 M 26 0 H 42~H~D-26~I-10~K52~J20~H~AM-20 20L20-20~H<path @1 stroke-opacity="0" d="M20-20l-3 7-4-4Z~H	
+resistor-rheostat	~AM -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42~H~AM-20 20L20-20~H<path @1 stroke-opacity="0" d="M20-20l-3 7-4-4Z~H	
+resistor-rheostat-iec	~AM -42 0 H -26 M 26 0 H 42~H~D-26~I-10~K52~J20~H~AM-20 20L20-20~H<path @1 stroke-opacity="0" d="M20-20l-3 7-4-4Z~H	
+resistor-potentiometer	~AM -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42~H~AM 10 28 V 12~H<path @1 stroke-opacity="0" d="M10 12l5 10h-10Z~H	
+resistor-potentiometer-iec	~AM -42 0 H -26 M 26 0 H 42~H~D-26~I-10~K52~J20~H~AM 0 28 V 10~H<path @1 stroke-opacity="0" d="M0 10l5 10h-10Z~H	
+resistor-thermistor	~AM -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42~H~AM-26 19H-16L16-19~H	
+resistor-thermistor-iec	~AM -42 0 H -26 M 26 0 H 42~H~D-26~I-10~K52~J20~H~AM-26 19H-16L16-19~H	
+resistor-ldr	~AM -42 0 H -26 L -20 -12 L -10 12 L 0 -12 L 10 12 L 20 -12 L 26 0 H 42~H~AM-4-16L7-27M16-16L27-27~H<path @1 stroke-opacity="0" d="M-4-16l3-7 4 4ZM16-16l3-7 4 4Z~H	
+resistor-ldr-iec	~AM -42 0 H -26 M 26 0 H 42~H~D-26~I-10~K52~J20~H~AM-4-16L7-27M16-16L27-27~H<path @1 stroke-opacity="0" d="M-4-16l3-7 4 4ZM16-16l3-7 4 4Z~H	
+capacitor	~AM-42 0H-7M-7-18V18M7-18V18M7 0H42~H	
+capacitor-variable	~AM-42 0H-7M-7-18V18M7-18V18M7 0H42~H~AM-20 20L20-20~H<path @1 stroke-opacity="0" d="M20-20l-3 7-4-4Z~H	
+capacitor-polarized	~AM-42 0H-7M-7-18V18M7-18Q1 0 7 18M-21-12H-13M-17-16V-8M4 0H42~H	
+inductor	~AM-42 0H-28c0-16 14-16 14 0 0-16 14-16 14 0 0-16 14-16 14 0 0-16 14-16 14 0H42~H	
 inductor-iec	~AM -42 0 H -26 M 26 0 H 42~H<rect @1 x="-26~I-8~K52~J16~H	
-inductor-coupled	~AM -42 0 H -28 C -28 -16 -14 -16 -14 0 C -14 -16 0 -16 0 0 C 0 -16 14 -16 14 0 C 14 -16 28 -16 28 0 H 42~H~AM -28 12 C -28 28 -14 28 -14 12 C -14 28 0 28 0 12 C 0 28 14 28 14 12 C 14 28 28 28 28 12~H	
-inductor-transformer	~AM -42 0 H -28 C -28 -16 -14 -16 -14 0 C -14 -16 0 -16 0 0 C 0 -16 14 -16 14 0 C 14 -16 28 -16 28 0 H 42~H~AM -28 12 C -28 28 -14 28 -14 12 C -14 28 0 28 0 12 C 0 28 14 28 14 12 C 14 28 28 28 28 12 M -33 5 H 33 M -33 8 H 33~H	
-diode-standard	~AM -42 0 H -14 M -14 -16 L 10 0 L -14 16 Z M 10 -16 V 16 M 10 0 H 42~H	
-diode-schottky	~AM -42 0 H -14 M -14 -16 L 10 0 L -14 16 Z M 10 -16 V 16 M 10 0 H 42~H~AM 10 -16 H 16 V -10 M 10 16 H 4 V 10~H	
-diode-zener	~AM -42 0 H -14 M -14 -16 L 10 0 L -14 16 Z M 10 -16 V 16 M 10 0 H 42~H~AM 4 -20 L 10 -16 M 10 16 L 16 20~H	
-diode-led	~AM -42 0 H -14 M -14 -16 L 10 0 L -14 16 Z M 10 -16 V 16 M 10 0 H 42~H~AM -1 -18 L 11 -30 M 6 -30 H 11 V -25 M 8 -14 L 20 -26 M 15 -26 H 20 V -21~H	
-diode-photodiode	~AM -42 0 H -14 M -14 -16 L 10 0 L -14 16 Z M 10 -16 V 16 M 10 0 H 42~H~AM 18 -30 L 6 -18 M 6 -18 H 11 V -23 M 27 -22 L 15 -10 M 15 -10 H 20 V -15~H	
-diode-varactor	~AM -42 0 H -14 M -14 -16 L 10 0 L -14 16 Z M 10 -16 V 16 M 10 0 H 42~H~AM 16 -16 V 16~H	
-diode-scr	~AM -42 0 H -14 M -14 -16 L 10 0 L -14 16 Z M 10 -16 V 16 M 10 0 H 42~H~AM 10 10 L 24 22 H 34~H	
-diode-triac	~AM -42 0 H -15 L 9 -15 V 15 L -15 0 M 42 0 H 15 L -9 15 V -15 L 15 0 M 5 12 L 23 25 H 34~H	
-transistor-npn	~C0~N0~O30~H~AM -42 0 H -9 M -9 -18 V 18 M -9 -10 L 20 -22 H 42 M -9 10 L 20 22 H 42 M 12 17 L 24 25 L 20 12~H	
-transistor-pnp	~C0~N0~O30~H~AM -42 0 H -9 M -9 -18 V 18 M -9 -10 L 20 -22 H 42 M -9 10 L 20 22 H 42 M 0 7 L 12 17 L 0 20~H	
-transistor-nmos	~C0~N0~O30~H~AM -42 0 H -10~H~AM -10 -19 V 19 M 4 -17 V 17 M 4 -11 L 20 -22 H 42 M 4 11 L 20 22 H 42 M 5 -3 L 16 3 L 5 9~H	
-transistor-pmos	~C0~N0~O30~H~AM -42 0 H -16~H~C-11~N0~O5~H~AM -10 -19 V 19 M 4 -17 V 17 M 4 -11 L 20 -22 H 42 M 4 11 L 20 22 H 42 M 16 -3 L 5 3 L 16 9~H	
-transistor-njfet	~C0~N0~O30~H~AM -42 0 H 4 M 4 -18 V 18 M 4 -12 L 20 -22 H 42 M 4 12 L 20 22 H 42 M 5 -5 L -5 0 L 5 5~H	
-transistor-pjfet	~C0~N0~O30~H~AM -42 0 H 4 M 4 -18 V 18 M 4 -12 L 20 -22 H 42 M 4 12 L 20 22 H 42 M -5 -5 L 5 0 L -5 5~H	
-transistor-nigbt	~C0~N0~O30~H~AM -42 0 H -10~H~AM -10 -19 V 19 M 4 -17 V 17 M 4 -11 L 20 -22 H 42 M 4 11 L 20 22 H 42 M 5 -3 L 16 3 L 5 9 M 9 -11 V 11~H	
-transistor-pigbt	~C0~N0~O30~H~AM -42 0 H -16~H~C-11~N0~O5~H~AM -10 -19 V 19 M 4 -17 V 17 M 4 -11 L 20 -22 H 42 M 4 11 L 20 22 H 42 M 16 -3 L 5 3 L 16 9 M 9 -11 V 11~H	
+inductor-coupled	~AM-42 0H-28c0-16 14-16 14 0 0-16 14-16 14 0 0-16 14-16 14 0 0-16 14-16 14 0H42~H~AM-28 12c0 16 14 16 14 0 0 16 14 16 14 0 0 16 14 16 14 0 0 16 14 16 14 0~H	
+inductor-transformer	~AM-42 0H-28c0-16 14-16 14 0 0-16 14-16 14 0 0-16 14-16 14 0 0-16 14-16 14 0H42~H~AM-28 12c0 16 14 16 14 0 0 16 14 16 14 0 0 16 14 16 14 0 0 16 14 16 14 0M-33 5H33M-33 8H33~H	
+diode-standard	~AM-42 0H-14V-16L10 0-14 16V0M10-16V16M42 0H10~H	
+diode-schottky	~AM-42 0H-14V-16L10 0-14 16V0M10-16V16M42 0H10M10-16H16V-10M10 16H4V10~H	
+diode-zener	~AM-42 0H-14V-16L10 0-14 16V0M10-16V16M42 0H10M4-20L10-16M10 16L16 20~H	
+diode-led	~AM-42 0H-14V-16L10 0-14 16V0M10-16V16M42 0H10~H~AM-4-16L7-27M16-16L27-27~H<path @1 stroke-opacity="0" d="M7-27l-3 7-4-4ZM27-27l-3 7-4-4Z~H	
+diode-photodiode	~AM-42 0H-14V-16L10 0-14 16V0M10-16V16M42 0H10~H~AM-4-16L7-27M16-16L27-27~H<path @1 stroke-opacity="0" d="M-4-16l3-7 4 4ZM16-16l3-7 4 4Z~H	
+diode-varactor	~AM-42 0H-14V-16L10 0-14 16V0M10-16V16M42 0H16M16-16V16~H	
+diode-scr	~AM-42 0H-14V-16L10 0-14 16V0M10-16V16M42 0H10M10 10L22 22H34~H	
+diode-triac	~AM-42 0H-14V-18L14-9-14 0V18M42 0H14V18L-14 9 14 0V-18M14 12L27 25H34~H	
+transistor-npn	~C0~N0~O30~H~AM-8-18V18M-8-6L8-22H42M-8 6L8 22H42M-42 0H-8~H<path @1 stroke-opacity="0" d="M4 18l-10-4 6-6Z~H	
+transistor-pnp	~C0~N0~O30~H~AM-8-18V18M-8-6L8-22H42M-8 6L8 22H42M-42 0H-8~H<path @1 stroke-opacity="0" d="M-4 10l10 4-6 6Z~H	
+transistor-nmos	~C0~N0~O30~H~AM-4-13H12V-22H42M-4 13H12V22H42M-42 0H-12M-12-18V18M-4-18V-8M-4-4V4M-4 8V18M-4 0H12V13~H<path @1 stroke-opacity="0" d="M-2 0l10-5v10Z~H	
+transistor-pmos	~C0~N0~O30~H~AM-4-13H12V-22H42M-4 13H12V22H42M-42 0H-12M-12-18V18M-4-18V-8M-4-4V4M-4 8V18M-4 0H12V13~H<path @1 stroke-opacity="0" d="M10 0l-10-5v10Z~H	
+transistor-njfet	~C0~N0~O30~H~AM-4-13H12V-22H42M-4 13H12V22H42M-42 0H-4M-4-18V18~H<path @1 stroke-opacity="0" d="M-4 0l-10-5v10Z~H	
+transistor-pjfet	~C0~N0~O30~H~AM-4-13H12V-22H42M-4 13H12V22H42M-42 0H-4M-4-18V18~H<path @1 stroke-opacity="0" d="M-16 0l10-5v10Z~H	
+transistor-nigbt	~C0~N0~O30~H~AM-8-18V18M-8-6L8-22H42M-8 6L8 22H42M-42 0H-16M-16-18V18~H<path @1 stroke-opacity="0" d="M4 18l-10-4 6-6Z~H	
+transistor-pigbt	~C0~N0~O30~H~AM-8-18V18M-8-6L8-22H42M-8 6L8 22H42M-42 0H-16M-16-18V18~H<path @1 stroke-opacity="0" d="M-4 10l10 4-6 6Z~H	
 	~BM -42 0 H -24 M 24 0 H 42 M -24 -16 H 14 L 24 0 L 14 16 H -24 Z~H	
 ground-chassis	~AM 0 -42 V -10~H~AM -20 -10 H 20 M -14 -10 L -20 2 M 0 -10 L -6 2 M 14 -10 L 8 2~H	
 ground-earth	~AM 0 -42 V -10~H~AM -20 -10 H 20 M -13 -3 H 13 M -6 4 H 6~H	
 ground-signal	~AM 0 -42 V -10~H~AM -15 -10 H 15 L 0 15 Z~H	
-source-voltage-dc	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H	~BM 4 0 H 18 M 11 -7 V 7 M -18 0 H -4~H
-source-voltage-ac	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H~AM -13 0 C -8 -12 -4 -12 0 0 C 4 12 8 12 13 0~H	
-source-voltage-pulse	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H~AM -14 8 H -7 V -8 H 7 V 8 H 14~H	
-source-current-dc	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H~AM 12 0 H -12 M -5 -6 L -12 0 -5 6~H	
-source-current-ac	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H~AM -13 0 C -8 -12 -4 -12 0 0 C 4 12 8 12 13 0~H	
+source-voltage-dc	~AM-42 0H-24M24 0H42~H~C0~N0~O24~H	~BM 4 0 H 18 M 11 -7 V 7 M -18 0 H -4~H
+source-voltage-ac	~AM-42 0H-24M24 0H42M-13 0C-8-12-4-12 0 0S8 12 13 0~H~C0~N0~O24~H	
+source-voltage-pulse	~AM-42 0H-24M24 0H42M-14 8H-7V-8H7V8H14~H~C0~N0~O24~H	
+source-current-dc	~AM-42 0H-24M24 0H42M12 0H-12~H~C0~N0~O24~H<path @1 stroke-opacity="0" d="M-12 0l10-5v10Z~H	
+source-current-ac	~AM-42 0H-24M24 0H42M-9-11q5-8 9 0t9 0M12 0H-12~H~C0~N0~O24~H<path @1 stroke-opacity="0" d="M-12 0l10-5v10Z~H	
 source-battery	~AM -42 0 H -8 M -8 -10 V 10 M 8 -16 V 16 M 8 0 H 42~H	
-source-vcvs	~AM -42 0 H -24 M 24 0 H 42~H~AM -24 0 L 0 -24 24 0 0 24 Z~H~AM 0 -34 V -24 M 0 24 V 34~H	~BM 4 0 H 18 M 11 -7 V 7 M -18 0 H -4~H
-source-vccs	~AM -42 0 H -24 M 24 0 H 42~H~AM -24 0 L 0 -24 24 0 0 24 Z~H~AM 0 -34 V -24 M 0 24 V 34~H~AM 12 0 H -12 M -5 -6 L -12 0 -5 6~H	
-source-ccvs	~AM -42 0 H -24 M 24 0 H 42~H~AM -24 0 L 0 -24 24 0 0 24 Z~H~AM 0 -34 V -24 M 0 24 V 34~H	~BM 4 0 H 18 M 11 -7 V 7 M -18 0 H -4~H
-source-cccs	~AM -42 0 H -24 M 24 0 H 42~H~AM -24 0 L 0 -24 24 0 0 24 Z~H~AM 0 -34 V -24 M 0 24 V 34~H~AM 12 0 H -12 M -5 -6 L -12 0 -5 6~H	
+source-vcvs	~AM-42 0H-24M24 0H42M-24 0L0-24 24 0 0 24ZM0-34V-24M0 24V34~H	~BM 4 0 H 18 M 11 -7 V 7 M -18 0 H -4~H
+source-vccs	~AM-42 0H-24M24 0H42M-24 0L0-24 24 0 0 24ZM0-34V-24M0 24V34M12 0H-12~H<path @1 stroke-opacity="0" d="M-12 0l10-5v10Z~H	
+source-ccvs	~AM-42 0H-24M24 0H42M-24 0L0-24 24 0 0 24ZM0-34V-24M0 24V34~H	~BM 4 0 H 18 M 11 -7 V 7 M -18 0 H -4~H
+source-cccs	~AM-42 0H-24M24 0H42M-24 0L0-24 24 0 0 24ZM0-34V-24M0 24V34M12 0H-12~H<path @1 stroke-opacity="0" d="M-12 0l10-5v10Z~H	
 junction-	~R0~N0~O4~H	
 testpoint-	~C0~N0~O9~H~R0~N0~O2~H	
 connector-	~AM -32 0 H -9 M 9 0 H 32~H~C0~N0~O9~H	
@@ -56,12 +56,12 @@ power-vdd	~AM -32 0 H 0 M 0 -13 V 13 M 0 -13 L 15 0 0 13~H
 power-vss	~AM -32 0 H 0 M 0 -13 V 13 M 0 -13 L 15 0 0 13~H	
 power-positive	~AM -32 0 H 0 M 0 -13 V 13 M 0 -13 L 15 0 0 13~H	
 power-negative	~AM -32 0 H 0 M 0 -13 V 13 M 0 -13 L 15 0 0 13~H	
-switch-spst	~AM -42 0 H -24 M -24 0 L 22 -12 M 26 -12 H 42~H	
-switch-spst-closed	~AM -42 0 H -24 L 24 -4 M 24 -8 V 4 M 24 0 H 42~H	
-switch-spdt	~AM -42 0 H -24 M -24 0 L 22 -12 M 26 -12 H 42~H~AM 26 12 H 42~H	
-switch-pushbutton	~AM -42 0 H -20 M 20 0 H 42 M -20 -9 H 20 M 0 -9 V -19 M -9 -19 H 9~H	
-switch-pushbutton-nc	~AM -42 0 H -20 V 6 M 20 0 V 6 M 20 0 H 42 M -20 6 H 20 M 0 6 V -14 M -9 -14 H 9~H	
-switch-relay	~AM -42 0 H -24 M -24 0 L 22 -12 M 26 -12 H 42~H~AM -12 34 C -12 18 12 18 12 34 M 0 19 V 8~H	
+switch-spst	~AM-42 0H-24L20-12M24 0H42~H	
+switch-spst-closed	~AM-42 0H-24L24-4M24-8V4M24 0H42~H	
+switch-spdt	~AM-42 0H-24L26 12H42M26-12H42~H	
+switch-pushbutton	~AM-42 0H-20M20 0H42M-20-9H20M0-9V-19M-9-19H9~H	
+switch-pushbutton-nc	~AM-42 0H-20V6H20V0H42M0 6V-14M-9-14H9~H	
+switch-relay	~AM-42 0H-24L20-12M24 0H42M-12 34C-12 18 12 18 12 34M0 22V18M0 14V10M0 6V2M0-2V-7~H	
 protection-fuse	~AM -42 0 H -24 M 24 0 H 42~H~D-24~I-9~K48~J18~Q4~H	
 protection-breaker	~AM -42 0 H -18 M -18 0 L 18 -12 M 18 0 H 42~H	
 amplifier-opamp	~AM -48 -13 H -30 M -48 13 H -30 M -30 -30 L 30 0 -30 30 Z M 30 0 H 48 M 0 -36 V -15 M 0 15 V 36 M -25 -17 H -17 M -21 -21 V -13 M -25 13 H -17~H	
@@ -69,12 +69,12 @@ amplifier-comparator	~AM -48 -13 H -30 M -48 13 H -30 M -30 -30 L 30 0 -30 30 Z 
 amplifier-instrumentation	~AM -48 -13 H -30 M -48 13 H -30 M -30 -30 L 30 0 -30 30 Z M 30 0 H 48 M 0 -36 V -15 M 0 15 V 36 M -25 -17 H -17 M -21 -21 V -13 M -25 13 H -17~H	
 resonator-crystal	~AM -42 0 H -12 M -12 -18 V 18 M 12 -18 V 18 M 12 0 H 42~H~D-7~I-14~K14~J28~H	
 resonator-ceramic	~AM -42 0 H -12 M -12 -18 V 18 M 12 -18 V 18 M 12 0 H 42~H~D-7~I-14~K14~J28~H	
-meter-voltmeter	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I5~G14">V~L
-meter-ammeter	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I5~G14">A~L
-load-lamp	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H~AM -15 -15 L 15 15 M 15 -15 L -15 15~H	
-load-motor	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I5~G14">M~L
-load-speaker	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H~AM -12 -9 H -3 L 8 -19 V 19 L -3 9 H -12 Z M 13 -10 Q 22 0 13 10~H	
-load-buzzer	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H~AM -12 -9 H -3 L 8 -18 V 18 L -3 9 H -12 Z M 13 -8 L 20 -14 M 15 0 H 24 M 13 8 L 20 14~H	
+meter-voltmeter	~AM-42 0H-24M24 0H42~H~C0~N0~O24~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I5~G14">V~L
+meter-ammeter	~AM-42 0H-24M24 0H42~H~C0~N0~O24~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I5~G14">A~L
+load-lamp	~AM-42 0H-24M24 0H42M -15 -15 L 15 15 M 15 -15 L -15 15~H~C0~N0~O24~H	
+load-motor	~AM-42 0H-24M24 0H42~H~C0~N0~O24~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I5~G14">M~L
+load-speaker	~AM-42 0H-24M24 0H42M -12 -9 H -3 L 8 -19 V 19 L -3 9 H -12 Z M 13 -10 Q 22 0 13 10~H~C0~N0~O24~H	
+load-buzzer	~AM-42 0H-24M24 0H42M -12 -9 H -3 L 8 -18 V 18 L -3 9 H -12 Z M 13 -8 L 20 -14 M 15 0 H 24 M 13 8 L 20 14~H~C0~N0~O24~H	
 		
 		
 		
@@ -90,10 +90,10 @@ load-buzzer	~AM -42 0 H -24 M 24 0 H 42~H~C0~N0~O24~H~AM -12 -9 H -3 L 8 -18 V 1
 		
 		
 digital-buffer-plain-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 24 0 H 44~H	
-digital-buffer-tristate-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 24 0 H 44~H~AM 0 42 V 12~H	
-digital-buffer-tristate-inverter-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 32 0 H 44~H~C28~N0~O4~H~AM 0 42 V 12~H	
-digital-buffer-schmitt-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 24 0 H 44 M -17 -8 H -6 V 8 H 5~H	
-digital-buffer-schmitt-inverter-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 32 0 H 44 M -17 -8 H -6 V 8 H 5~H~C28~N0~O4~H	
+digital-buffer-tristate-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 24 0 H 44~H~AM 0 42 V 10.154~H	
+digital-buffer-tristate-inverter-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 32 0 H 44~H~C28~N0~O4~H~AM 0 42 V 10.154~H	
+digital-buffer-schmitt-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 24 0 H 44 M-20 7H-6V-7H2M-14 7V-7H-6~H	
+digital-buffer-schmitt-inverter-1-1-56-52	~AM -44 0 H -28 M -28 -22 L 24 0 -28 22 Z M 32 0 H 44 M-20 7H-6V-7H2M-14 7V-7H-6~H~C28~N0~O4~H	
 digital-logic-high-0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">1~L
 digital-logic-low-0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">0~L
 digital-logic-unknown-0-1-56-52	~D-28~I-26~K56~J52~Q3~H~AM 44 0 H 28~H	~Etoken schematic-token--blue schematic-gate-symbol~F0~I4~G11">X~L
@@ -134,13 +134,13 @@ quantum-shell-50-50	~D-25~I-25~K50~J50~Q3~H~AM -48 0 H -25 M 25 0 H 48~H	~M~Egat
 quantum-shell-50-50	~D-25~I-25~K50~J50~Q3~H~AM -48 0 H -25 M 25 0 H 48~H	~M~Egate-symbol~F0~I4~G14">U~L</g>
 quantum-measure--0-0-1	~AM -40 0 H -22 M 22 0 H 40 M 0 22 V 34~H~D-22~I-22~K44~J44~Q3~H~AM -12 8 A 15 15 0 0 1 12 8 M 0 8 L 11 -9~H	
 quantum-reset--0-0-1	~AM -40 0 H -18 M 18 0 H 40~H~D-18~I-18~K36~J36~Q3~H~AM 9 -8 A 12 12 0 1 0 10 7 M 9 -8 H 1 M 9 -8 V 0~H	
-quantum-prepare--0-0-1	~AM 0 0 H 40 M -10 -10 L 10 0 -10 10 Z~H	
+quantum-prepare--0-0-1	~AM40 0H10L-10-10V10L10 0~H	
 		
-quantum-control-positive-0-0-1	~AM -42 0 H 42~H~R0~N0~O5~H	
-quantum-control-negative-0-0-1	~AM -42 0 H 42~H~C0~N0~O5~H	
-quantum-control-classical-0-0-1	~AM -42 0 H 42~H~R0~N0~O5~H	
+quantum-control-positive-0-0-1	~AM-42 0H-5M5 0H42~H~R0~N0~O5~H	
+quantum-control-negative-0-0-1	~AM-42 0H-5M5 0H42~H~C0~N0~O5~H	
+quantum-control-classical-0-0-1	~AM-42 0H-5M5 0H42~H<rect @1 x="-5~I-5~K10~J10~H	
 		
-		
+		~M~Egate-symbol~F0~I12.5~G10">P~L</g>
 		
 		
 		
@@ -156,12 +156,12 @@ quantum-classical-register--0-0-1	~AM -40 -2 H 40 M -40 2 H 40~H
 	~S-60~I-49~K120~J98~Q2~H~BM -60 1 H 60 M -60 25 H 60~H~Euml-text schematic-uml-stereotype~F0~I-36~G11">«enumeration»~L~Euml-text~F0~I-17~G13~PVAL~L	
 	~S-60~I-49~K120~J98~Q2~H~BM -60 1 H 60 M -60 25 H 60~H~Euml-text schematic-uml-stereotype~F0~I-36~G11">«datatype»~L~Euml-text~F0~I-17~G13~PVAL~L	
 	~S-60~I-42~K120~J84~Q2~H~BM -60 -6 H 60 M -60 18 H 60~H~Euml-text~F0~I-19~G13~PVAL~L	
-	~S-48~I-32~K96~J64~Q1~H~BM 26 -22 h 14 v 10 h -14 z M 26 -7 h 14 v 10 h -14 z~H~Euml-text~F0~I4~G12">VAL~L	
+	~S-48~I-32~K96~J64~Q1~H~BM28 -28h14v16h-14zm-3 3h6v4h-6zm0 6h6v4h-6z~H~Euml-text~F0~I9~G12">VAL~L	
 	~S-7~I-7~K14~J14~H	
-	~S-48~I-32~K96~J64~Q1~H~BM 32 -32 v 16 h 16~H~Euml-text~F0~I4~G12">VAL~L	
-	~S-48~I-32~K96~J64~Q1~H~BM -48 -22 l 12 -10 h 96 l -12 10 M 48 -32 v 54 l -12 10~H~Euml-text~F0~I4~G12">VAL~L	
-	~S-48~I-32~K96~J64~Q1~H~BM -48 -22 l 12 -10 h 96 l -12 10 M 48 -32 v 54 l -12 10~H~Euml-text~F0~I4~G12">VAL~L	
-	~S-48~I-32~K96~J64~Q1~H~BM -48 -22 l 12 -10 h 96 l -12 10 M 48 -32 v 54 l -12 10~H~Euml-text~F0~I4~G12">VAL~L	
+	~S-48~I-32~K96~J64~Q1~H~BM28 -28h9l5 5v11h-14zm9 0v5h5~H~Euml-text~F0~I9~G12">VAL~L	
+	~BM-48 -22l12-10H48V22l-12 10H-48Z M-48 -22H36V32M36 -22l12-10~H~Euml-text~F0~I4~G12">VAL~L	
+	~BM-48 -22l12-10H48V22l-12 10H-48Z M-48 -22H36V32M36 -22l12-10~H~Euml-text~F0~I4~G12">VAL~L	
+	~BM-48 -22l12-10H48V22l-12 10H-48Z M-48 -22H36V32M36 -22l12-10~H~Euml-text~F0~I4~G12">VAL~L	
 	~S-48~I-32~K96~J64~Q1~H~Euml-text~F0~I4~G12">VAL~L	
 	<circle @3 cx="0~N-28~O9~H~BM 0 -19 V 12 M -20 -5 H 20 M 0 12 L -17 37 M 0 12 L 17 37~H~Euml-text~F0~I49~G12">VAL~L	
 	<ellipse @3 cx="0~N0~Q56" ry="28~H~Euml-text~F0~I4~G13">VAL~L	
@@ -177,7 +177,7 @@ quantum-classical-register--0-0-1	~AM -40 -2 H 40 M -40 2 H 40~H
 	~S-48~I-32~K96~J64~Q1~H~Euml-text~F0~I4~G12">VAL~L	
 	~BM -21 -14 H 5 L 21 0 5 14 H -21 Z~H	
 	~BM -21 -14 H 21 L 5 0 21 14 H -21 Z~H	
-	~S-48~I-32~K96~J64~Q1~H~BM -20 -32 V 32~H~Euml-text~F0~I4~G12">VAL~L	
+	~S-48~I-32~K96~J64~Q1~H~BM-38 -32V32~H~Euml-text~F0~I4~G12">VAL~L	
 	~S-48~I-48~K96~J96~H	
 	~BM -10 -10 L 10 10 M 10 -10 L -10 10~H	
 	~S-48~I-32~K96~J64~H~BM -48 -12 H 10 L 20 -22 V -32~H~Euml-text~F-42~I-18" font-size="11">alt~L~Euml-text~F0~I4~G12">VAL~L	
@@ -194,13 +194,13 @@ quantum-classical-register--0-0-1	~AM -40 -2 H 40 M -40 2 H 40~H
 	~BM -9 -9 L 9 9 M 9 -9 L -9 9~H	
 	<rect @3 stroke-dasharray="6 4" x="-48~I-32~K96~J64~Q1~H~Euml-text~F0~I4~G12">VAL~L	
 	~BM -48 -32 H 34 L 48 -18 V 32 H -48 Z M 34 -32 V -18 H 48~H~Euml-text~F0~I4~G12">VAL~L	
-	~BM -48 -20 V 32 H 48 V -32 H 0 L 10 -20 Z~H~Euml-text~F0~I4~G13">VAL~L	
+	~BM-48 -32H0v12H48V32H-48ZM-48 -20H0~H~Euml-text~F0~I10~G13">VAL~L	
 	<circle @2 cx="0~N0~O10~H	
 	<circle @3 cx="0~N0~O11~H<circle @2 cx="0~N0~O6~H	
 		
-transformer-iron-none	~AM -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42~H~AM 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42~H~AM -2 -22 V 22 M 2 -22 V 22~H	
-transformer-iron-same	~AM -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42~H~AM 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42~H~AM -2 -22 V 22 M 2 -22 V 22~H~R-20~N-24~O3~H~R20~N-24~O3~H	
-transformer-iron-opposite	~AM -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42~H~AM 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42~H~AM -2 -22 V 22 M 2 -22 V 22~H~R-20~N-24~O3~H~R20~N24~O3~H	
-transformer-air-none	~AM -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42~H~AM 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42~H	
-transformer-air-same	~AM -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42~H~AM 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42~H~R-20~N-24~O3~H~R20~N-24~O3~H	
-transformer-air-opposite	~AM -42 -18 H -18 C -4 -18 -4 -6 -18 -6 C -4 -6 -4 6 -18 6 C -4 6 -4 18 -18 18 H -42~H~AM 42 -18 H 18 C 4 -18 4 -6 18 -6 C 4 -6 4 6 18 6 C 4 6 4 18 18 18 H 42~H~R-20~N-24~O3~H~R20~N24~O3~H	
+transformer-iron-none	~AM-42-18H-18c14 0 14 12 0 12 14 0 14 12 0 12 14 0 14 12 0 12H-42M42-18H18c-14 0-14 12 0 12-14 0-14 12 0 12-14 0-14 12 0 12H42~H~AM -2 -22 V 22 M 2 -22 V 22~H	
+transformer-iron-same	~AM-42-18H-18c14 0 14 12 0 12 14 0 14 12 0 12 14 0 14 12 0 12H-42M42-18H18c-14 0-14 12 0 12-14 0-14 12 0 12-14 0-14 12 0 12H42~H~AM -2 -22 V 22 M 2 -22 V 22~H~R-20~N-24~O3~H~R20~N-24~O3~H	
+transformer-iron-opposite	~AM-42-18H-18c14 0 14 12 0 12 14 0 14 12 0 12 14 0 14 12 0 12H-42M42-18H18c-14 0-14 12 0 12-14 0-14 12 0 12-14 0-14 12 0 12H42~H~AM -2 -22 V 22 M 2 -22 V 22~H~R-20~N-24~O3~H~R20~N24~O3~H	
+transformer-air-none	~AM-42-18H-18c14 0 14 12 0 12 14 0 14 12 0 12 14 0 14 12 0 12H-42M42-18H18c-14 0-14 12 0 12-14 0-14 12 0 12-14 0-14 12 0 12H42~H	
+transformer-air-same	~AM-42-18H-18c14 0 14 12 0 12 14 0 14 12 0 12 14 0 14 12 0 12H-42M42-18H18c-14 0-14 12 0 12-14 0-14 12 0 12-14 0-14 12 0 12H42~H~R-20~N-24~O3~H~R20~N-24~O3~H	
+transformer-air-opposite	~AM-42-18H-18c14 0 14 12 0 12 14 0 14 12 0 12 14 0 14 12 0 12H-42M42-18H18c-14 0-14 12 0 12-14 0-14 12 0 12-14 0-14 12 0 12H42~H~R-20~N-24~O3~H~R20~N24~O3~H	

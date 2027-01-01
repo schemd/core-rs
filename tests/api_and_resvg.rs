@@ -480,3 +480,26 @@ fn adversarial_inputs_never_panic() {
         }
     }
 }
+
+#[cfg(feature = "svg")]
+#[test]
+fn resized_uml_faces_and_quantum_targets_keep_their_geometry() {
+    let doc = compile(
+        r#"
+device:D "Service" at (180,150) #blue [width=160 height=100]
+package:P "Pkg" at (460,150) #blue [width=160 height=100]
+controlled:U at (720,150) #blue [targets=2 operator="X" orientation=down]
+cphase:C at (920,150) #blue
+"#,
+    )
+    .unwrap();
+    let compact = doc.to_resvg_svg(Palette::Light).unwrap();
+    assert_strict_resvg_invariants(&compact);
+    for svg in [compact, doc.to_svg().unwrap()] {
+        assert!(svg.contains("M-80 -40l12-10H80V40l-12 10H-80Z"));
+        assert!(svg.contains("M-80 -50H0v12H80V50H-80Z"));
+        assert_eq!(svg.matches(">X</text>").count(), 2);
+        assert_eq!(svg.matches(">P</text>").count(), 1);
+        assert!(svg.contains("M -42 9 H -7 M 7 9 H 42"));
+    }
+}

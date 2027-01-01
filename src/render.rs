@@ -110,7 +110,6 @@ fn math(s: &str) -> String {
 const GATE: Pen = Pen {
     line: " @3",
     solid: "",
-    text: r#" class="schematic-gate-symbol""#,
     end: " />",
 };
 const BLOCK: Pen = Pen {
@@ -455,12 +454,41 @@ impl Component<'_> {
         }
         let gate = self.family == Family::Digital && self.option("standard").is_some();
         if let Some((key, vector)) = self.shape(if gate { &GATE } else { &BLOCK }) {
-            let inner = match self.option("operator") {
-                Some(v) => format!(
-                    r#"<text class="schematic-token schematic-token--blue schematic-gate-symbol" {TEXT} x="0" y="4" text-anchor="middle" font-size="11">{}</text>"#,
-                    math(v)
-                ),
-                None => inner,
+            let inner = if gate && self.option("standard") == Some("iec") {
+                let sign = match self.kind {
+                    "and" | "nand" => "&amp;",
+                    "or" | "nor" => "≥1",
+                    "not" => "1",
+                    _ => "=1",
+                };
+                format!(
+                    r#"<text class="schematic-token schematic-token--blue schematic-gate-symbol" {TEXT} x="0" y="4" text-anchor="middle" font-size="14">{sign}</text>"#
+                )
+            } else if matches!(self.kind, "controlled" | "cphase") {
+                let op = if self.kind == "cphase" {
+                    "P"
+                } else {
+                    self.option("operator").unwrap_or("")
+                };
+                let mut text = String::new();
+                if !op.is_empty() {
+                    let value = math(op);
+                    text.push_str("<g @3>");
+                    for target in self.pins.iter().filter(|p| p.0.starts_with("target")) {
+                        let Point { x, y } = Point {
+                            x: 0.,
+                            y: target.2 as f64 / 1000.,
+                        }
+                        .rotate(self.turn);
+                        write!(&mut text,r#"<text class="schematic-gate-symbol" {TEXT} x="{}" y="{}" text-anchor="middle" font-size="10""#,N(x),N(y+3.5)).unwrap();
+                        write_fit_text(&mut text, op, 10., 11.);
+                        write!(&mut text, ">{value}</text>").unwrap();
+                    }
+                    text.push_str("</g>");
+                }
+                text
+            } else {
+                inner
             };
             return (key, vector, inner);
         }
@@ -586,6 +614,9 @@ impl Component<'_> {
             rows(&mut out, &details, 49. - y);
             return out;
         }
+        if let Some((outline, y, size)) = self.uml_box(" @3") {
+            return outline + &label(y, size, "");
+        }
         let icon = match self.kind {
             "usecase" => {
                 return format!(
@@ -610,15 +641,6 @@ impl Component<'_> {
                     N(14. - y)
                 )) + &label(4., 12, "");
             }
-            "package" => {
-                return line(format!(
-                    "M {l} {} V {b} H {r} V {t} H {} L {} {} Z",
-                    N(12. - y),
-                    N(54f64.min(x) - x),
-                    N(64f64.min(x + 10.) - x),
-                    N(12. - y)
-                )) + &label(4., 13, "");
-            }
             "activation" => return shape("", y * 2., ""),
             "fragment" | "interaction" => {
                 return format!(
@@ -641,20 +663,6 @@ impl Component<'_> {
                     label(4., 12, "")
                 );
             }
-            "component" => line(format!(
-                "M {} {} h 14 v 10 h -14 z M {} {} h 14 v 10 h -14 z",
-                N(x - 22.),
-                N(10. - y),
-                N(x - 22.),
-                N(25. - y)
-            )),
-            "artifact" => line(format!("M {} {t} v 16 h 16", N(x - 16.))),
-            "node" | "device" | "execution" => line(format!(
-                "M {l} {} l 12 -10 h {w} l -12 10 M {r} {t} v {} l -12 10",
-                N(10. - y),
-                N(y * 2. - 10.)
-            )),
-            "partition" => line(format!("M {} {t} V {b}", N(28. - x))),
             _ => String::new(),
         };
         shape(

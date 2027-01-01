@@ -273,6 +273,18 @@ const UML_ROWS: [&str; 3] = ["attributes", "operations", "details"];
 
 fn uml(out: &mut Writer<'_>, c: &Component<'_>, paint: &str) -> fmt::Result {
     let Point { x: w, y: h } = c.half;
+    if let Some((outline, y, size)) = c.uml_box("") {
+        out.write_str(&outline)?;
+        return text_resvg(
+            out,
+            0.,
+            y,
+            "middle",
+            f64::from(size),
+            paint,
+            if c.label.is_empty() { c.id } else { c.label },
+        );
+    }
     match c.kind {
         "usecase" => write!(out, r#"<ellipse rx="{}" ry="{}"/>"#, R(w), R(h))?,
         "lifeline" => write!(
@@ -354,19 +366,16 @@ fn component(
         const PLAIN: shape::Pen = shape::Pen {
             line: "",
             solid: r#" fill="currentColor" stroke="none""#,
-            text: "",
             end: "/>",
         };
         if let Some((_, vector)) = c.shape(&PLAIN) {
             write_with_paint(out, &vector, paint)?;
-            if let Some(name) = c.option("operator") {
-                for p in c.pins.iter().filter(|p| p.0.starts_with("target")) {
-                    let y = f64::from(p.2) / 1000. + 4.;
-                    text_resvg(out, 0., y, "middle", 12., paint, name)?
-                }
-            }
         }
-        let glyph = art(c, art_cache);
+        let glyph = if c.kind == "cphase" {
+            ""
+        } else {
+            art(c, art_cache)
+        };
         if let Some((left, right)) = glyph.split_once(">VAL<") {
             write_with_paint(out, left, paint)?;
             out.write_char('>')?;
@@ -379,6 +388,29 @@ fn component(
     }
     if c.turn != 0 {
         out.write_str("</g>")?;
+    }
+    if c.family == Family::Digital && c.option("standard") == Some("iec") {
+        let sign = match c.kind {
+            "and" | "nand" => "&",
+            "or" | "nor" => "≥1",
+            "not" => "1",
+            _ => "=1",
+        };
+        text_resvg(out, 0., 4., "middle", 14., paint, sign)?;
+    }
+    if let Some(name) = if c.kind == "cphase" {
+        Some("P")
+    } else {
+        c.option("operator")
+    } {
+        for p in c.pins.iter().filter(|p| p.0.starts_with("target")) {
+            let Point { x, y } = Point {
+                x: 0.,
+                y: f64::from(p.2) / 1000.,
+            }
+            .rotate(c.turn);
+            text_resvg(out, x, y + 3.5, "middle", 10., paint, name)?;
+        }
     }
     for l in c.text() {
         text_resvg(out, l.x, l.y, l.anchor, 12., ink, l.text)?;
