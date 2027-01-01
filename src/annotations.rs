@@ -485,11 +485,14 @@ impl Target {
         } else {
             mil(text_width(a.label, 11., false))
         };
-        let segments = parse_math_label(a.label);
-        // A raised script is smaller than the text beside it, so it needs less
-        // than its whole shift.
-        let script = [14_000., -7_000., 0., 0.]
-            .map(|em| segments.iter().map(|s| em * s.shift).fold(0., f64::max));
+        let mut script = [0f64; 4];
+        if a.label.contains(['_', '^']) {
+            // A raised script is smaller than the text beside it, so it needs less.
+            for s in parse_math_label(a.label) {
+                script[0] = script[0].max(14_000. * s.shift);
+                script[1] = script[1].max(-7_000. * s.shift);
+            }
+        }
         let frac = match a.quantity {
             Quantity::Current(AnnotationPosition::Before) => 0.25,
             Quantity::Current(AnnotationPosition::After) => 0.75,
